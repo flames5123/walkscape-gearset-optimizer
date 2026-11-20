@@ -23,10 +23,9 @@
  *                   { type:'ready' }   (after first boot)
  */
 
-/* global importScripts, loadPyodide */
-
-const PYODIDE_VERSION = "v0.26.2";
+const PYODIDE_VERSION = "v314.0.8";
 const PYODIDE_BASE = `https://cdn.jsdelivr.net/pyodide/${PYODIDE_VERSION}/full/`;
+const PYODIDE_CLASSIC_BASE = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/";
 
 let pyodide = null;
 let readyPromise = null;
@@ -34,7 +33,7 @@ let readyPromise = null;
 function post(m) { self.postMessage(m); }
 // Build stamp so bug-report debug logs prove WHICH worker script actually ran
 // (stale-worker diagnosis). Keep in sync with WORKER_BUILD in local-compute.js.
-const WORKER_BUILD = 'xp-unit-3';
+const WORKER_BUILD = 'pyodide-314-1';
 
 // POST JSON with retry/backoff across transient server outages. Local
 // optimization compute is fully client-side, so a brief server blip (a deploy
@@ -70,9 +69,26 @@ async function ensureReady() {
   if (readyPromise) return readyPromise;
   readyPromise = (async () => {
     const _bootStart = performance.now();
-    importScripts(PYODIDE_BASE + "pyodide.js");
+    // Pyodide 314 refuses to load in a classic worker. Tabs left open across a
+    // deploy can still spawn this script as a classic worker, so detect that
+    // (0-arg importScripts() is a no-op in classic workers and throws in module
+    // workers) and fall back to Pyodide 0.26.2 so in-flight sessions keep going.
+    let loadPyodide;
+    let indexURL = PYODIDE_BASE;
+    let isClassic = false;
+    try {
+      importScripts();
+      isClassic = true;
+    } catch (_) {}
+    if (isClassic) {
+      indexURL = PYODIDE_CLASSIC_BASE;
+      importScripts(indexURL + "pyodide.js");
+      loadPyodide = self.loadPyodide;
+    } else {
+      ({ loadPyodide } = await import(PYODIDE_BASE + "pyodide.mjs"));
+    }
     pyodide = await loadPyodide({
-      indexURL: PYODIDE_BASE,
+      indexURL,
       // Forward Python output to the page console (bug-report capture).
       stdout: (line) => post({ type: "log", stream: "stdout", line }),
       stderr: (line) => post({ type: "log", stream: "stderr", line }),

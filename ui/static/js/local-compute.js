@@ -23,7 +23,7 @@
 // goals-report worker-recycle fix was deployed + served no-store, yet Firefox
 // kept executing the OLD worker, so the OOM persisted). Bump WORKER_BUILD
 // whenever optimize-local-worker.js changes to force a fresh fetch.
-const WORKER_BUILD = 'xp-unit-3';
+const WORKER_BUILD = 'pyodide-314-1';
 const WORKER_URL = "/static/js/optimize-local-worker.js?b=" + WORKER_BUILD;
 const _workers = {}; // task -> Worker (one persistent instance each)
 
@@ -63,9 +63,13 @@ const LOG_TAG = {
   "fastest-craft": "[local-fc]",
 };
 
+function _newWorker() {
+  return new Worker(WORKER_URL, { type: "module" });
+}
+
 function _getWorker(task) {
   if (!_workers[task]) {
-    _workers[task] = new Worker(WORKER_URL);
+    _workers[task] = _newWorker();
   }
   return _workers[task];
 }
@@ -242,7 +246,7 @@ export async function runFastestCraftLocal(payload, onProgress) {
 
 const _ctOptPool = []; // persistent pool of crafting-tree-optimize workers
 function _getCtOptWorkers(n) {
-  while (_ctOptPool.length < n) _ctOptPool.push(new Worker(WORKER_URL));
+  while (_ctOptPool.length < n) _ctOptPool.push(_newWorker());
   return _ctOptPool.slice(0, n);
 }
 
@@ -475,7 +479,7 @@ function _statsWorkerCount(jobCountHint) {
 }
 
 function _getStatsWorkers(n) {
-  while (_srPool.length < n) _srPool.push(new Worker(WORKER_URL));
+  while (_srPool.length < n) _srPool.push(_newWorker());
   return _srPool.slice(0, n);
 }
 
@@ -795,7 +799,7 @@ export function runStatsReportLocal(payload, onProgress) {
         if (!res.remaining && !retryFailed) break;
       }
       try { worker.terminate(); } catch (_) { /* ignore */ }
-      worker = new Worker(WORKER_URL);
+      worker = _newWorker();
       _srPool[k] = worker; // keep the pool pointing at the live worker
       console.log(tag, 'shard ' + k + ' recycled after chunk ' + chunk + ' (' + shardCompleted.length + ' done, ' + (res.remaining || 0) + ' remaining, ' + (res.failed || 0) + ' to retry' + (res.error ? ', err=' + res.error : '') + ')');
     }
