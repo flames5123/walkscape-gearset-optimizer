@@ -30,9 +30,7 @@
  *   { error:'...' }                       failure
  */
 
-/* global importScripts, loadPyodide */
-
-const PYODIDE_VERSION = 'v0.26.2';
+const PYODIDE_VERSION = 'v314.0.8';
 const PYODIDE_BASE = `https://cdn.jsdelivr.net/pyodide/${PYODIDE_VERSION}/full/`;
 
 // Seconds the counter loop runs for. Matches the user's calibration loop.
@@ -44,7 +42,7 @@ function post(msg) { self.postMessage(msg); }
 
 async function boot() {
   post({ phase: 'boot', detail: 'loading Pyodide runtime…' });
-  importScripts(PYODIDE_BASE + 'pyodide.js');
+  const { loadPyodide } = await import(PYODIDE_BASE + 'pyodide.mjs');
   const t0 = performance.now();
   pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
   const bootMs = performance.now() - t0;

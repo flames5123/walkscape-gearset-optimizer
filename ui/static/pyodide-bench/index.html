@@ -82,7 +82,7 @@
     logEl.textContent = "starting…";
     $("results").style.display = "none";
 
-    const worker = new Worker("/static/pyodide-bench/bench-worker.js");
+    const worker = new Worker("/static/pyodide-bench/bench-worker.js?b=pyodide-314-1", { type: "module" });
     worker.onmessage = (ev) => {
       const m = ev.data;
       if (m.phase) { log(`${m.phase}: ${m.detail}`); return; }
