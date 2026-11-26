@@ -22,22 +22,30 @@ We MINIMIZE total, i.e. MAXIMIZE 1/total, which is exactly the engine's
 engine_steps(g) is the base engine's steps() (= steps_per_action / (1+DA), with
 WE cap + steps_add/pct), so it matches ui/crafting_tree._calculate_steps_per_action
 when the adapter carries base_steps, max_efficiency and skill_requirements={skill:
-recipe.level}. Every axis is monotone in the objective (W, B/DA, DR, NMC, QO more
-is better; S_add, S_pct less is better), so Pareto dominance — hence the B&B —
-stays exact. MITM is left OFF (the inlined MITM combine assumes the coins/xp
-numerator shape); pure B&B is used, which the spike measured at ~3-12s per recipe
-(vs the whole heuristic tree timing out at 2m+).
+recipe.level}. W, B/DA, DR and NMC are better higher and S_add, S_pct better
+lower. QO is better higher only up to quality_peak_qo; past it quality_prob
+falls, so the bounds clamp QO there, but Pareto dominance still treats more QO
+as better. The search is the meet-in-the-middle combine (see _combine_best),
+with the branch-and-bound as its fallback.
 
 For LEAF (activity/gather) nodes the existing util.exact_target_rate_optimizer
 already computes exact steps/target — the driver uses that directly and this
 module is recipe-only.
 """
-import math
 
 from util.exact_gearset_optimizer import ExactGearsetOptimizer
 
 # QUALITY_TIERS ordering must match ui/crafting_tree (Normal .. Eternal ascending).
 QUALITY_TIERS = ['Normal', 'Good', 'Great', 'Excellent', 'Perfect', 'Eternal']
+
+
+def quality_peak_qo(recipe_level, target_quality, use_fine=False):
+    """Effective quality outcome at which quality_prob_for reaches its maximum;
+    below it the probability never falls. That is the end of the Excellent
+    band, except for an Eternal target without fine materials, which keeps
+    rising to the end of the Perfect band."""
+    bands = 5 if (target_quality == 'Eternal' and not use_fine) else 4
+    return float(bands * (100 + int(recipe_level)))
 
 
 def quality_prob_for(recipe_level, qo_effective, target_quality, use_fine=False,
@@ -132,6 +140,8 @@ class ExactCraftStepsOptimizer(ExactGearsetOptimizer):
         self._use_fine = bool(use_fine)
         self._has_equipment_input = bool(has_equipment_input)
         self._apply_quality = bool(apply_quality)
+        self._qo_peak = (quality_peak_qo(self._recipe_level, self._target_quality,
+                                         self._use_fine) - self._level_bonus_qo)
         # Per-solve memo for _qp. quality_prob_for is a pure function whose only
         # per-solve-varying input is qo_axis (a sum of discrete integer gear QO
         # bonuses, so only a few dozen distinct values), yet the B&B evaluates it
@@ -140,16 +150,19 @@ class ExactCraftStepsOptimizer(ExactGearsetOptimizer):
         # across recipes/qualities. Equivalence-gated by
         # tests/test_fastest_craft_frontier_cache_equivalence.py.
         self._qp_cache = {}
-        # Axis model: base step axes + double_rewards / no_materials_consumed.
-        # The quality_outcome ('qo') axis is included ONLY for quality-target
-        # nodes (root equipment). For material nodes quality_prob==1, so 'qo'
-        # has zero effect on the objective and would only inflate the B&B
-        # Pareto frontier (a pure plateau-expander) — drop it there.
-        base_axes = ["W", "S_add", "S_pct", "B", "dr", "nmc"]
-        base_max = ["W", "B", "dr", "nmc"]
+        # Axis model: base step axes + double_rewards, plus no_materials_consumed
+        # only when downstream materials exist (m0 > 0) and quality_outcome only
+        # for quality-target nodes (root equipment). Dropping inert axes shrinks
+        # Pareto frontiers with zero impact on the objective.
+        base_axes = ["W", "S_add", "S_pct", "B", "dr"]
+        base_max = ["W", "B", "dr"]
         axis_map = {"work_efficiency": "W", "steps_add": "S_add",
                     "steps_percent": "S_pct", "double_action": "B",
-                    "double_rewards": "dr", "no_materials_consumed": "nmc"}
+                    "double_rewards": "dr"}
+        if self._mat_per_output0 > 0.0:
+            base_axes.append("nmc")
+            base_max.append("nmc")
+            axis_map["no_materials_consumed"] = "nmc"
         if self._apply_quality:
             base_axes.append("qo")
             base_max.append("qo")
@@ -159,7 +172,8 @@ class ExactCraftStepsOptimizer(ExactGearsetOptimizer):
         self.MIN_AXES = ("S_add", "S_pct")
         self.CAP_AXIS = "W"
         self.AXIS_MAP = axis_map
-        self._MITM_ENABLED = False   # custom objective — pure B&B only.
+        self._MITM_ENABLED = True
+        self._MITM_VALIDATE = False
 
     # ── quality helper ────────────────────────────────────────────────────
     def _qp(self, qo_axis):
@@ -181,7 +195,9 @@ class ExactCraftStepsOptimizer(ExactGearsetOptimizer):
 
     def numerator_bound(self, X0, s, R):
         dr = min(1.0, max(0.0, s.get("dr", 0.0) + R.get("dr", 0.0)))
-        return (1.0 + dr) * self._qp(s.get("qo", 0.0) + R.get("qo", 0.0))
+        qo = s.get("qo", 0.0) + R.get("qo", 0.0)
+        qo_peak = self._qo_peak
+        return (1.0 + dr) * self._qp(qo_peak if qo > qo_peak else qo)
 
     # ── steps = engine_steps/(oq+IF) + (1-NMC)*M0/oq (material-augmented) ──
     def steps(self, S0, kappa, WE_level, s):
@@ -212,6 +228,65 @@ class ExactCraftStepsOptimizer(ExactGearsetOptimizer):
         if self._mat_per_output0 > 0.0:
             caps["nmc"] = 0.99
         return caps
+
+    def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
+        AXES = self.AXES
+        iW = AXES.index("W"); iSa = AXES.index("S_add")
+        iSp = AXES.index("S_pct"); iB = AXES.index("B"); idr = AXES.index("dr")
+        has_nmc = "nmc" in AXES
+        inmc = AXES.index("nmc") if has_nmc else -1
+        has_qo = self._apply_quality and ("qo" in AXES)
+        iqo = AXES.index("qo") if has_qo else -1
+        oq_plus_if = self._oq_plus_if
+        mat0 = self._mat_per_output0
+        _qp = self._qp
+        qo_peak = self._qo_peak
+        qp_peak = _qp(qo_peak) if has_qo else 1.0
+        _sb = self._steps_fn(S0, kappa, WE_level)
+        s0W = s0v[iW]; s0Sa = s0v[iSa]; s0Sp = s0v[iSp]; s0B = s0v[iB]; s0dr = s0v[idr]
+        s0nmc = s0v[inmc] if has_nmc else 0.0
+        s0qo = s0v[iqo] if has_qo else 0.0
+
+        def _score(w, sa, sp, b, dr, nmc, qo, ub):
+            dr_c = 1.0 if dr > 1.0 else (0.0 if dr < 0.0 else dr)
+            if has_qo:
+                p = qp_peak if (ub and qo > qo_peak) else _qp(qo)
+                num = (1.0 + dr_c) * p
+            else:
+                num = 1.0 + dr_c
+            st = _sb(w, sa, sp, b) / oq_plus_if
+            if has_nmc:
+                nmc_c = 0.99 if nmc > 0.99 else (0.0 if nmc < 0.0 else nmc)
+                st += (1.0 - nmc_c) * mat0
+            return num / st
+
+        def pair_ub(a, b):
+            return _score(s0W + a[iW] + b[iW], s0Sa + a[iSa] + b[iSa],
+                          s0Sp + a[iSp] + b[iSp], s0B + a[iB] + b[iB],
+                          s0dr + a[idr] + b[idr],
+                          (s0nmc + a[inmc] + b[inmc]) if has_nmc else 0.0,
+                          (s0qo + a[iqo] + b[iqo]) if has_qo else 0.0, True)
+
+        def gear(gv):
+            gW = s0W + gv[iW]; gSa = s0Sa + gv[iSa]; gSp = s0Sp + gv[iSp]
+            gB = s0B + gv[iB]; gdr = s0dr + gv[idr]
+            gnmc = (s0nmc + gv[inmc]) if has_nmc else 0.0
+            gqo = (s0qo + gv[iqo]) if has_qo else 0.0
+
+            def block_ub(b):
+                return _score(gW + b[iW], gSa + b[iSa], gSp + b[iSp], gB + b[iB],
+                              gdr + b[idr],
+                              (gnmc + b[inmc]) if has_nmc else 0.0,
+                              (gqo + b[iqo]) if has_qo else 0.0, True)
+
+            def scores(avs):
+                return [_score(gW + av[iW], gSa + av[iSa], gSp + av[iSp], gB + av[iB],
+                               gdr + av[idr],
+                               (gnmc + av[inmc]) if has_nmc else 0.0,
+                               (gqo + av[iqo]) if has_qo else 0.0, False)
+                        for av in avs]
+            return block_ub, scores
+        return pair_ub, gear
 
 
 def exact_craft_steps_optimize(recipe, character, *, skill, location,

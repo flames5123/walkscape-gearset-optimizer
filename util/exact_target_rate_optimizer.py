@@ -25,7 +25,6 @@ inherited unchanged and already proven exact.
 Fewer relevant find-axes than coins (usually just chest_finding, or
 find_collectibles), so the frontiers are smaller and it runs faster than coins.
 """
-import math
 
 from util.exact_coins_optimizer import (
     ExactCoinsOptimizer, _PROBE,
@@ -325,16 +324,8 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
                 * (self._C0 + s.get("A_coins", 0.0) + R.get("A_coins", 0.0))
                 * (1.0 + self._k_fmf * (s.get("F", 0.0) + R.get("F", 0.0))))
 
-    def _combine_best(self, FG, FA, reqs, X0, S0, kappa, WE_level, base_stats):
-        """MITM FG x FA combine — identical to ExactCoinsOptimizer._combine_best
-        but with the multiplicative fine factor: numerator =
-        (1+dr)*(C0+A_coins)*(1+k_fmf*F). F is carried as its own frontier axis
-        (added to AXES/MAX_AXES in prepare), so Pareto-dominance still implies
-        score-dominance and the combine stays exact. Enables MITM speed for fine
-        (B&B fallback when a frontier exceeds the combine cap)."""
+    def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
         AXES = self.AXES
-        s0 = {a: float(base_stats.get(a, 0.)) for a in AXES}
-        s0v = tuple(s0[a] for a in AXES)
         iW = AXES.index("W"); iSa = AXES.index("S_add"); iSp = AXES.index("S_pct")
         iB = AXES.index("B"); idr = AXES.index("dr"); iAc = AXES.index("A_coins")
         iF = AXES.index("F")
@@ -342,52 +333,31 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         kf = self._k_fmf
         s0W = s0v[iW]; s0Sa = s0v[iSa]; s0Sp = s0v[iSp]; s0B = s0v[iB]
         s0dr = s0v[idr]; s0Ac = s0v[iAc]; s0F = s0v[iF]
-        FGv = [(tuple(g["v"][a] for a in AXES), g["kw"], g["comp"]) for g in FG]
-        FAv = [(tuple(a["v"][ax] for ax in AXES), a["kw"], a["comp"]) for a in FA]
-        step_cache = {}
+        _steps = self._steps_fn(S0, kappa, WE_level)
 
-        def _steps(w, sa, sp, b):
-            key = (w, sa, sp, b)
-            st = step_cache.get(key)
-            if st is None:
-                eff = min(WE_level + w, kappa)
-                stp = max(math.ceil((S0 / (1.0 + eff)) * (1.0 + sp) + sa), self.STEP_FLOOR)
-                st = stp / (1.0 + b)
-                step_cache[key] = st
-            return st
+        def pair_ub(a, b):
+            return (((1.0 + s0dr + a[idr] + b[idr])
+                     * (C0 + s0Ac + a[iAc] + b[iAc])
+                     * (1.0 + kf * (s0F + a[iF] + b[iF])))
+                    / _steps(s0W + a[iW] + b[iW], s0Sa + a[iSa] + b[iSa],
+                             s0Sp + a[iSp] + b[iSp], s0B + a[iB] + b[iB]))
 
-        reqs_items = list(reqs.items())
-        has_reqs = bool(reqs_items)
-        best_r = float("-inf"); best_nfill = None; best_load = None
-        best_gv = None; best_av = None
-        for gv, kG, cG in FGv:
+        def gear(gv):
             gW = s0W + gv[iW]; gSa = s0Sa + gv[iSa]; gSp = s0Sp + gv[iSp]; gB = s0B + gv[iB]
             gdr = s0dr + gv[idr]; gAc = s0Ac + gv[iAc]; gF = s0F + gv[iF]
-            nG = len(cG)
-            for av, kA, cA in FAv:
-                if has_reqs:
-                    ok = True
-                    for k, t in reqs_items:
-                        if kG[k] + kA[k] < t:
-                            ok = False
-                            break
-                    if not ok:
-                        continue
-                dr_tot = gdr + av[idr]
-                ac_tot = gAc + av[iAc]
-                f_tot = gF + av[iF]
-                r = ((1.0 + dr_tot) * (C0 + ac_tot) * (1.0 + kf * f_tot)) / _steps(
-                    gW + av[iW], gSa + av[iSa], gSp + av[iSp], gB + av[iB])
-                nfill = -(nG + len(cA))
-                if best_load is None or (r, nfill) > (best_r, best_nfill):
-                    best_r = r; best_nfill = nfill
-                    best_load = list(cG) + list(cA)
-                    best_gv = gv; best_av = av
-        if best_load is None:
-            return float("-inf"), None, None
-        rng = range(len(AXES))
-        bsv = tuple(s0v[j] + best_gv[j] + best_av[j] for j in rng)
-        return best_r, best_load, dict(zip(AXES, bsv))
+
+            def block_ub(b):
+                return ((1.0 + gdr + b[idr]) * (C0 + gAc + b[iAc])
+                        * (1.0 + kf * (gF + b[iF]))) / _steps(
+                    gW + b[iW], gSa + b[iSa], gSp + b[iSp], gB + b[iB])
+
+            def scores(avs):
+                return [((1.0 + (gdr + av[idr])) * (C0 + (gAc + av[iAc]))
+                         * (1.0 + kf * (gF + av[iF]))) / _steps(
+                            gW + av[iW], gSa + av[iSa], gSp + av[iSp], gB + av[iB])
+                        for av in avs]
+            return block_ub, scores
+        return pair_ub, gear
 
 
 def exact_fine_rate_optimize(activity, character, target_items, skill=None,
