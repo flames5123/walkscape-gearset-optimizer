@@ -3845,8 +3845,16 @@ def _refine_recipe_gearset(gearset, recipe, service, character):
         except Exception:
             pass
 
+    from util.gearset_utils import resolved_item_stats
+    _skill = _ocg._stat_scope_skill(recipe)
+    _location = service.location if service else getattr(_ocg, 'SELECTED_LOCATION', None)
+    _pool_stats = resolved_item_stats(
+        [*gearset.values(), *(it for pool in cand_by_slot.values() for it in pool)],
+        _skill, _location, character)
+
     def _spc(gd):
-        m, _ = _ocg.calculate_craft_metrics(gd, recipe, service, character, 'Normal', 1)
+        m, _ = _ocg.calculate_craft_metrics(gd, recipe, service, character, 'Normal', 1,
+                                            item_stats=_pool_stats)
         v = m.get('steps_per_chest_recipe::cat:chests')
         if v is None or not (v > 0):
             v = m.get('steps_per_chest_recipe')
