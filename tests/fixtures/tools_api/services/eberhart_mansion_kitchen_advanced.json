@@ -1,0 +1,57 @@
+{
+  "id": "eberhart_mansion_kitchen_advanced",
+  "name": "Eberhart Mansion Kitchen (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "kitchen"
+  ],
+  "relatedSkills": [
+    "cooking"
+  ],
+  "requirements": [
+    {
+      "type": "itemAnywhere",
+      "name": null,
+      "opposite": false,
+      "requirement": {
+        "item": "soup_kitchen_badge"
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "attribute-copy-service_attr-dfc40a54-7719-4654-9cb4-02cd2954ad9b",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Cooking",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "cooking"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": 0.05,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/kitchen_mansion.png"
+}

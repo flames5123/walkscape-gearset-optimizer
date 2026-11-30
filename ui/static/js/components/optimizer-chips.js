@@ -33,6 +33,7 @@
  * on its own panel element (the framework leaves inner controls to the host).
  */
 import { Toggle } from './settings-panel.js';
+import { CORE_USAGE_INFO_ICON_HTML } from '../utils/local-cores-info.js';
 
 // Red eye as an <img> so the shared "grayscale when unselected" filter makes it
 // gray -> red on select (matches the other icon chips).
@@ -58,7 +59,8 @@ const DEFAULT_COLORS = {
   runLocal: '#2189ff',
 };
 
-const RUN_LOCAL_INFO = "Runs the optimizer in your browser instead of on the server. On a reasonably modern phone or computer this is usually faster, and it reduces server load. Older or low-end devices may be slower than the server. Results are identical to a server run, and once finished they're saved to the server, so they're available on all your devices.";
+// (RUN_LOCAL_INFO removed: the "Run locally" ⓘ now uses the rich core-usage
+// popover from utils/local-cores-info.js, which carries the blurb + a link.)
 
 function minOwnedSpan(value, operator) {
   const v = Number.isFinite(value) ? value : 5;
@@ -107,10 +109,10 @@ export function createStandardOptimizerChips(cfg) {
   // --- run locally (optional) ---
   let runLocal = null;
   if (cfg.runLocal) {
-    const info = cfg.runLocal.infoHtml !== undefined ? cfg.runLocal.infoHtml : RUN_LOCAL_INFO;
-    const span = info
-      ? `Run locally <span class="travel-info-icon opt-simple-chip-info" role="button" tabindex="0" aria-label="About running locally" data-info="${info}">ⓘ</span>`
-      : 'Run locally';
+    // The ⓘ is the rich core-usage popover (explains local mode, shows how many
+    // cores the chosen % uses, links to the settings dropdown). Replaces the old
+    // plain data-info tooltip so it can carry a working "Change cores" link.
+    const span = `Run locally ${CORE_USAGE_INFO_ICON_HTML}`;
     runLocal = new Toggle(I.runLocal, span, C.runLocal, ST, cfg.runLocal.settingName,
       { readOn: cfg.runLocal.readOn, onToggle: cfg.runLocal.onToggle });
   }

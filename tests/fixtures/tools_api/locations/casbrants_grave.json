@@ -1,0 +1,21 @@
+{
+  "id": "casbrants_grave",
+  "name": "Casbrant's Grave",
+  "keywords": [
+    "underwater",
+    "ghostly"
+  ],
+  "faction": "syrenthia",
+  "subFactions": [],
+  "activityList": [
+    "wreck_diving",
+    "sea_fishing_spear",
+    "emergency_swim_escape"
+  ],
+  "serviceList": [],
+  "buildingList": [
+    "casbrants_sunken_ship"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/casbrants_grave.png"
+}

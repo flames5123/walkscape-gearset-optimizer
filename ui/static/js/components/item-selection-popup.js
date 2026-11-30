@@ -4976,8 +4976,8 @@ class ItemSelectionPopup extends Component {
      */
     _computeMetricFromStats(flatStats, activity, recipe, target = null) {
         const we = (flatStats.work_efficiency || 0) / 100;
-        const da = (flatStats.double_action || 0) / 100;
-        const dr = (flatStats.double_rewards || 0) / 100;
+        const da = Math.min((flatStats.double_action || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+        const dr = Math.min((flatStats.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
         const flat = flatStats.flat_steps || flatStats.steps_add || 0;
         const pct = (flatStats.steps_percent || flatStats.steps_pct || 0) / 100;
 

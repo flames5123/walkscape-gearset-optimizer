@@ -1,0 +1,123 @@
+{
+  "id": "cursed_workshop_advanced",
+  "name": "Cursed Workshop (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "workshop",
+    "cursed"
+  ],
+  "relatedSkills": [
+    "crafting"
+  ],
+  "requirements": [
+    {
+      "type": "skillLevel",
+      "name": "",
+      "opposite": false,
+      "requirement": {
+        "level": 55,
+        "skill": "crafting"
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "afb3c6aa-d550-414d-9003-84a335d625e3",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Work efficiency",
+      "skillText": "Crafting",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "crafting"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.1,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "6d561cc8-4737-472b-aca9-3e9634894947",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Steps required",
+      "skillText": "Crafting",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "crafting"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "steps_required",
+          "name": "Steps required",
+          "type": "stepsRequired",
+          "isPercent": false,
+          "value": 5,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "2aa380ef-88d6-4b4e-bad5-b3fafbfb9d0c",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Quality outcome",
+      "skillText": "Crafting",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "crafting"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "quality_outcome",
+          "name": "Quality outcome",
+          "type": "qualityOutcome",
+          "isPercent": false,
+          "value": -7,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/cursed_workshop.png"
+}

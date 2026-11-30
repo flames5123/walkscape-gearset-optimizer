@@ -1,0 +1,203 @@
+"""Tests for the PROTOTYPE exact crafting-tree optimizer (behind exact_tree flag).
+
+Pins the correctness-critical objective math of ExactCraftStepsOptimizer (the
+downstream-weighted steps-to-output numerator/denominator) deterministically —
+no engine run needed — plus the driver's helper reconstruction. The full
+bottom-up solve is validated manually on the report snapshot (see the prototype
+notes); a committed fixture solve would be too heavy/slow for CI here.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from util.exact_gearset_optimizer import ExactGearsetOptimizer  # noqa: E402
+from util.exact_craft_steps_optimizer import (  # noqa: E402
+    ExactCraftStepsOptimizer, quality_prob_for,
+)
+
+
+def _mk(apply_quality=False, output_qty=1, if_bonus=0.0, m0=200.0):
+    return ExactCraftStepsOptimizer(
+        output_qty=output_qty, if_bonus=if_bonus, m0=m0, recipe_level=49,
+        level_bonus_qo=20, target_quality='Eternal', use_fine=False,
+        has_equipment_input=False, apply_quality=apply_quality)
+
+
+# ── axis model ───────────────────────────────────────────────────────────
+def test_qo_axis_only_for_quality_nodes():
+    assert 'qo' not in _mk(apply_quality=False).AXES
+    assert 'qo' in _mk(apply_quality=True).AXES
+    # nmc/dr are always present; step axes inherited
+    for ax in ('W', 'S_add', 'S_pct', 'B', 'dr', 'nmc'):
+        assert ax in _mk(apply_quality=False).AXES
+
+
+# ── numerator = (1+DR)*qp ─────────────────────────────────────────────────
+def test_numerator_material_node_is_one_plus_dr():
+    opt = _mk(apply_quality=False)
+    s = {'W': 0.5, 'S_add': 0, 'S_pct': 0, 'B': 0.2, 'dr': 0.3, 'nmc': 0.4}
+    assert opt.numerator(0, s) == 1.0 + 0.3            # qp == 1 for material nodes
+
+
+def test_numerator_dr_capped_at_one():
+    opt = _mk(apply_quality=False)
+    assert opt.numerator(0, {'dr': 5.0}) == 2.0        # min(1, dr)
+
+
+def test_numerator_quality_node_uses_quality_prob():
+    opt = _mk(apply_quality=True)
+    s = {'dr': 0.0, 'qo': 30.0}
+    expected_qp = quality_prob_for(49, 30.0 + 20.0, 'Eternal', use_fine=False)
+    assert math.isclose(opt.numerator(0, s), (1.0 + 0.0) * expected_qp, rel_tol=1e-9)
+
+
+# ── steps = engine_steps/(oq+IF) + (1-NMC)*M0/oq  (material-augmented) ─────
+def test_steps_material_augmentation():
+    S0, kappa, WE_level = 100.0, 1.0, 0.0
+    s = {'W': 0.5, 'S_add': 0.0, 'S_pct': 0.0, 'B': 0.2, 'dr': 0.3, 'nmc': 0.4}
+    base = ExactGearsetOptimizer.steps(_mk(), S0, kappa, WE_level, s)  # engine step term
+
+    opt0 = _mk(apply_quality=False, output_qty=2, if_bonus=1.0, m0=0.0)
+    # m0=0 -> pure step term divided by (oq+IF)
+    assert math.isclose(opt0.steps(S0, kappa, WE_level, s), base / (2 + 1.0), rel_tol=1e-12)
+
+    opt = _mk(apply_quality=False, output_qty=2, if_bonus=1.0, m0=200.0)
+    expected = base / (2 + 1.0) + (1.0 - 0.4) * (200.0 / 2)
+    assert math.isclose(opt.steps(S0, kappa, WE_level, s), expected, rel_tol=1e-12)
+
+
+def test_score_equals_reciprocal_total_steps_per_output():
+    """score = numerator/steps must equal 1 / total_steps_per_output."""
+    opt = _mk(apply_quality=False, output_qty=1, if_bonus=0.0, m0=200.0)
+    S0, kappa, WE_level = 150.0, 1.2, 0.0
+    s = {'W': 0.4, 'S_add': 0.0, 'S_pct': 0.0, 'B': 0.1, 'dr': 0.25, 'nmc': 0.3}
+    score = opt.score(0, S0, kappa, WE_level, s)
+    total = 1.0 / score
+    # independent recompute of total_steps_per_output
+    eng = ExactGearsetOptimizer.steps(opt, S0, kappa, WE_level, s)
+    D = eng / 1.0 + (1.0 - 0.3) * 200.0
+    N = 1.0 + 0.25
+    assert math.isclose(total, D / N, rel_tol=1e-12)
+
+
+# ── admissibility (bounds never underestimate the numerator / overestimate steps) ──
+def test_bounds_are_admissible():
+    opt = _mk(apply_quality=True, m0=200.0)
+    S0, kappa, WE_level = 150.0, 1.2, 0.0
+    s = {'W': 0.3, 'S_add': 0.0, 'S_pct': 0.0, 'B': 0.1, 'dr': 0.2, 'nmc': 0.2, 'qo': 20.0}
+    R = {'W': 0.2, 'S_add': 0.0, 'S_pct': 0.0, 'B': 0.1, 'dr': 0.2, 'nmc': 0.2, 'qo': 10.0}
+    # numerator_bound >= numerator (more DR + QO reachable -> higher yield)
+    assert opt.numerator_bound(0, s, R) >= opt.numerator(0, s) - 1e-12
+    # steps_lower_bound <= steps (more WE + NMC reachable -> lower cost)
+    assert opt.steps_lower_bound(S0, kappa, WE_level, s, R) <= opt.steps(S0, kappa, WE_level, s) + 1e-9
+
+
+# ── quality_prob_for ──────────────────────────────────────────────────────
+def test_quality_prob_normal_is_one():
+    assert quality_prob_for(49, 50.0, 'Normal') == 1.0
+    assert quality_prob_for(49, 50.0, None) == 1.0
+
+
+def test_quality_prob_eternal_in_unit_range_and_floored():
+    p = quality_prob_for(49, 50.0, 'Eternal', use_fine=False)
+    assert 1e-5 <= p <= 1.0
+
+
+# ── driver helpers ─────────────────────────────────────────────────────────
+def test_material_req_for_child_matches_recipe_material():
+    from util.autogenerated.recipes import RECIPES_BY_NAME
+    from ui.crafting_tree_exact_driver import _material_req_for_child
+    ring = RECIPES_BY_NAME['Create a gold ruby ring']
+    assert _material_req_for_child(ring, 'Material.RUBY') == 1
+    assert _material_req_for_child(ring, 'Material.NONEXISTENT_XYZ') == 1  # fallback
+
+
+def test_build_character_from_config_applies_levels_and_inventory():
+    from ui.crafting_tree_exact_driver import _build_character_from_config
+    cc = {'skills': {'trinketry': 69, 'smithing': 65},
+          'owned_items': ['gold_ring_legendary'],
+          'item_qualities': {'ruby_amulet': {'Perfect': 2}}}
+    ch = _build_character_from_config(cc)
+    assert ch.get_skill_level('trinketry') == 69
+    assert ch.get_skill_level('smithing') == 65
+
+
+# ── route re-resolution candidate cap ──────────────────────────────────────
+def test_cap_route_candidates_prefers_direct_and_caps_chests():
+    from ui.crafting_tree_exact_driver import _cap_route_candidates
+    cands = ([{'type': 'activity', 'source_id': f'A{i}'} for i in range(4)]
+             + [{'type': 'chest', 'source_id': f'C{i}'} for i in range(10)])
+    capped = _cap_route_candidates(cands, max_total=6, max_chest=1)
+    types = [c['type'] for c in capped]
+    assert len(capped) <= 6
+    assert types.count('chest') <= 1           # at most one chest kept alongside direct
+    assert types.count('activity') >= 1        # direct sources preserved
+
+
+def test_cap_route_candidates_chest_only_keeps_a_few():
+    from ui.crafting_tree_exact_driver import _cap_route_candidates
+    cands = [{'type': 'chest', 'source_id': f'C{i}'} for i in range(10)]
+    capped = _cap_route_candidates(cands, max_total=6, max_chest=1)
+    # no direct sources -> keep a few chests (up to 3), never zero
+    assert 1 <= len(capped) <= 3
+    assert all(c['type'] == 'chest' for c in capped)
+
+
+# ── service-aware recipe solve (bug c1ab7499) ───────────────────────────────
+# A recipe node pinned to an underwater service (e.g. Underwater Kitchen,
+# requires 'diving gear': 3) must carry that keyword requirement into the exact
+# engine so the solve enforces the required diving pieces. Before the fix the
+# exact recipe path ignored the service entirely and produced a gearset with
+# zero diving gear.
+class _FakeService:
+    def __init__(self, keyword_counts):
+        self.requirements = {'keyword_counts': dict(keyword_counts),
+                             'skill': {}, 'reputation': {}, 'access': []}
+        self.location = None
+
+
+class _FakeRecipe:
+    name = 'Brew saltrum'
+    base_xp = 0.0
+    base_steps = 125
+    max_efficiency = 0.9
+    level = 45
+    quantity = 1
+    skill = 'Cooking'
+    output_item = 'Consumable.SALTRUM'
+
+
+def test_recipe_adapter_carries_service_keyword_requirements():
+    from util.exact_craft_steps_optimizer import RecipeAdapter
+    svc = _FakeService({'diving gear': 3})
+    ad = RecipeAdapter(_FakeRecipe(), 'Cooking', None, service=svc)
+    # The engine reads requirements['keyword_counts'] to build its feasibility
+    # `reqs`; this is what forces the 3 diving pieces into the solved gearset.
+    assert ad.requirements['keyword_counts'].get('diving gear') == 3
+
+
+def test_recipe_adapter_no_service_has_empty_requirements():
+    from util.exact_craft_steps_optimizer import RecipeAdapter
+    ad = RecipeAdapter(_FakeRecipe(), 'Cooking', None)
+    # Auto / no-service recipe nodes stay unconstrained (unchanged behavior).
+    assert ad.requirements == {'keyword_counts': {}}
+
+
+def test_resolve_node_service_resolves_underwater_kitchen():
+    from ui.crafting_tree_exact_driver import _resolve_node_service
+    svc = _resolve_node_service({'selected_service_id': 'UNDERWATER_KITCHEN_VASTALUME'})
+    assert svc is not None
+    assert svc.requirements.get('keyword_counts', {}).get('diving gear') == 3
+
+
+def test_resolve_node_service_auto_and_none_and_unset():
+    from ui.crafting_tree_exact_driver import _resolve_node_service
+    assert _resolve_node_service({'selected_service_id': '__best__'}) is None
+    assert _resolve_node_service({'selected_service_id': '__none__'}) is None
+    assert _resolve_node_service({}) is None
+    assert _resolve_node_service({'selected_service_id': 'NOT_A_REAL_SERVICE'}) is None

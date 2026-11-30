@@ -1,0 +1,15 @@
+{
+  "id": "stalking_yew_woods",
+  "name": "Stalking Yew Woods",
+  "keywords": [],
+  "faction": "wallisia",
+  "subFactions": [],
+  "activityList": [
+    "cut_yew_trees",
+    "unicorn_hunting"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/forest_green.png"
+}

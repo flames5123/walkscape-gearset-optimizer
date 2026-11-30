@@ -1,0 +1,92 @@
+{
+  "id": "underwater_sawmill_basic",
+  "name": "Underwater Sawmill (Basic)",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "sawmill"
+  ],
+  "relatedSkills": [
+    "carpentry"
+  ],
+  "requirements": [
+    {
+      "type": "distinctKeywordItemsEquipped",
+      "name": null,
+      "opposite": false,
+      "requirement": {
+        "quantity": 3,
+        "keywords": [
+          "diving_gear"
+        ]
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "attribute-copy-service_attr-dcc292fb-99cf-4229-9d90-020d49dfaab5",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Carpentry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "carpentry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.1,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "attribute-copy-service_attr-9c539c85-b24a-4d21-ac21-ff9cb2e732bf",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.noMaterialsConsumed.whileMainSkill.text",
+      "text": "<stat s=\"noMaterialsConsumed\"/> while <supp k=\"skill\"/>",
+      "statText": "No materials consumed",
+      "skillText": "Carpentry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "carpentry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "no_materials_consumed",
+          "name": "No materials consumed",
+          "type": "noMaterialsConsumed",
+          "isPercent": true,
+          "value": 0.05,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/sawmill_underwater.png"
+}

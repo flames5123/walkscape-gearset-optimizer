@@ -447,6 +447,17 @@ def _visible_cell_count(output_ref) -> int:
     return len(VARIANTS)
 
 
+def _visible_cell_count_variant(output_ref, variant) -> int:
+    """Visible result cells for ONE variant of an output — the per-(item,variant)
+    progress weight used when FC shards normal/fine across workers.
+      • quality-bearing Item: normal = 6 (all qualities), fine = 5 (fine@Normal
+        is only a seed, never counted).
+      • material/consumable: 1 per variant."""
+    if _is_quality_bearing(output_ref):
+        return len(QUALITIES) if variant == 'normal' else len(QUALITIES) - 1
+    return 1
+
+
 # ── per-item solve (reuses the exact crafting-tree optimizer) ───────────────
 def _force_auto(nodes) -> None:
     for n in nodes:
@@ -627,21 +638,38 @@ def subtree_scope_keys_for_tree(nodes, root_id=None) -> List[str]:
 
 
 def _capture_node_services(nodes):
-    """{ref: {service_id, location_id}} for every solved node that resolved a
-    crafting service or activity location — the FC solve's chosen service/
-    location per node. Lets the "Crafting tree" button re-apply them on open so
-    each node opens on the service/location the solve picked, without having to
-    re-resolve it. Keyed by item_ref (unique per FC tree in practice)."""
+    """{ref: {service_id, location_id, gear_export, pet, consumable}} for every
+    solved node — the FULL per-node loadout the FC solve chose, captured over
+    the WHOLE solved tree (so the root item's cell carries an entry for every
+    descendant, keyed by item_ref). Lets the "Crafting tree" button re-apply
+    each node's service, location, gear, pet AND consumable on open without
+    re-solving. pet/consumable are stored because encode_gearset() cannot
+    serialize them into base_gearset_export — without capturing them here the
+    opened tree would show gear but no pets/consumables, and gather leaves (not
+    a target_items row's gear) would show no gear at all."""
     out = {}
     for n in nodes or ():
         ref = n.get('item_id')
         if not ref:
             continue
+        gc = n.get('gear_config') or {}
         svc = n.get('selected_service_id')
         loc = n.get('selected_location_id')
-        if svc is None and loc is None:
+        exp = gc.get('optimized_export')
+        pet = gc.get('optimized_pet')
+        cons = gc.get('optimized_consumable')
+        if svc is None and loc is None and not exp and not pet and not cons:
             continue
-        out[ref] = {'service_id': svc, 'location_id': loc}
+        # service_id + location_id are ALWAYS present (readers rely on both
+        # keys); gear/pet/consumable are added only when the solve chose them.
+        entry = {'service_id': svc, 'location_id': loc}
+        if exp:
+            entry['gear_export'] = exp
+        if pet:
+            entry['pet'] = pet
+        if cons:
+            entry['consumable'] = cons
+        out[ref] = entry
     return out
 
 
@@ -725,9 +753,20 @@ def _fc_settings(quality: str, use_fine: bool, ui_config: dict = None,
                  fast: bool = False) -> dict:
     """Solve settings for one (variant, quality) cell. Buffer 0 / qty 1 makes
     summary.total_steps the clean per-one total."""
+    # Pets / consumables: honor whatever the user SELECTED on the goals report
+    # (threaded onto ui_config as optimize_pets / optimize_consumables /
+    # use_pet_ability). optimize_tree_exact's _build_gear_pools builds the pools
+    # from these flags + the character and reads every consumable sub-option
+    # (include_fine_consumables, min-owned, hidden) straight from ui_config — so
+    # FC now matches the standalone crafting-tree optimizer. Default off (both
+    # absent) keeps a plain FC run fast + pet/consumable-free, exactly as before.
+    _uc = ui_config or {}
+    _opt_pets = bool(_uc.get('optimize_pets'))
+    _opt_cons = bool(_uc.get('optimize_consumables'))
     gs = {'target_quality': quality, 'use_fine': use_fine,
           'skip_shops': True, 'skip_chests': True,
-          'optimize_pets': False, 'optimize_consumables': False,
+          'optimize_pets': _opt_pets, 'optimize_consumables': _opt_cons,
+          'use_pet_ability': _uc.get('use_pet_ability', True),
           'target_quantity': 1, 'buffer_percentage': 0.0,
           # FC's headline is FROM-SCRATCH steps/craft (owned inventory ignored);
           # the owned-subtracted number is derived separately by
@@ -945,6 +984,8 @@ def solve_item_all_qualities(output_ref: str, session_data: dict,
                              *, log=None, with_details=False,
                              solve_progress=None, child_memo=None,
                              capture_reuse=False, leaf_memo=None,
+                             variants: Optional[list] = None,
+                             qualities: Optional[dict] = None,
                              fast=False) -> Dict:
     """Solve one craftable item across both material variants and all 6
     qualities using the EXACT optimizer.
@@ -969,6 +1010,8 @@ def solve_item_all_qualities(output_ref: str, session_data: dict,
     if log is None:
         def log(*_a, **_k):
             pass
+    if leaf_memo is None:
+        leaf_memo = {}
     from ui.crafting_tree import build_crafting_tree, _load_game_data, descendant_ids
     from ui.crafting_tree_exact_driver import optimize_tree_exact, optimize_root_only
     gd = _load_game_data()
@@ -1059,7 +1102,27 @@ def solve_item_all_qualities(output_ref: str, session_data: dict,
             log(f"[fastest-craft] seeded base solve failed {output_ref} {variant}: {e!r}")
             return None
 
-    for variant in VARIANTS:
+    # Which material variants to solve. A variant-sharded run (run_fastest_craft
+    # splits an item's normal/fine across workers) passes a subset; each variant
+    # is an independent base solve, so solving one in isolation is exact. Default
+    # = both. An unlisted variant stays an empty {} in out/details (emits nothing
+    # on persist), so another shard owns it.
+    _vlist = [v for v in VARIANTS if v in set(variants)] if variants else list(VARIANTS)
+
+    # Quality sharding (run_fastest_craft splits an item's cells across workers
+    # at (item, variant, QUALITY) granularity). `qualities` = {variant: set of
+    # qualities this call should EMIT}. The base (Normal) is ALWAYS solved as the
+    # seed for the tail re-solves, but only EMITTED when wanted — so a shard that
+    # owns only 'Eternal' solves base+Eternal and emits just Eternal; another
+    # shard emits Normal. None => emit every cell (unsharded; byte-identical to
+    # before). The DB upserts per (item, variant, quality), so the union across
+    # shards is the full result.
+    def _want(_v, _q):
+        if qualities is None:
+            return True
+        return _q in set(qualities.get(_v) or ())
+
+    for variant in _vlist:
         use_fine = (variant == 'fine')
         base_quality = QUALITIES[0]
         nodes = None
@@ -1095,14 +1158,15 @@ def solve_item_all_qualities(output_ref: str, session_data: dict,
         if _cell_degenerate(cell):
             cell = _full(variant, base_quality)
             cum = None
-        out[variant][base_quality] = cell[0]
-        if with_details:
-            details[variant][base_quality] = cell[1]
-        # Tick only VISIBLE cells. The fine-variant base (Normal) solve of a
-        # quality-bearing Item is only a seed for the fine Good..Eternal
-        # re-solves (nulled in _assemble_result), so it is not counted.
-        if (not is_item) or (variant != 'fine'):
-            _tick(solve_progress)
+        if _want(variant, base_quality):
+            out[variant][base_quality] = cell[0]
+            if with_details:
+                details[variant][base_quality] = cell[1]
+            # Tick only VISIBLE cells. The fine-variant base (Normal) solve of a
+            # quality-bearing Item is only a seed for the fine Good..Eternal
+            # re-solves (nulled in _assemble_result), so it is not counted.
+            if (not is_item) or (variant != 'fine'):
+                _tick(solve_progress)
 
         # Capture this solved subtree so a later PARENT can reuse it cross-item.
         if capture_reuse and cum is not None and nodes is not None:
@@ -1116,6 +1180,8 @@ def solve_item_all_qualities(output_ref: str, session_data: dict,
                 pass
 
         for quality in tail_qualities:
+            if not _want(variant, quality):
+                continue
             cell = None
             if cum is not None:
                 try:
@@ -1747,13 +1813,32 @@ def build_fastest_craft_tree(output_ref: str, session_data: dict,
                 gather_exports = None
         except Exception:
             gather_exports = None
-    if gather_exports is not None:
-        # Skip the gather gear B&B (reuse the target-items solve) + keep the m0
-        # chain consistent via the pulled gather cost — exactly the grid path.
-        gs['_fc_gather_reuse'] = gather_reuse
-        gs['_fc_skip_pinned_gather_solve'] = True
-    optimize_tree_exact('fastest-craft-save', nodes, gs, session_data or {},
-                        ui_config or {}, log=log)
+    # FULL STORED-CELL ASSEMBLY (no re-solve): the goals-report solve already
+    # picked every node's gearset / service / consumables / pets and stored
+    # them, so pin each CRAFT node from its OWN stored FC cell and each GATHER
+    # leaf from the target-items solve, then let calculate_tree roll up the
+    # quantities + per-node steps from those pinned gearsets. The ONLY thing
+    # recomputed is the gather amounts — there is NO branch-and-bound, which is
+    # what made the button take ~40s. Engages only when EVERY craft node AND
+    # gather leaf has stored data; otherwise falls back to the exact solve so a
+    # node can never render blank or wrong.
+    want_v = 'fine' if use_fine else 'normal'
+    assembled = False
+    try:
+        assembled = _assemble_tree_from_stored(
+            nodes, db, session_uuid, want_v, quality, gather_exports, use_fine, log)
+    except Exception as _e:  # noqa: BLE001
+        log(f"  [fc-build] stored-cell assembly failed ({_e!r}); solving instead",
+            session_uuid)
+        assembled = False
+    if not assembled:
+        # Fallback: the exact solve (slow path). Keep the gather-pull flags so
+        # gathers still skip their own B&B when a target-items solve exists.
+        if gather_exports is not None:
+            gs['_fc_gather_reuse'] = gather_reuse
+            gs['_fc_skip_pinned_gather_solve'] = True
+        optimize_tree_exact('fastest-craft-save', nodes, gs, session_data or {},
+                            ui_config or {}, log=log)
     # fc-preopt A: pin gather leaves to the native target-items steps so the
     # opened crafting tree shows the SAME gather numbers as the FC grid + the
     # Fastest Target Items report (not the crafting-tree's own gather formula).
@@ -1763,9 +1848,9 @@ def build_fastest_craft_tree(output_ref: str, session_data: dict,
         except Exception:
             pass
     # GATHER-PULL display: transplant each gather's stored target-items gearset
-    # onto its node (the skipped solve left it empty). Pure display wiring — the
-    # pinned steps above already set the node's step cost.
-    if gather_exports is not None:
+    # onto its node. The assembly path already did this; only the fallback
+    # (solve) path's skipped gathers still need it.
+    if gather_exports is not None and not assembled:
         try:
             _transplant_gather_gearsets(nodes, gather_exports, use_fine)
         except Exception:
@@ -1781,6 +1866,121 @@ def build_fastest_craft_tree(output_ref: str, session_data: dict,
     label = name or f"{disp} — Fastest Craft ({quality}{'/Fine' if use_fine else ''})"
     return {'tree_data': {'nodes': nodes, 'global_settings': gs, 'summary': summary},
             'name': label, 'target_item_id': output_ref}
+
+
+def _assemble_tree_from_stored(nodes, db, session_uuid, want_v: str, quality: str,
+                               gather_exports, use_fine: bool, log) -> bool:
+    """Pin every CRAFT node's gear from its OWN stored FC cell and every GATHER
+    leaf's gear from the stored target-items solve, so the opened crafting tree
+    REUSES the goals-report gearsets / services / consumables / pets with NO
+    re-optimization (calculate_tree then rolls up quantities + steps from the
+    pinned gear).
+
+    Returns True only when EVERY craft node has a stored gearset export AND, when
+    the tree has gather leaves, every leaf has a stored target-items gearset. On
+    any gap it returns False so the caller falls back to the exact solve — a
+    node can therefore never render blank or with the wrong (re-solved) gear.
+
+    Each craftable node pulls from the stored cell for ITS OWN item_ref (the
+    root at the opened quality; quality-inert materials/consumables at Normal),
+    whose base_gearset_export is exactly that item's crafting gearset (gear +
+    consumables + pets) and whose node_services[item_ref] is the service +
+    location the solve chose."""
+    if db is None or not session_uuid:
+        return False
+    craft_nodes = [n for n in nodes
+                   if (n.get('underlying_source_type') or n.get('source_type')) == 'recipe'
+                   and n.get('item_id')]
+    if not craft_nodes:
+        return False
+    has_gathers = any(n.get('source_type') == 'activity' and n.get('item_id')
+                      for n in nodes)
+    if has_gathers and (gather_exports is None
+                        or not _all_gathers_have_stored_gearset(nodes, gather_exports, use_fine)):
+        return False
+    root_id = next((n.get('node_id') for n in nodes
+                    if n.get('parent_id') in (None, '')), None)
+    _rows_cache: Dict[str, list] = {}
+
+    def _rows(ref):
+        if ref not in _rows_cache:
+            try:
+                _rows_cache[ref] = db.get_fastest_craft_results(session_uuid, [ref]) or []
+            except Exception:
+                _rows_cache[ref] = []
+        return _rows_cache[ref]
+
+    # First pass: every craft node must resolve to a stored cell WITH a gearset
+    # export. Bail (return False) on the first gap so we don't half-pin a tree.
+    pins = []
+    for n in craft_nodes:
+        ref = n['item_id']
+        rows = _rows(ref)
+        row = None
+        if n.get('node_id') == root_id:
+            row = next((r for r in rows if r.get('variant') == want_v
+                        and r.get('quality') == quality), None)
+        row = (row
+               or next((r for r in rows if r.get('variant') == want_v
+                        and r.get('quality') == 'Normal'), None)
+               or next((r for r in rows if r.get('variant') == want_v), None)
+               or (rows[0] if rows else None))
+        exp = row.get('base_gearset_export') if row else None
+        if not exp:
+            return False
+        pins.append((n, row, exp))
+
+    # Second pass: all present — pin gear + per-node LOADOUT (service, location,
+    # pet, consumable) onto each node. The loadout map is the union of every
+    # fetched cell's node_services; because node_services is captured over the
+    # whole solved tree, the root item's cell alone carries an entry for every
+    # descendant (keyed by item_ref), so gather leaves get their loadout too.
+    loadout: Dict[str, dict] = {}
+    for _n, row, _exp in pins:
+        for k, v in (row.get('node_services') or {}).items():
+            if k and v and k not in loadout:
+                loadout[k] = v
+
+    def _apply_loadout(node, ref):
+        ld = loadout.get(ref) or {}
+        gc = node.setdefault('gear_config', {})
+        if ld.get('service_id') is not None:
+            node['selected_service_id'] = ld['service_id']
+        if ld.get('location_id') is not None:
+            node['selected_location_id'] = ld['location_id']
+        # encode_gearset() can't carry pet/consumable, so restore them onto the
+        # overlay fields _get_gear_stats folds in (so the solve's pets +
+        # consumables actually show + count on the opened node).
+        if ld.get('pet'):
+            gc['optimized_pet'] = ld['pet']
+        if ld.get('consumable'):
+            gc['optimized_consumable'] = ld['consumable']
+        return ld
+
+    for n, row, exp in pins:
+        gc = n.setdefault('gear_config', {})
+        gc['optimized_export'] = exp
+        gc.setdefault('mode', 'auto')
+        _apply_loadout(n, n['item_id'])
+    # Gather leaves: gear from the captured per-node loadout (the gather's own
+    # solved gear), falling back to the target-items gearset. Pets/consumables
+    # come from the loadout too.
+    if gather_exports is not None:
+        try:
+            _transplant_gather_gearsets(nodes, gather_exports, use_fine)
+        except Exception:
+            pass
+    for n in nodes:
+        if n.get('source_type') != 'activity' or not n.get('item_id'):
+            continue
+        ld = _apply_loadout(n, n['item_id'])
+        gc = n.setdefault('gear_config', {})
+        if ld.get('gear_export') and not gc.get('optimized_export'):
+            gc['optimized_export'] = ld['gear_export']
+            gc.setdefault('mode', 'auto')
+    log(f"  [fc-build] assembled {len(pins)} craft node(s) + loadout from stored "
+        f"cells; no re-solve", session_uuid)
+    return True
 
 
 def _gather_gearset_export_map(db, session_uuid: str) -> Dict[tuple, str]:
@@ -2084,6 +2284,60 @@ def _reset_ti_name_index():
     _TI_NAME_INDEX = None
 
 
+def route_gather_keys_by_ref(output_refs, recipes_by_name=None) -> Dict[str, Set[str]]:
+    """Per-output version of all_route_gather_keys: the gather-key CLOSURE of
+    EACH output ref on its own (its own recipe routes, transitively through
+    crafted inputs). Returns {ref: set(keys)}.
+
+    The gather→craft OVERLAP scheduler needs this: a craft cell can start the
+    moment ITS gathers are solved (each FC craft solves its own full subtree
+    independently, so it never waits on another craft CELL — only on the raw
+    materials it pulls). The union over all refs equals all_route_gather_keys,
+    which is asserted in tests, so the plan denominator is unaffected."""
+    if recipes_by_name is None:
+        import util.walkscape_constants  # noqa: F401
+        from util.autogenerated.recipes import RECIPES_BY_NAME as recipes_by_name
+    # Shared indices (built ONCE, reused for every root) — same construction as
+    # all_route_gather_keys so the two agree key-for-key.
+    recipes_for_output: Dict[str, list] = {}
+    for recipe in recipes_by_name.values():
+        oref = getattr(recipe, 'output_item', None)
+        if oref:
+            recipes_for_output.setdefault(oref, []).append(recipe)
+    name_to_ref = _craftable_name_to_ref(recipes_by_name)
+    base_names, fine_names = _target_items_name_index()
+
+    def _closure(root: str) -> Set[str]:
+        keys: Set[str] = set()
+        visited: Set[str] = set()
+
+        def _visit(ref: str):
+            if not ref or ref in visited:
+                return
+            visited.add(ref)
+            for recipe in recipes_for_output.get(ref, ()):  # every route
+                for group in (getattr(recipe, 'materials', None) or []):
+                    for entry in (group or []):
+                        mi = entry[1] if isinstance(entry, (tuple, list)) and len(entry) >= 2 else entry
+                        nm = getattr(mi, 'name', None)
+                        if not nm:
+                            continue
+                        hit = base_names.get(nm)
+                        if hit:
+                            keys.add(canonical_scope_key('target_items', hit[0], hit[1], 'NONE', 'NONE'))
+                        fhit = fine_names.get(nm + ' (Fine)') or fine_names.get(nm)
+                        if fhit:
+                            keys.add(canonical_scope_key('target_items', fhit[0], fhit[1], 'NONE', 'NONE'))
+                        cref = name_to_ref.get(nm)   # crafted input -> recurse its routes
+                        if cref:
+                            _visit(cref)
+
+        _visit(root)
+        return keys
+
+    return {r: _closure(r) for r in (output_refs or ()) if r}
+
+
 def all_route_gather_keys(output_refs, recipes_by_name=None) -> Set[str]:
     """Canonical target_items scope keys for EVERY activity-droppable material
     reachable through ANY recipe route of the given craftable outputs.
@@ -2125,7 +2379,15 @@ def all_route_gather_keys(output_refs, recipes_by_name=None) -> Set[str]:
                     hit = base_names.get(nm)
                     if hit:
                         keys.add(canonical_scope_key('target_items', hit[0], hit[1], 'NONE', 'NONE'))
-                    fhit = fine_names.get(nm)
+                    # Recipe inputs expose the BASE material name ("Pine logs"),
+                    # but the fine index is keyed by the fine DISPLAY name
+                    # ("Pine logs (Fine)"). Looking up the bare base name always
+                    # missed, so fine gather keys were NEVER emitted — the plan
+                    # under-counted and (worse) the fine gather was never solved,
+                    # so a fine craft fell back to the NORMAL gather number
+                    # (fine pine/bamboo planks showed the normal steps). Look up
+                    # the fine variant by its "<name> (Fine)" key.
+                    fhit = fine_names.get(nm + ' (Fine)') or fine_names.get(nm)
                     if fhit:
                         keys.add(canonical_scope_key('target_items', fhit[0], fhit[1], 'NONE', 'NONE'))
                     cref = name_to_ref.get(nm)   # crafted input -> recurse its routes
@@ -2161,6 +2423,183 @@ def target_items_missing_count(candidate_keys, present_pairs, job_pairs) -> int:
     missing = candidate - present
     return sum(1 for (g, i) in (job_pairs or ())
                if ((g or '').lower(), i) in missing)
+
+
+def fc_enum_units(selected_ids: Optional[Set[str]] = None,
+                  only_refs: Optional[Set[str]] = None,
+                  expand_intermediates: bool = True) -> List[Dict]:
+    """The (item, variant) work units for the quality-worker scheduler — the
+    SAME set run_fastest_craft solves, so the parallel base/quality pipeline and
+    the serial path cover identical cells.
+
+    Mirrors run_fastest_craft's enumeration EXACTLY: enumerate craftables,
+    auto-expand crafted intermediates (deps first), then restrict to only_refs
+    (the /plan TODO set). For each surviving item it emits one unit per variant
+    ('normal','fine').
+
+    Each unit: {ref, name, recipe_name, variant, is_item, base_quality,
+    tail_qualities, visible}. The scheduler runs ONE fc-base per unit (Normal),
+    then one fc-quality per entry in tail_qualities on other workers:
+      • quality-bearing Item: tails = Good..Eternal (5). Normal is a visible
+        cell for the NORMAL variant and a seed-only base for FINE (engine's
+        emit_base decides).
+      • material/consumable (quality-inert): no tails; the Normal base is the
+        single visible cell per variant.
+    `visible` is _visible_cell_count_variant (6/5/1), for the progress bar."""
+    items = enumerate_craftable_items(selected_ids)
+    if expand_intermediates:
+        try:
+            seed_refs = {it['output_ref'] for it in items}
+            extra_refs = intermediate_crafted_refs(seed_refs) - seed_refs
+            if extra_refs:
+                by_ref = {it['output_ref']: it
+                          for it in enumerate_craftable_items(None)}
+                items = [by_ref[r] for r in sorted(extra_refs) if r in by_ref] + items
+        except Exception:  # noqa: BLE001 — auto-expand best-effort (matches run_)
+            pass
+    if only_refs is not None:
+        _todo = set(only_refs)
+        items = [it for it in items if it.get('output_ref') in _todo]
+    # Per-ref gather-key closure so the OVERLAP scheduler can release each craft
+    # cell the moment ITS own gathers are solved (best-effort; [] => the craft
+    # just isn't gather-gated and runs once bases are reached, as before).
+    try:
+        _gk_by_ref = route_gather_keys_by_ref(
+            [it.get('output_ref') for it in items if it.get('output_ref')])
+    except Exception:  # noqa: BLE001 — gating is advisory; never block enum
+        _gk_by_ref = {}
+    units: List[Dict] = []
+    for it in items:
+        ref = it.get('output_ref')
+        if not ref:
+            continue
+        is_item = _is_quality_bearing(ref)
+        tail = list(QUALITIES[1:]) if is_item else []
+        for v in VARIANTS:
+            units.append({
+                'ref': ref,
+                'name': it.get('output_name'),
+                'recipe_name': it.get('recipe_name'),
+                'variant': v,
+                'is_item': is_item,
+                'base_quality': QUALITIES[0],
+                'tail_qualities': tail,
+                'visible': _visible_cell_count_variant(ref, v),
+                'gather_keys': sorted(_gk_by_ref.get(ref, ())),
+            })
+    return units
+
+
+def solve_item_variant_base(output_ref: str, session_data: dict,
+                            ui_config: Optional[dict] = None, *,
+                            variant: str = 'normal', with_details: bool = True,
+                            fast: bool = False, log=None) -> Dict:
+    """Solve the BASE (Normal quality) of one (item, variant) ONCE and return the
+    solved tree + cumulative steps so the per-quality re-solves can run on OTHER
+    workers without re-doing the shared base. The split is CPU-neutral: exactly
+    the work solve_item_all_qualities does for this variant's base, no more.
+
+    Returns {total, detail, nodes, cum, reusable, emit_base}:
+      • nodes/cum: feed to solve_item_variant_quality for each higher quality.
+      • reusable: False when the root is a quality-dependent Best(auto) route
+        (then every quality must full-solve; cum is None).
+      • emit_base: whether the Normal cell is a VISIBLE result (True for normal
+        variant / materials; False for a quality-bearing item's fine base, which
+        is only a seed)."""
+    if log is None:
+        def log(*_a, **_k):
+            pass
+    from ui.crafting_tree import build_crafting_tree, _load_game_data
+    from ui.crafting_tree_exact_driver import optimize_tree_exact
+    gd = _load_game_data()
+    use_fine = (variant == 'fine')
+    base_quality = QUALITIES[0]
+    is_item = _is_quality_bearing(output_ref)
+    leaf_memo: Dict[tuple, object] = {}
+    nodes = None
+    cum = None
+    try:
+        nodes = build_crafting_tree(output_ref, gd, session_data)
+        _force_auto(nodes)
+        built_root = next((n for n in nodes if n.get('parent_id') in (None, '')), None)
+        reusable = (built_root is not None
+                    and not (built_root.get('source_type') == 'best'
+                             and str(built_root.get('item_id') or '').startswith('Item.')))
+        gs = _fc_settings(base_quality, use_fine, ui_config, fast=fast)
+        diag = optimize_tree_exact('fastest-craft', nodes, gs, session_data,
+                                   ui_config or {}, log=log, return_cum=True,
+                                   compute_alternatives=False, leaf_memo=leaf_memo)
+        cum = diag.get('cum') if reusable else None
+        cell = _record_cell(nodes, gs, gd, session_data, with_details)
+    except Exception as e:  # noqa: BLE001
+        log(f"[fastest-craft] base solve failed {output_ref} {variant}: {e!r}")
+        cell = (None, None)
+        cum = None
+    if _cell_degenerate(cell):
+        cell = _solve_cell_full(output_ref, variant, base_quality, session_data,
+                                ui_config, gd, log, with_details,
+                                compute_alternatives=False, leaf_memo=leaf_memo,
+                                fast=fast)
+        cum = None  # a seed/degenerate base can't seed the tails safely
+    # Quality-bearing item's fine base (Normal) is a SEED only — never a visible
+    # cell (fine never beats normal at a Normal target); normal + materials emit.
+    emit_base = (not is_item) or (variant != 'fine')
+    # Gather scope keys this base solve evaluated (incl. losing route-trial
+    # candidates) — the scheduler forwards them to /local-result so the Fastest
+    # Target Items rows cover every material the solve touched (parity with
+    # run_fastest_craft's item_sink).
+    try:
+        _gk = sorted(gather_scope_keys_from_leaf_memo(
+            leaf_memo, _target_items_scope_index(), _target_items_fine_scope_index()))
+    except Exception:
+        _gk = []
+    return {
+        'total': cell[0] if emit_base else None,
+        'detail': cell[1] if emit_base else None,
+        'nodes': nodes, 'cum': cum,
+        'reusable': bool(reusable and cum is not None),
+        'emit_base': emit_base,
+        'gather_scope_keys': _gk,
+    }
+
+
+def solve_item_variant_quality(output_ref: str, nodes, cum, session_data: dict,
+                               ui_config: Optional[dict] = None, *,
+                               variant: str = 'normal', quality: str = 'Good',
+                               with_details: bool = True, fast: bool = False,
+                               log=None) -> Dict:
+    """Re-solve ONE higher quality of an (item, variant) from the base's nodes +
+    cum (from solve_item_variant_base) — a cheap root-only re-solve that reuses
+    the quality-invariant child solves. Falls back to a full solve if the seed is
+    missing/unusable. nodes is mutated (root gear), so a parallel worker must pass
+    its OWN copy (the JSON round-trip across the worker boundary gives that)."""
+    if log is None:
+        def log(*_a, **_k):
+            pass
+    from ui.crafting_tree import _load_game_data
+    from ui.crafting_tree_exact_driver import optimize_root_only
+    gd = _load_game_data()
+    use_fine = (variant == 'fine')
+    leaf_memo: Dict[tuple, object] = {}
+    cell = None
+    if cum is not None and nodes:
+        try:
+            gs = _fc_settings(quality, use_fine, ui_config, fast=fast)
+            if optimize_root_only('fastest-craft', nodes, gs, session_data,
+                                  ui_config or {}, cum, log=log,
+                                  compute_alternatives=False,
+                                  leaf_memo=leaf_memo) is not None:
+                cell = _record_cell(nodes, gs, gd, session_data, with_details)
+        except Exception as e:  # noqa: BLE001
+            log(f"[fastest-craft] quality re-solve failed {output_ref} "
+                f"{variant}/{quality}: {e!r}")
+            cell = None
+    if cell is None or _cell_degenerate(cell):
+        cell = _solve_cell_full(output_ref, variant, quality, session_data,
+                                ui_config, gd, log, with_details,
+                                compute_alternatives=False, leaf_memo=leaf_memo,
+                                fast=fast)
+    return {'total': cell[0], 'detail': cell[1]}
 
 
 def run_fastest_craft(session_uuid: str, selected_ids: Optional[Set[str]],
@@ -2229,15 +2668,43 @@ def run_fastest_craft(session_uuid: str, selected_ids: Optional[Set[str]],
         items = [it for it in items if it.get('output_ref') in _todo]
     # Parallel sharding (fc-preopt Step 5): when the browser fans FC across N
     # web workers, each worker runs this with (shard_index, shard_count) and
-    # keeps only its round-robin slice of the (deterministically ordered) item
-    # list. Each item's whole tree is solved independently, so the union of
-    # shards is identical to a single serial run — just split across cores.
+    # keeps only its round-robin slice. The shard UNIT is (item, variant), not
+    # the whole item: an item's normal and fine materials are INDEPENDENT base
+    # solves (no shared work), so splitting them doubles the parallel units with
+    # zero reuse lost — a toolbox-only run that used ~4 cores now uses ~8. Each
+    # (item, variant, quality) cell is still solved identically, and the DB
+    # upserts per (item, variant, quality), so the union across shards is the
+    # same as a serial run. owned_variants[ref] = the variants THIS shard owns.
+    # The shard UNIT is now (item, variant, QUALITY) — the finest cell. An item's
+    # 12 cells (6 normal + 5 fine + the fine Normal seed which is never visible)
+    # are INDEPENDENT enough to spread across workers: each quality re-solve is
+    # its own job, so a toolbox-only run that used ~4 cores (one busy worker per
+    # (item, variant)) now fans every quality across the pool (~all cores). Base
+    # (Normal) is re-solved per shard that touches an (item, variant) as the seed
+    # for its tails — cheap vs the idle cores it fills. Each cell is still solved
+    # identically and the DB upserts per (item, variant, quality), so the union
+    # across shards equals a serial run. owned_cells[ref] = {variant: {qualities}}.
+    def _cells_for(ref, variant):
+        if _is_quality_bearing(ref):
+            # quality item: all 6 for normal; Good..Eternal for fine (the fine
+            # Normal is a seed only, never a visible cell).
+            return list(QUALITIES) if variant == 'normal' else list(QUALITIES[1:])
+        return [QUALITIES[0]]  # material/consumable: Normal only
+
+    owned_cells: Dict[str, Dict[str, set]] = {}
     if shard_count and shard_count > 1 and shard_index is not None:
-        items = [it for i, it in enumerate(items) if i % shard_count == int(shard_index)]
-    # Progress denominator = Σ VISIBLE cells per item (quality-bearing Item = 11:
-    # 6 normal + 5 fine; material/consumable = 2: one Normal solve per variant).
-    # e.g. 2 toolboxes + their 2 planks = 2×11 + 2×2 = 26.
-    total = sum(_visible_cell_count(it['output_ref']) for it in items)
+        units = [(it, v, q) for it in items for v in VARIANTS
+                 for q in _cells_for(it['output_ref'], v)]
+        mine = [u for i, u in enumerate(units) if i % shard_count == int(shard_index)]
+        for it, v, q in mine:
+            owned_cells.setdefault(it['output_ref'], {}).setdefault(v, set()).add(q)
+        items = [it for it in items if it['output_ref'] in owned_cells]
+    else:
+        for it in items:
+            owned_cells[it['output_ref']] = {v: set(_cells_for(it['output_ref'], v))
+                                             for v in VARIANTS}
+    # Progress denominator = Σ cells THIS shard owns.
+    total = sum(len(qs) for refmap in owned_cells.values() for qs in refmap.values())
     done = [0]
 
     def _emit():
@@ -2275,7 +2742,10 @@ def run_fastest_craft(session_uuid: str, selected_ids: Optional[Set[str]],
                                               solve_progress=_tick,
                                               child_memo=reuse_memo,
                                               capture_reuse=True,
-                                              leaf_memo=leaf_memo, fast=fast)
+                                              leaf_memo=leaf_memo, fast=fast,
+                                              variants=sorted(owned_cells.get(ref, {}).keys()),
+                                              qualities=({v: set(qs) for v, qs in owned_cells.get(ref, {}).items()}
+                                                         if (shard_count and shard_count > 1) else None))
             memo[ref] = solved
             # Feed this item's solved subtree into the reuse memo so a later
             # PARENT that consumes it (deps are enumerated first) reuses it
@@ -2308,8 +2778,9 @@ def run_fastest_craft(session_uuid: str, selected_ids: Optional[Set[str]],
                     log(f"[fastest-craft] persist failed {ref}: {e!r}")
         else:
             # Deduped (identical ref already solved this run): count its visible
-            # cells as done so the per-solve bar stays accurate.
-            done[0] += _visible_cell_count(ref)
+            # cells as done so the per-solve bar stays accurate. Count only the
+            # variants THIS shard owns (variant-sharded total).
+            done[0] += sum(len(qs) for qs in owned_cells.get(ref, {}).values())
             _emit()
         results.append({**it, **{k: v for k, v in solved.items() if k != 'reuse'}})
         # Incremental per-item persist (local path): hand this item + the fine-

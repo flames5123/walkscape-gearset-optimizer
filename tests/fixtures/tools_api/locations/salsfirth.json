@@ -1,0 +1,27 @@
+{
+  "id": "salsfirth",
+  "name": "Salsfirth",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "trellin"
+  ],
+  "activityList": [
+    "venture_into_the_woods"
+  ],
+  "serviceList": [
+    "basic_kitchen",
+    "basic_workshop",
+    "wardrobe",
+    "basic_trinketry_bench",
+    "basic_loom"
+  ],
+  "buildingList": [
+    "bogside_bank_of_prosperity",
+    "paws_are_us",
+    "bog_&_blade",
+    "quagmire_couture"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/city_green.png"
+}

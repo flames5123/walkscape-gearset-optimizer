@@ -1,0 +1,57 @@
+{
+  "id": "erdwiss_trinketry_factory_advanced",
+  "name": "Erdwiss Trinketry Factory (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "trinketry_bench"
+  ],
+  "relatedSkills": [
+    "trinketry"
+  ],
+  "requirements": [
+    {
+      "type": "haveCoins",
+      "name": null,
+      "opposite": false,
+      "requirement": {
+        "coins": 77777
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "ee5e1f69-63df-4fa3-b7dc-a97cf793c085",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleRewards.whileMainSkill.text",
+      "text": "<stat s=\"doubleRewards\"/> while <supp k=\"skill\"/>",
+      "statText": "Double rewards",
+      "skillText": "Trinketry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "trinketry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_rewards",
+          "name": "Double rewards",
+          "type": "doubleRewards",
+          "isPercent": true,
+          "value": 0.05,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/trinketry_bench_factory.png"
+}

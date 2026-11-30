@@ -1,0 +1,23 @@
+{
+  "id": "horn_of_respite",
+  "name": "Horn of Respite",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "forest_foraging",
+    "cut_pine_trees",
+    "treasure_hunt",
+    "search_team",
+    "rescue_team",
+    "branch_trimming"
+  ],
+  "serviceList": [
+    "wardrobe"
+  ],
+  "buildingList": [
+    "adventurers_guild_outpost"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/horn_of_respite.png"
+}

@@ -1,0 +1,23 @@
+{
+  "id": "frusenholm",
+  "name": "Frusenholm",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "lake_fishing",
+    "ice_sculpting",
+    "apprentice_for_loif",
+    "bird_feeding"
+  ],
+  "serviceList": [
+    "basic_workshop",
+    "wardrobe",
+    "basic_loom"
+  ],
+  "buildingList": [
+    "jarvojoy"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/town_white.png"
+}

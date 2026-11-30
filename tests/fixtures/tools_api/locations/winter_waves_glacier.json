@@ -1,0 +1,18 @@
+{
+  "id": "winter_waves_glacier",
+  "name": "Winter Waves Glacier",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "glacier_foraging"
+  ],
+  "serviceList": [
+    "frozen_forge"
+  ],
+  "buildingList": [
+    "bigloo"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/glacier.png"
+}

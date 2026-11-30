@@ -1,0 +1,16 @@
+{
+  "id": "stone_slingers_camp",
+  "name": "Stone Slingers Camp",
+  "faction": "empire_of_wallisia",
+  "serviceList": [
+    "basic_kitchen"
+  ],
+  "buildingList": [
+    "stone_slingers_tents"
+  ],
+  "locationPosition": [
+    1631,
+    1489
+  ],
+  "icon": "assets/icons/locations/stone_slingers_camp.png"
+}

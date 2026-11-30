@@ -1,0 +1,15 @@
+{
+  "id": "basic_forge",
+  "name": "Basic Forge",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "forge"
+  ],
+  "relatedSkills": [
+    "smithing"
+  ],
+  "requirements": [],
+  "attributes": [],
+  "icon": "assets/icons/services/forge.png"
+}

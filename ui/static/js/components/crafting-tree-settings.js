@@ -9,6 +9,7 @@ import Component from './base.js';
 import store from '../state.js';
 import { wireInfoIcons } from '../info-popover.js';
 import { CONSUMABLE_OPTIONS_INFO_ICON_HTML } from '../utils/consumable-options-info.js';
+import { CORE_USAGE_INFO_ICON_HTML } from '../utils/local-cores-info.js';
 
 const BUFFER_INFO = 'Crafts/gathers a percentage of extra items above your target as a safety margin against bad RNG. A 5% buffer plans for 5% over the target quantity, so unlucky quality rolls or drop variance are less likely to leave you short.';
 
@@ -120,7 +121,7 @@ class GlobalSettingsPanel extends Component {
                     <label class="crafting-tree-settings-label crafting-tree-toggle">
                         <input type="checkbox" class="ct-run-local" ${runLocal ? 'checked' : ''}>
                         Run optimization locally
-                        <span class="travel-info-icon" data-info="Runs the optimizer in your browser instead of on the server. On a reasonably modern phone or computer this is usually faster, and it reduces server load. Older or low-end devices may be slower than the server. Results are identical to a server run, and once finished they're saved to the server, so they're available on all your devices." role="button" tabindex="0" aria-label="About running locally" style="font-style:normal;">ⓘ</span>
+                        ${CORE_USAGE_INFO_ICON_HTML}
                     </label>` : '';
         const isEquipment = this.props.isEquipment;
 
@@ -277,7 +278,7 @@ class GlobalSettingsPanel extends Component {
         // Palette row click — handled in settings-modal.js
         // Custom color input change — handled in settings-modal.js
 
-        this.$element.on('change input', '.ct-qty, .ct-daily, .ct-buffer, .ct-spoiler, .ct-fine, .ct-skip-shops, .ct-use-owned, .ct-skip-chests, .ct-fast-chests, .ct-optimize-pets, .ct-use-pet-ability, .ct-optimize-consumables, .ct-exact-tree', function () {
+        this.$element.on('change input', '.ct-qty, .ct-daily, .ct-buffer, .ct-spoiler, .ct-fine, .ct-use-fine-inputs, .ct-skip-shops, .ct-use-owned, .ct-skip-chests, .ct-fast-chests, .ct-optimize-pets, .ct-use-pet-ability, .ct-optimize-consumables, .ct-exact-tree', function () {
             self._emitChange();
         });
 

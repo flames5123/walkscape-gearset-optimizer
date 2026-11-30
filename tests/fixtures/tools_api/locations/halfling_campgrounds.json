@@ -1,0 +1,25 @@
+{
+  "id": "halfling_campgrounds",
+  "name": "Halfling Campgrounds",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "halfling_rebels"
+  ],
+  "activityList": [
+    "emergency_darkness_escape_swamp",
+    "run_for_your_life",
+    "bird_watching"
+  ],
+  "serviceList": [
+    "basic_workshop",
+    "basic_kitchen",
+    "saw_in_half_mill_advanced",
+    "wardrobe"
+  ],
+  "buildingList": [],
+  "jobBoards": [
+    "halfling_campgrounds_job_board"
+  ],
+  "icon": "assets/icons/locations/campgrounds.png"
+}

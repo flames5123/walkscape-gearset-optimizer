@@ -1,0 +1,15 @@
+{
+  "id": "basic_sawmill",
+  "name": "Basic Sawmill",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "sawmill"
+  ],
+  "relatedSkills": [
+    "carpentry"
+  ],
+  "requirements": [],
+  "attributes": [],
+  "icon": "assets/icons/services/sawmill.png"
+}

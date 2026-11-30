@@ -23126,7 +23126,11 @@ body.tc-pd-dragging { user-select: none; -webkit-user-select: none; cursor: grab
     background: rgba(0,0,0,0.45);
     opacity: 0; pointer-events: none;
     transition: opacity 0.22s ease;
-    z-index: 1500;
+    /* Global nav must sit above every full-screen page overlay (notepad 4000,
+       walkdle 3000, trading <=10070, page popovers 100000); below only the
+       maintenance banner. Was 1500, which let the drawer slide out *behind*
+       the notepad panel. */
+    z-index: 100050;
 }
 body.tc-drawer-open .tc-drawer-overlay { opacity: 1; pointer-events: auto; }
 .tc-drawer {
@@ -23137,7 +23141,7 @@ body.tc-drawer-open .tc-drawer-overlay { opacity: 1; pointer-events: auto; }
     box-shadow: 2px 0 16px rgba(0,0,0,0.5);
     transform: translateX(-100%);
     transition: transform 0.22s ease;
-    z-index: 1501;
+    z-index: 100051;
     display: flex; flex-direction: column;
     overflow: hidden;
 }

@@ -1,0 +1,11 @@
+{
+  "id": "wardrobe",
+  "name": "Wardrobe",
+  "tier": "basic",
+  "serviceType": "wardrobe",
+  "keywords": [],
+  "relatedSkills": [],
+  "requirements": [],
+  "attributes": [],
+  "icon": "assets/icons/services/wardrobe.png"
+}

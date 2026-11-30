@@ -1,0 +1,15 @@
+{
+  "id": "basic_workshop",
+  "name": "Basic Workshop",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "workshop"
+  ],
+  "relatedSkills": [
+    "crafting"
+  ],
+  "requirements": [],
+  "attributes": [],
+  "icon": "assets/icons/services/workshop.png"
+}

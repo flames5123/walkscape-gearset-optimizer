@@ -1,0 +1,92 @@
+{
+  "id": "underwater_forge_basic",
+  "name": "Underwater Forge (Basic)",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "forge"
+  ],
+  "relatedSkills": [
+    "smithing"
+  ],
+  "requirements": [
+    {
+      "type": "distinctKeywordItemsEquipped",
+      "name": null,
+      "opposite": false,
+      "requirement": {
+        "quantity": 3,
+        "keywords": [
+          "diving_gear"
+        ]
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "attribute-copy-service_attr-d64e9c93-7d0e-4ee6-8128-49d97c1f435f",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.1,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "attribute-copy-service_attr-8f8e0bfb-abdb-4ac7-b543-fd53b0ef6d02",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.noMaterialsConsumed.whileMainSkill.text",
+      "text": "<stat s=\"noMaterialsConsumed\"/> while <supp k=\"skill\"/>",
+      "statText": "No materials consumed",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "no_materials_consumed",
+          "name": "No materials consumed",
+          "type": "noMaterialsConsumed",
+          "isPercent": true,
+          "value": 0.05,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/forge_underwater.png"
+}

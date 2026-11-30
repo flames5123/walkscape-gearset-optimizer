@@ -1,0 +1,20 @@
+{
+  "id": "halfmaw_hideout",
+  "name": "Halfmaw Hideout",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "halfling_rebels"
+  ],
+  "activityList": [
+    "emergency_darkness_escape_swamp",
+    "run_for_your_life",
+    "halfmaw_tracking"
+  ],
+  "serviceList": [],
+  "buildingList": [
+    "adventurers_guild_swampost"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/halfmaw_hideout.png"
+}

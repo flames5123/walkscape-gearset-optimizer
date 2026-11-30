@@ -4197,8 +4197,8 @@ def _get_activity_drop_steps(activity, item_ref: str, stats: Dict[str, float],
                 steps_per_action = _calculate_steps_per_action(
                     base_steps, max_eff, skill_level, activity_level, we, flat, pct
                 )
-                da = stats.get('double_action', 0.0)
-                dr = stats.get('double_rewards', 0.0)
+                da = min(stats.get('double_action', 0.0), 1.0)  # DA/DR caps at 100% (1.0)
+                dr = min(stats.get('double_rewards', 0.0), 1.0)  # DA/DR caps at 100% (1.0)
 
                 chance = drop.chance_percent / 100.0
                 steps_per_item = steps_per_action / (chance * avg_qty * (1.0 + da) * (1.0 + dr))
@@ -4249,8 +4249,8 @@ def _get_chest_steps_per_item(
                     we = stats.get('work_efficiency', 0.0)
                     flat = int(stats.get('steps_add', 0))
                     pct = stats.get('steps_percent', 0.0)
-                    da = stats.get('double_action', 0.0)
-                    dr = stats.get('double_rewards', 0.0)
+                    da = min(stats.get('double_action', 0.0), 1.0)  # DA/DR caps at 100% (1.0)
+                    dr = min(stats.get('double_rewards', 0.0), 1.0)  # DA/DR caps at 100% (1.0)
 
                     steps_per_action = _calculate_steps_per_action(
                         base_steps, max_eff, skill_level, activity_level, we, flat, pct
@@ -4295,8 +4295,8 @@ def _get_chest_steps_per_item_via_recipe(
     we = stats.get('work_efficiency', 0.0)
     flat = int(stats.get('steps_add', 0))
     pct = stats.get('steps_percent', 0.0)
-    da = stats.get('double_action', 0.0)
-    dr = stats.get('double_rewards', 0.0)
+    da = min(stats.get('double_action', 0.0), 1.0)  # DA/DR caps at 100% (1.0)
+    dr = min(stats.get('double_rewards', 0.0), 1.0)  # DA/DR caps at 100% (1.0)
     cf = stats.get('chest_finding', 0.0)
 
     steps_per_action = _calculate_steps_per_action(
@@ -4365,8 +4365,8 @@ def _compute_activity_drop_yields_per_action(
     if not all_drops:
         return yields
 
-    da = stats.get('double_action', 0.0)
-    dr = stats.get('double_rewards', 0.0)
+    da = min(stats.get('double_action', 0.0), 1.0)  # DA/DR caps at 100% (1.0)
+    dr = min(stats.get('double_rewards', 0.0), 1.0)  # DA/DR caps at 100% (1.0)
     rewards_per_completion = (1.0 + da) * (1.0 + dr)
 
     # Find bonuses (applied per drop category)
@@ -8428,8 +8428,8 @@ def depth_optimize_node(
                 # Calculate without service
                 stats = dict(collectible_stats)
                 output_qty = recipe.quantity or 1
-                DA = stats.get('double_action', 0.0)
-                DR = stats.get('double_rewards', 0.0)
+                DA = min(1.0, stats.get('double_action', 0.0))  # DA/DR caps at 100% (1.0)
+                DR = min(1.0, stats.get('double_rewards', 0.0))  # DA/DR caps at 100% (1.0)
                 WE = stats.get('work_efficiency', 0.0)
                 flat = int(stats.get('steps_add', 0))
                 pct = stats.get('steps_percent', 0.0)
@@ -8454,8 +8454,8 @@ def depth_optimize_node(
                     for k, v in svc_stats.items():
                         stats[k] = stats.get(k, 0.0) + v
                     output_qty = recipe.quantity or 1
-                    DA = stats.get('double_action', 0.0)
-                    DR = stats.get('double_rewards', 0.0)
+                    DA = min(1.0, stats.get('double_action', 0.0))  # DA/DR caps at 100% (1.0)
+                    DR = min(1.0, stats.get('double_rewards', 0.0))  # DA/DR caps at 100% (1.0)
                     WE = stats.get('work_efficiency', 0.0)
                     flat = int(stats.get('steps_add', 0))
                     pct = stats.get('steps_percent', 0.0)

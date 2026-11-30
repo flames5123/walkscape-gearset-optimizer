@@ -34,7 +34,7 @@ let readyPromise = null;
 function post(m) { self.postMessage(m); }
 // Build stamp so bug-report debug logs prove WHICH worker script actually ran
 // (stale-worker diagnosis). Keep in sync with WORKER_BUILD in local-compute.js.
-const WORKER_BUILD = 'fc-gather-pull-1';
+const WORKER_BUILD = 'fc-overlap-2';
 
 // POST JSON with retry/backoff across transient server outages. Local
 // optimization compute is fully client-side, so a brief server blip (a deploy
@@ -325,6 +325,9 @@ def _sr_prepare(params_json, session_json, completed_json):
     # was ignored and a local "fast" run did the full local search — same
     # time as non-fast (user-reported). Mirror the server exactly.
     srw._FAST_MODE = bool(params.get("fast", False))
+    # FC gather worker-pool pass: tag solved target_items rows as fc_gather so
+    # the goals report shows FC-needed gathers (not in the roster selection).
+    srw._FC_GATHER_TAG = bool(params.get("fc_gather_tag", False))
 
     sid = params.get("session_uuid")
     # [EXACT XP optimizer] gate the LOCAL path too. run_worker sets
@@ -871,6 +874,66 @@ def _run_fastest_craft(payload_json, progress_cb=None, item_cb=None):
         import traceback
         return json.dumps({"error": str(e), "traceback": traceback.format_exc()})
     return json.dumps(_finite_safe({"result": res}))
+
+
+def _fc_thread_gather_reuse(uc, gr):
+    uc = dict(uc or {})
+    if gr:
+        uc["_fc_gather_reuse"] = gr
+        uc["_fc_skip_pinned_gather_solve"] = True
+    return uc
+
+
+def _run_fc_enum(payload_json):
+    # List the (item, variant) work units — ref, variant, is_item,
+    # tail_qualities, recipe_name — the base/tails scheduler dispatches.
+    p = json.loads(payload_json)
+    import ui.fastest_craft as _fc
+    only = p.get("only_refs")
+    only = set(only) if only is not None else None
+    sel = p.get("selected_ids")
+    sel = set(sel) if sel else None
+    try:
+        units = _fc.fc_enum_units(selected_ids=sel, only_refs=only,
+                                  expand_intermediates=bool(p.get("expand", True)))
+    except BaseException as e:
+        import traceback
+        return json.dumps({"error": str(e), "traceback": traceback.format_exc()})
+    return json.dumps(_finite_safe({"result": units}))
+
+
+def _run_fc_base(payload_json):
+    # Solve ONE (item, variant) base (Normal) ONCE; return nodes+cum so the tail
+    # qualities re-solve on OTHER workers without redoing the base.
+    p = json.loads(payload_json)
+    import ui.fastest_craft as _fc
+    uc = _fc_thread_gather_reuse(p.get("ui_config") or {}, p.get("gather_reuse") or None)
+    try:
+        r = _fc.solve_item_variant_base(
+            p["output_ref"], p.get("session_data") or {}, uc,
+            variant=p.get("variant", "normal"), with_details=True,
+            fast=bool(p.get("fast")))
+    except BaseException as e:
+        import traceback
+        return json.dumps({"error": str(e), "traceback": traceback.format_exc()})
+    return json.dumps(_finite_safe({"result": r}))
+
+
+def _run_fc_quality(payload_json):
+    # Re-solve ONE higher quality from a base's nodes+cum (cheap root re-solve).
+    p = json.loads(payload_json)
+    import ui.fastest_craft as _fc
+    uc = _fc_thread_gather_reuse(p.get("ui_config") or {}, p.get("gather_reuse") or None)
+    try:
+        r = _fc.solve_item_variant_quality(
+            p["output_ref"], p.get("nodes"), p.get("cum"),
+            p.get("session_data") or {}, uc,
+            variant=p.get("variant", "normal"), quality=p["quality"],
+            with_details=True, fast=bool(p.get("fast")))
+    except BaseException as e:
+        import traceback
+        return json.dumps({"error": str(e), "traceback": traceback.format_exc()})
+    return json.dumps(_finite_safe({"result": r}))
 `;
 
 self.onmessage = async (ev) => {
@@ -955,6 +1018,24 @@ self.onmessage = async (ev) => {
       } else {
         post({ type: "result", id, result: parsed.result });
       }
+      return;
+    }
+    if (task === "fc-enum" || task === "fc-base" || task === "fc-quality") {
+      // Quality-split scheduler: fc-enum lists units; fc-base solves one
+      // (item,variant) base once (returns nodes+cum); fc-quality re-solves one
+      // tail quality from that base. The coordinator fans these across the pool.
+      const _fnName = task === "fc-enum" ? "_run_fc_enum"
+        : (task === "fc-base" ? "_run_fc_base" : "_run_fc_quality");
+      const fn = pyodide.globals.get(_fnName);
+      let out;
+      try {
+        out = fn(JSON.stringify(data.payload || {}));
+      } finally {
+        fn.destroy();
+      }
+      const parsed = JSON.parse(out);
+      if (parsed.error) post({ type: "error", id, error: parsed.error });
+      else post({ type: "result", id, result: parsed.result });
       return;
     }
     if (task === "stats-report-plan") {

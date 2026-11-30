@@ -1,0 +1,123 @@
+{
+  "id": "cursed_kitchen_advanced",
+  "name": "Cursed Kitchen (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "kitchen",
+    "cursed"
+  ],
+  "relatedSkills": [
+    "cooking"
+  ],
+  "requirements": [
+    {
+      "type": "skillLevel",
+      "name": "",
+      "opposite": false,
+      "requirement": {
+        "level": 55,
+        "skill": "cooking"
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "adf520ec-981c-4185-b77b-25d285d65436",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Work efficiency",
+      "skillText": "Cooking",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "cooking"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.1,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "41fa088a-26bc-415a-821c-d2e0ecb74bd6",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Double rewards",
+      "skillText": "Cooking",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "cooking"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_rewards",
+          "name": "Double rewards",
+          "type": "doubleRewards",
+          "isPercent": true,
+          "value": -0.05,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "ec702bc5-3255-4963-8cf1-040f53cb93e2",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Steps required",
+      "skillText": "Cooking",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "cooking"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "steps_required",
+          "name": "Steps required",
+          "type": "stepsRequired",
+          "isPercent": false,
+          "value": 5,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/cursed_kitchen.png"
+}

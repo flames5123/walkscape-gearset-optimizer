@@ -1,0 +1,748 @@
+{
+ "node": {
+  "node_id": "node_81c74b00d26c",
+  "item_id": "Consumable.SALTRUM",
+  "item_name": "Saltrum",
+  "icon_path": "/assets/icons/items/consumables/saltrum.svg",
+  "parent_id": null,
+  "depth": 0,
+  "source_type": "best",
+  "source_id": "__best__",
+  "parent_activity_id": null,
+  "chest_source": "activity",
+  "parent_recipe_id": null,
+  "available_sources": [
+   {
+    "type": "best",
+    "source_id": "__best__",
+    "label": "Best (auto)",
+    "icon": "/assets/icons/attributes/work_efficiency.svg"
+   },
+   {
+    "type": "recipe",
+    "source_id": "Brew saltrum",
+    "label": "Brew saltrum (Cooking Lv.45)",
+    "region": "jarvonia",
+    "is_spoiler": false,
+    "spoiler_reason": null,
+    "icon": "/assets/icons/text/skill_icons/cooking.svg"
+   },
+   {
+    "type": "bank",
+    "source_id": null,
+    "label": "Bank (already owned)",
+    "icon": "/assets/icons/items/coins.svg"
+   },
+   {
+    "type": "shop",
+    "source_id": "Pearl of the Sea",
+    "label": "Pearl of the Sea (Vastalume) \u2014 50 sea shell",
+    "location": "Vastalume",
+    "region": "Syrenthia",
+    "price": 50,
+    "currency": "sea_shell",
+    "currency_icon": "/assets/icons/items/materials/sea_shell.svg",
+    "stock": 1,
+    "is_spoiler": false,
+    "spoiler_reason": null,
+    "icon": "/assets/icons/items/materials/sea_shell.svg"
+   },
+   {
+    "type": "shop",
+    "source_id": "Sunken Anchor",
+    "label": "Sunken Anchor (Vastalume) \u2014 50 sea shell",
+    "location": "Vastalume",
+    "region": "Syrenthia",
+    "price": 50,
+    "currency": "sea_shell",
+    "currency_icon": "/assets/icons/items/materials/sea_shell.svg",
+    "stock": 1,
+    "is_spoiler": false,
+    "spoiler_reason": null,
+    "icon": "/assets/icons/items/materials/sea_shell.svg"
+   }
+  ],
+  "base_requirement_amount": 1,
+  "banked_quantity": 0,
+  "material_group_index": null,
+  "material_alternatives": [],
+  "material_group_alternatives": [],
+  "selected_material_group_index": 0,
+  "gear_config": {
+   "mode": "auto",
+   "gearset_id": null,
+   "optimization_targets": [],
+   "optimized_export": "H4sIAAAAAAAAA82W227bMAyGX6XIzW5GQAfqtFdZioCSqMaYY2e2s60o+u6j24sBRdplXQbswrAgWfKHn/pJPmy6hQ/z5tPN54fNcn9kGW32THXz8WbTDZV/yIRax/LZuvaw3XR1K6Pt0xTs7+vU9d3psKvdt2642+25P4AqycRSMzCFDJh8gGwogW7eMGVEzWYrv9huvp6o75b75xN7vuOh0nT/vLbQ3To/nPr+ceXhaRqnJ9bbx483v3gLyftC3jJO1O/WHdCCNoW0gWijBlTFQgpZAWptbQvFILYzkKehjIfDOPwZY6by5VLG9dujPOCtdiHHCIpjEq4WZc1kSCqlyph08vaKMu55Xt4d90XOHCHnFIxLDpS2QlzZQ9bNAemIpHJsTtfrER+n7iCbXmNe97+1feYyPv31vQfsaajzBYrFRtVk0hBakZsWvAGyZKDlilb7pH3QZ1ThZc8TU/9nooiWlzCdj6JsvpP3DKYEscZqCVcDYHYWsmcGw82FVk3LeM7B70Me+CJzZF9DcZahFNfEsLVBrqqJHUo0KqhAxl3NsI35YjMM4wBz3x13837kGQplFxsWAfOSTnxJklhMFBULKeMTBnXOtu/jnCRcF3AaUuycJsnDIiAauYcxpQQKlSIVXawuX8+YL6H0/wC1jGN/aUQ587SnadlJvfgyl4m/Q0266RLkznntAVEyMmlCoJSN8liR1bnUxseu/B3nK+LVqpxxUhJsUE6Kg0ERzxJIVateZUwtqH8nnnmrxp6WZU0meaSpSiZhNlwqIEfpBbLENxMKZ8GM7AxbU67mhpeY9pWErGvWVhoScmssnZEyZRqKc7FJc9KwEf477fAN7VovDcqHeTd3/TeedvNxlNxC2keJr4NWmiQUlMYqqmxBEyUXrEiYz9WPawjoflMObx9/ArB7NO5DCgAA",
+   "optimized_stats": {
+    "double_rewards": 0.5099999999999999,
+    "work_efficiency": 0.8,
+    "no_materials_consumed": 0.4700000000000001,
+    "bonus_xp_add": 3,
+    "steps_add": 2,
+    "inventory_space": 13,
+    "bonus_xp_percent": 0.30000000000000004,
+    "double_action": 0.065,
+    "quality_outcome": 7,
+    "chest_finding": 0.15000000000000002,
+    "find_collectibles": 0.02
+   },
+   "optimized_pet": {
+    "name": "Camel",
+    "level": 1,
+    "variant": "normal",
+    "rarity": "common",
+    "type": "pet",
+    "itemId": "camel"
+   },
+   "optimized_consumable": {
+    "name": "Fruit cake",
+    "itemId": "fruit_cake",
+    "id": null,
+    "is_fine": false,
+    "icon_path": "/assets/icons/items/consumables/fruit_cake.svg",
+    "type": "consumable",
+    "rarity": "common"
+   },
+   "lock_warning": null,
+   "slot_alternatives": {
+    "alternatives": {
+     "tool1": [
+      {
+       "name": "Spectral pan (Eternal)",
+       "uuid": "dd0525f8-3705-4124-893a-712d60b49f70",
+       "quality": "Eternal",
+       "rarity": "ethereal",
+       "slot": "tool1",
+       "replaces": "Spectral pan (Perfect)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2311.7982,
+       "delta": -64.5583,
+       "delta_pct": -2.72
+      },
+      {
+       "name": "Adventuring frying pan",
+       "uuid": "item-adventuring_frying_pan-834dee43-eddc-44b6-94cb-5a67f3549d65",
+       "quality": null,
+       "rarity": "rare",
+       "slot": "tool1",
+       "replaces": "Spectral pan (Perfect)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2251.4866,
+       "delta": -124.8699,
+       "delta_pct": -5.25
+      }
+     ],
+     "tool3": [
+      {
+       "name": "Bamboo toolbox (Eternal)",
+       "uuid": "81db13a9-a516-4526-b2f4-ca4f441f4fa4",
+       "quality": "Eternal",
+       "rarity": "ethereal",
+       "slot": "tool3",
+       "replaces": "Bamboo toolbox (Perfect)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2327.73,
+       "delta": -48.6265,
+       "delta_pct": -2.05
+      },
+      {
+       "name": "Recipe book",
+       "uuid": "item-recipe_book-5d052588-2e2e-49dd-b453-3d049390094e",
+       "quality": null,
+       "rarity": "legendary",
+       "slot": "tool3",
+       "replaces": "Bamboo toolbox (Perfect)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2225.8083,
+       "delta": -150.5482,
+       "delta_pct": -6.34
+      }
+     ],
+     "head": [
+      {
+       "name": "Hydrilium diving helm (Eternal)",
+       "uuid": "item-hydrilium_diving_helm-0c928cdb-ea7b-4967-b2a9-1f62eab441e2",
+       "quality": "Eternal",
+       "rarity": "ethereal",
+       "slot": "head",
+       "replaces": "Hydrilium diving helm (Perfect)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2360.7226,
+       "delta": -15.6339,
+       "delta_pct": -0.66
+      }
+     ],
+     "neck": [
+      {
+       "name": "Amulet of the animal kingdom (Perfect)",
+       "uuid": "b0fbc54f-00ff-485f-b7e2-7cb433444c70",
+       "quality": "Perfect",
+       "rarity": "legendary",
+       "slot": "neck",
+       "replaces": "Amulet of measuring spoon (Good)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2376.1715,
+       "delta": -0.185,
+       "delta_pct": -0.01
+      },
+      {
+       "name": "Amulet of measuring spoon (Great)",
+       "uuid": "b6d7c53e-cc5f-40df-bd0f-90c820707a25",
+       "quality": "Great",
+       "rarity": "rare",
+       "slot": "neck",
+       "replaces": "Amulet of measuring spoon (Good)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2360.5263,
+       "delta": -15.8302,
+       "delta_pct": -0.67
+      },
+      {
+       "name": "Amulet of the animal kingdom (Eternal)",
+       "uuid": "b0fbc54f-00ff-485f-b7e2-7cb433444c70",
+       "quality": "Eternal",
+       "rarity": "ethereal",
+       "slot": "neck",
+       "replaces": "Amulet of measuring spoon (Good)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2359.6357,
+       "delta": -16.7208,
+       "delta_pct": -0.7
+      },
+      {
+       "name": "Amulet of measuring spoon (Excellent)",
+       "uuid": "b6d7c53e-cc5f-40df-bd0f-90c820707a25",
+       "quality": "Excellent",
+       "rarity": "epic",
+       "slot": "neck",
+       "replaces": "Amulet of measuring spoon (Good)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2344.9048,
+       "delta": -31.4517,
+       "delta_pct": -1.32
+      },
+      {
+       "name": "Amulet of measuring spoon (Perfect)",
+       "uuid": "b6d7c53e-cc5f-40df-bd0f-90c820707a25",
+       "quality": "Perfect",
+       "rarity": "legendary",
+       "slot": "neck",
+       "replaces": "Amulet of measuring spoon (Good)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2329.488,
+       "delta": -46.8685,
+       "delta_pct": -1.97
+      },
+      {
+       "name": "Amulet of measuring spoon (Eternal)",
+       "uuid": "b6d7c53e-cc5f-40df-bd0f-90c820707a25",
+       "quality": "Eternal",
+       "rarity": "ethereal",
+       "slot": "neck",
+       "replaces": "Amulet of measuring spoon (Good)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2314.2718,
+       "delta": -62.0847,
+       "delta_pct": -2.61
+      }
+     ],
+     "chest": [
+      {
+       "name": "Hydrilium diving torso (Eternal)",
+       "uuid": "item-hydrilium_diving_torso-bb972595-0139-4de6-b1f5-a184a0b8f51d",
+       "quality": "Eternal",
+       "rarity": "ethereal",
+       "slot": "chest",
+       "replaces": "Hydrilium diving torso (Perfect)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2360.7226,
+       "delta": -15.6339,
+       "delta_pct": -0.66
+      }
+     ],
+     "ring1": [
+      {
+       "name": "Gold topaz ring (Eternal)",
+       "uuid": "2a0e551a-b23e-42c1-8999-0400a0858d5b",
+       "quality": "Eternal",
+       "rarity": "ethereal",
+       "slot": "ring1",
+       "replaces": "Gold topaz ring (Perfect)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2364.1999,
+       "delta": -12.1566,
+       "delta_pct": -0.51
+      }
+     ],
+     "ring2": [
+      {
+       "name": "Gold topaz ring (Eternal)",
+       "uuid": "2a0e551a-b23e-42c1-8999-0400a0858d5b",
+       "quality": "Eternal",
+       "rarity": "ethereal",
+       "slot": "ring2",
+       "replaces": "Gold topaz ring (Perfect)",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2364.1999,
+       "delta": -12.1566,
+       "delta_pct": -0.51
+      }
+     ],
+     "tool2": [
+      {
+       "name": "Recipe book",
+       "uuid": "item-recipe_book-5d052588-2e2e-49dd-b453-3d049390094e",
+       "quality": null,
+       "rarity": "legendary",
+       "slot": "tool2",
+       "replaces": "Cutting board",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2144.9416,
+       "delta": -231.4149,
+       "delta_pct": -9.74
+      }
+     ],
+     "tool4": [
+      {
+       "name": "Recipe book",
+       "uuid": "item-recipe_book-5d052588-2e2e-49dd-b453-3d049390094e",
+       "quality": null,
+       "rarity": "legendary",
+       "slot": "tool4",
+       "replaces": "Flora's silver spoon",
+       "primary_metric": "total_tree_steps_for_target::Normal",
+       "primary_display": "Total Tree Steps for X Quality",
+       "old_value": 2376.3565,
+       "new_value": 2129.0851,
+       "delta": -247.2714,
+       "delta_pct": -10.41
+      }
+     ]
+    },
+    "locked_alternatives": {}
+   },
+   "selected_input_items": {}
+  },
+  "selected_service_id": "UNDERWATER_KITCHEN_VASTALUME",
+  "selected_location_id": "Vastalume",
+  "selected_pet_id": null,
+  "selected_pet_level": null,
+  "selected_consumable_id": null,
+  "selected_target_item_id": null,
+  "alternatives": [],
+  "metrics": {
+   "steps_per_item": 48.74027882306562,
+   "total_steps": 2739.159005600537,
+   "total_actions": 55.71994733634125,
+   "self_steps": 48.74027882306562,
+   "self_actions": 0.7167688062215533,
+   "self_xp": {
+    "cooking": 119.54198473282442
+   },
+   "self_steps_breakdown": {
+    "Recipe: Brew saltrum": 48.74027882306562
+   },
+   "xp": {
+    "cooking": 119.54198473282442,
+    "mining": 37.44356411783958,
+    "foraging": 5942.969711893621
+   },
+   "shopping_list": {},
+   "raw_materials": {
+    "Material.SALT_CRYSTAL_FINE": 0.36641221374045796,
+    "Material.SALTY_HOPS_FINE": 0.36641221374045796
+   },
+   "drops_gained": {
+    "Consumable.SALTRUM": 1,
+    "Container.COOKING_CHEST": 0.004,
+    "Material.SALT_CRYSTAL": 6.615629717935599,
+    "Material.SALT_CRYSTAL_FINE": 0.36319807151466443,
+    "Container.MINING_CHEST": 0.049484910290158335,
+    "Container.RUSTY_CHEST": 0.061856137862697926,
+    "Material.SEA_CABBAGE": 29.312977099236633,
+    "Material.SEA_CABBAGE_FINE": 1.4656488549618316,
+    "Material.SEA_SPINACH": 29.312977099236633,
+    "Material.SEA_SPINACH_FINE": 1.4656488549618316,
+    "Material.UNDERWATER_LOTUS": 14.656488549618317,
+    "Material.UNDERWATER_LOTUS_FINE": 0.7328244274809158,
+    "Material.SALTY_HOPS": 7.328244274809158,
+    "Material.SALTY_HOPS_FINE": 0.3664122137404579,
+    "Material.CUCUMBER": 29.312977099236633,
+    "Material.CUCUMBER_FINE": 1.4656488549618316,
+    "Material.SEA_SHELL": 10.992366412213736,
+    "Material.SEA_SHELL_FINE": 0.5496183206106868,
+    "Container.FORAGING_CHEST": 0.8222290076335882,
+    "Container.CORAL_CHEST": 0.8222290076335882
+   },
+   "self_drops_gained": {
+    "Consumable.SALTRUM": 1,
+    "Container.COOKING_CHEST": 0.004
+   },
+   "steps_breakdown": {
+    "Recipe: Brew saltrum": 48.74027882306562,
+    "Activity: Surface salt mining": 139.39379936653182,
+    "Activity: Merfolk farm foraging": 2551.0249274109397
+   },
+   "steps_breakdown_icons": {
+    "Recipe: Brew saltrum": "/assets/icons/items/consumables/saltrum.svg",
+    "Activity: Surface salt mining": "/assets/icons/activities/mining/surface_salt_mining.svg",
+    "Activity: Merfolk farm foraging": "/assets/icons/activities/foraging/merfolk_farm_foraging.svg"
+   },
+   "stats_used": {
+    "DA": 0.065,
+    "DR": 0.31,
+    "NMC": 0.52,
+    "WE": 0.9,
+    "quality_outcome": 29,
+    "quality_prob": 1,
+    "level_bonus_we": 0.25,
+    "skill_level": 67,
+    "flat": 2,
+    "pct": 0,
+    "fine_material_finding": 0,
+    "service_name": "Underwater Kitchen (Vastalume)",
+    "location": null,
+    "best_source_label": "Brew saltrum (Cooking Lv.45)",
+    "best_source_icon": "/assets/icons/text/skill_icons/cooking.svg",
+    "effective_source_type": "recipe",
+    "effective_source_id": "Brew saltrum"
+   },
+   "input_ratios": {
+    "node_caed46383e0a": 0.36641221374045796,
+    "node_e41c268df1a7": 0.36641221374045796
+   },
+   "lp_data": {
+    "actions": 62.82335550628234,
+    "steps": 4271.988174427199,
+    "source_name": "Recipe: Brew saltrum",
+    "contributions": [
+     {
+      "item_id": "Consumable.SALTRUM",
+      "item_name": "Saltrum",
+      "amount": 85,
+      "percent": 0
+     },
+     {
+      "item_id": "Container.COOKING_CHEST",
+      "item_name": "Cooking chest",
+      "amount": 0.33999999999999997,
+      "percent": 0
+     }
+    ],
+    "consumptions": [
+     {
+      "item_id": "Material.SALTY_HOPS_FINE",
+      "item_name": "Salty hops (Fine)",
+      "amount": 30.909090909090907
+     },
+     {
+      "item_id": "Material.SALT_CRYSTAL_FINE",
+      "item_name": "Salt crystal (Fine)",
+      "amount": 30.909090909090907
+     }
+    ]
+   }
+  },
+  "collapsed": false,
+  "underlying_source_type": "recipe",
+  "underlying_source_id": "Brew saltrum",
+  "auto_collapsed_best": true,
+  "available_services": [
+   {
+    "id": "__best__",
+    "label": "Best (auto)",
+    "icon": "/assets/icons/attributes/work_efficiency.svg"
+   },
+   {
+    "id": "ALIGHT_KITCHEN_AZURAZERA",
+    "label": "Alight Kitchen (Azurazera)",
+    "icon": "/assets/icons/services/alight_kitchen_(basic).svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "BASIC_KITCHEN_BLACKSPELL_HARBOUR",
+    "label": "Basic Kitchen (Blackspell Harbour)",
+    "icon": "/assets/icons/services/basic_kitchen.svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "BASIC_KITCHEN_CENTAHAM",
+    "label": "Basic Kitchen (Centaham)",
+    "icon": "/assets/icons/services/basic_kitchen.svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "BASIC_KITCHEN_COLDINGTON",
+    "label": "Basic Kitchen (Coldington)",
+    "icon": "/assets/icons/services/basic_kitchen.svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "BASIC_KITCHEN_EVERHAVEN",
+    "label": "Basic Kitchen (Everhaven)",
+    "icon": "/assets/icons/services/basic_kitchen.svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "BASIC_KITCHEN_HALFLING_CAMPGROUNDS",
+    "label": "Basic Kitchen (Halfling Campgrounds)",
+    "icon": "/assets/icons/services/basic_kitchen.svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "BASIC_KITCHEN_KALLAHEIM",
+    "label": "Basic Kitchen (Kallaheim)",
+    "icon": "/assets/icons/services/basic_kitchen.svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "BASIC_KITCHEN_NURTURING_NOOK_SPRINGS",
+    "label": "Basic Kitchen (Nurturing Nook Springs)",
+    "icon": "/assets/icons/services/basic_kitchen.svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "BASIC_KITCHEN_SALSFIRTH",
+    "label": "Basic Kitchen (Salsfirth)",
+    "icon": "/assets/icons/services/basic_kitchen.svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "CURSED_KITCHEN_WRAITHWATER",
+    "label": "Cursed Kitchen (Wraithwater)",
+    "icon": "/assets/icons/services/cursed_kitchen_(advanced).svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "EBERHART_MANSION_KITCHEN_GRANFIDDICH",
+    "label": "Eberhart Mansion Kitchen (Granfiddich)",
+    "icon": "/assets/icons/services/eberhart_mansion_kitchen_(advanced).svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   },
+   {
+    "id": "UNDERWATER_KITCHEN_VASTALUME",
+    "label": "Underwater Kitchen (Vastalume)",
+    "icon": "/assets/icons/services/underwater_kitchen_(basic).svg",
+    "is_spoiler": false,
+    "spoiler_reason": null
+   }
+  ],
+  "activity_input_items": [],
+  "leaf_materials": [
+   {
+    "kind": "recipe_group",
+    "label": "1\u00d7 Salty hops + 1\u00d7 Salt crystal",
+    "icon": "/assets/icons/items/materials/salty_hops.svg",
+    "source_type": "recipe",
+    "source_id": "Brew saltrum",
+    "material_group_index": 0,
+    "recipe_name": "Brew saltrum",
+    "recipe_label": "Brew saltrum",
+    "is_best_pick": true
+   }
+  ],
+  "best_pick_computed": true,
+  "_displayed_self_steps": 4142.923699960578,
+  "_displayed_self_actions": 60.925348528832025,
+  "_displayed_cumulative_steps": 239122.9236999606,
+  "_displayed_cumulative_actions": 4864.925348528832,
+  "effective_quantity": 85,
+  "last_auto_resolved_location": "Vastalume",
+  "gear_preview_open": true,
+  "locked_slots": {
+   "consumable": {
+    "itemId": "fruit_cake",
+    "quality": null,
+    "name": "Fruit cake",
+    "icon_path": "/assets/icons/items/consumables/fruit_cake.svg",
+    "rarity": "common",
+    "variant": null,
+    "type": null,
+    "is_generic": false,
+    "is_fine": false
+   },
+   "tool1": {
+    "itemId": "spectral_pan",
+    "uuid": "dd0525f8-3705-4124-893a-712d60b49f70",
+    "name": "Spectral pan",
+    "icon_path": "/assets/icons/items/equipment/spectral_pan.svg",
+    "rarity": "legendary",
+    "quality": "Perfect",
+    "keywords": [
+     "Cooking Tool",
+     "Cooking Pan",
+     "Spectral",
+     "Cooking"
+    ],
+    "is_fine": false,
+    "is_generic": false,
+    "icon": null,
+    "icon_color": null,
+    "stats": {
+     "cooking": {
+      "global": {
+       "work_efficiency": 42,
+       "double_rewards": 5,
+       "no_materials_consumed": 6,
+       "bonus_xp_add": 3,
+       "steps_add": 4
+      },
+      "ghostly": {
+       "ItemFindingCategory.ECTOPLASM": 15,
+       "double_rewards": 2.5
+      }
+     }
+    }
+   },
+   "tool3": {
+    "itemId": "bamboo_toolbox",
+    "uuid": "81db13a9-a516-4526-b2f4-ca4f441f4fa4",
+    "name": "Bamboo toolbox",
+    "icon_path": "/assets/icons/items/equipment/bamboo_toolbox.svg",
+    "rarity": "legendary",
+    "quality": "Perfect",
+    "keywords": [
+     "Toolbox",
+     "Artisan"
+    ],
+    "is_fine": false,
+    "is_generic": false,
+    "icon": null,
+    "icon_color": null,
+    "stats": {
+     "artisan": {
+      "global": {
+       "inventory_space": 8,
+       "bonus_xp_percent": 8,
+       "no_materials_consumed": 4
+      }
+     }
+    }
+   }
+  }
+ },
+ "session_data": {
+  "skills": {
+   "agility": 77,
+   "carpentry": 64,
+   "cooking": 67,
+   "crafting": 68,
+   "fishing": 55,
+   "foraging": 73,
+   "hunting": 59,
+   "mining": 64,
+   "smithing": 64,
+   "tailoring": 62,
+   "trinketry": 67,
+   "woodcutting": 65
+  },
+  "collectibles": [
+   "jarvonian_crossword_puzzle",
+   "western_continent_boat_pass",
+   "sigil_of_the_ordained",
+   "wooden_carved_bear_figurine",
+   "mark_of_the_trident",
+   "mark_of_the_deep_one",
+   "black_eye_peak_wilderness_permit",
+   "blue_lotus_butterfly",
+   "lost_timmys_sand_shovel",
+   "petrified_branch",
+   "cold_embrace",
+   "essence_of_the_swamp",
+   "99_year_old_wine",
+   "jarvonian_letter_of_passage",
+   "soup_kitchen_badge",
+   "haunted_teddy_bear",
+   "floating_coral",
+   "mark_of_the_serpent",
+   "mysterious_northern_map",
+   "flame_of_azura",
+   "tiny_swan_ice_sculpture",
+   "dinglehopper",
+   "charter_of_the_drowned",
+   "rose_quartz",
+   "anglerfish_mask"
+  ],
+  "reputation": {
+   "jarvonia": 302.0,
+   "herberts_guiding_grounds": 5.0,
+   "syrenthia": 145.02,
+   "trellin": 188.0,
+   "erdwise": 448.0,
+   "halfling_rebels": 185.0
+  },
+  "region_unlocks": [],
+  "locked_locations": []
+ },
+ "global_settings": {
+  "target_quantity": 85,
+  "daily_steps": 10000,
+  "target_quality": "Perfect",
+  "buffer_percentage": 0,
+  "spoiler_protection": false,
+  "use_fine": true,
+  "skip_shops": true,
+  "optimize_pets": true,
+  "optimize_consumables": true,
+  "line_colors": "Rainbow",
+  "custom_colors": [
+   "#e05252",
+   "#e07c3a",
+   "#b8a832",
+   "#3a9e6e",
+   "#4a90c4",
+   "#6a4fc4",
+   "#9b3fa8",
+   "#c43f7a"
+  ]
+ },
+ "expected_stats_used": {
+  "WE": 0.95,
+  "DR": 0.51,
+  "NMC": 0.52,
+  "DA": 0.065,
+  "flat": 2
+ },
+ "bug_id": "4e840909"
+}

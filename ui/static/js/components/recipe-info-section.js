@@ -1015,7 +1015,7 @@ class RecipeInfoSection extends Component {
         const baseSteps = this.recipe.base_steps;
         const maxEfficiency = this.recipe.max_efficiency;
         const we = gearStats.work_efficiency || 0;
-        const da = gearStats.double_action || 0;
+        const da = Math.min(gearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
         const flat = gearStats.flat_steps || 0;
         const pct = gearStats.percent_steps || 0;
 
@@ -1032,7 +1032,7 @@ class RecipeInfoSection extends Component {
         const expectedStepsPerAction = (1 / (1 + da)) * stepsPerSingleAction;
 
         // Calculate materials per craft
-        const dr = gearStats.double_rewards || 0;
+        const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
         const nmc = gearStats.no_materials_consumed || 0;
         const craftsPerMaterial = (1 + dr) / (1 - nmc);
         const materialsPerCraft = 1 / craftsPerMaterial;
@@ -1310,7 +1310,7 @@ class RecipeInfoSection extends Component {
         const stats = this.calculateCurrentStats();
         const craftsPerMaterial = stats ? stats.craftsPerMaterial : 1.0;
         const expectedSteps = stats ? stats.expectedSteps : 0;
-        const dr = gearStats.double_rewards || 0;
+        const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
 
         // Build odds array
         const qualities = ['Normal', 'Good', 'Great', 'Excellent', 'Perfect', 'Eternal'];
@@ -1547,8 +1547,8 @@ class RecipeInfoSection extends Component {
         if (!petInfo) return '';
 
         const gearStats = this.getGearStats();
-        const da = gearStats.double_action || 0;
-        const dr = gearStats.double_rewards || 0;
+        const da = Math.min(gearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
+        const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
         const nmc = gearStats.no_materials_consumed || 0;
         const chargeCount = petInfo.count || 5;
 

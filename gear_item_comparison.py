@@ -45,7 +45,7 @@ def calc_steps(base: int, gear: dict) -> float:
     per_action = base / eff / 10.0
     per_action = per_action * (1.0 + pct) + flat
     per_action = max(10, math.ceil(per_action))
-    expected_paid_nodes = 10.0 / (1 + da)
+    expected_paid_nodes = 10.0 / (1 + min(da, 1.0))  # DA caps at 100% (1.0)
     return math.ceil(expected_paid_nodes * per_action)
 
 

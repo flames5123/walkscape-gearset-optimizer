@@ -19,6 +19,7 @@ import api from '../api.js';
 import { wireInfoIcons } from '../info-popover.js';
 import { SettingsPanel, Toggle } from './settings-panel.js';
 import { createStandardOptimizerChips } from './optimizer-chips.js';
+import { CORE_USAGE_INFO_ICON_HTML } from '../utils/local-cores-info.js';
 import { runLocalCompute } from '../local-compute.js';
 import { runTravelOptimizeLocal, isLocalComputeEnabled } from '../local-compute.js';
 import { maybeShowLocalSpeedWarning } from '../local-speed-warning.js';
@@ -1512,7 +1513,7 @@ class OptimizeButton extends Component {
                 <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:0.85em;color:var(--text-secondary);cursor:pointer;user-select:none;">
                     <input type="checkbox" class="opt-run-local-checkbox" style="flex-shrink:0;cursor:pointer;" ${checked} />
                     Run optimization locally
-                    <span class="travel-info-icon" data-info="Runs the optimizer in your browser instead of on the server. On a reasonably modern phone or computer this is usually faster, and it reduces server load. Older or low-end devices may be slower than the server. Results are identical to a server run, and once finished they're saved to the server, so they're available on all your devices." role="button" tabindex="0" aria-label="About running locally">ⓘ</span>
+                    ${CORE_USAGE_INFO_ICON_HTML}
                 </label>
             </div>
         `;
@@ -1572,7 +1573,7 @@ class OptimizeButton extends Component {
                  title="Run optimization locally">
                 <img src="/assets/icons/keywords/run_locally.svg" alt="" onerror="this.style.display='none'">
                 <span>Run locally</span>
-                <span class="travel-info-icon opt-simple-chip-info" role="button" tabindex="0" aria-label="About running locally" data-info="Runs the optimizer in your browser instead of on the server. On a reasonably modern phone or computer this is usually faster, and it reduces server load. Older or low-end devices may be slower than the server. Results are identical to a server run, and once finished they're saved to the server, so they're available on all your devices.">ⓘ</span>
+                ${CORE_USAGE_INFO_ICON_HTML}
             </div>` : '';
         return `<div class="opt-simple-chips">${servicesChip}${localChip}</div>`;
     }

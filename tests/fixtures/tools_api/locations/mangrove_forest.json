@@ -1,0 +1,19 @@
+{
+  "id": "mangrove_forest",
+  "name": "Mangrove Forest",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "trellin"
+  ],
+  "activityList": [
+    "cut_maple_trees",
+    "cut_mangrove_trees",
+    "branch_trimming",
+    "deer_hunting"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/forest_green.png"
+}

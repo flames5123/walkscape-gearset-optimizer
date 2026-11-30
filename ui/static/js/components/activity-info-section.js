@@ -511,7 +511,7 @@ class ActivityInfoSection extends Component {
         const baseSteps = this.activity.base_steps;
         const maxEfficiency = this.activity.max_efficiency;
         const we = gearStats.work_efficiency || 0;
-        const da = gearStats.double_action || 0;
+        const da = Math.min(gearStats.double_action || 0, 1);  // DA caps at 100% (1.0), like WE
         const flat = gearStats.flat_steps || 0;
         const pct = gearStats.percent_steps || 0;
 
@@ -531,7 +531,7 @@ class ActivityInfoSection extends Component {
         const expectedStepsPerAction = (1 / (1 + da)) * stepsPerSingleAction;
 
         // Calculate steps per reward roll (keep as number, don't convert to string yet)
-        const dr = gearStats.double_rewards || 0;
+        const dr = Math.min(gearStats.double_rewards || 0, 1);  // DR caps at 100% (1.0), like WE
         const stepsPerRewardRoll = stepsPerSingleAction / ((1 + dr) * (1 + da));
 
         // Calculate XP with bonuses from gear
@@ -1134,8 +1134,8 @@ class ActivityInfoSection extends Component {
         if (!petInfo) return '';
 
         const gearStats = this.getGearStats();
-        const da = gearStats.double_action || 0;
-        const dr = gearStats.double_rewards || 0;
+        const da = Math.min(gearStats.double_action || 0, 1);  // DA caps at 100% (1.0), like WE
+        const dr = Math.min(gearStats.double_rewards || 0, 1);  // DR caps at 100% (1.0), like WE
         const chargeCount = petInfo.count || 5;
         const rewardRollsPerActivation = chargeCount * (1 + da) * (1 + dr);
         const formatted = formatFixed(rewardRollsPerActivation, 3, { trim: true });

@@ -1,0 +1,448 @@
+{
+  "target": "Item.VIOLITE_SICKLE",
+  "description": "Deep recipe with many subtrees",
+  "nodes": [
+    {
+      "node_id": "node_6a60564e4ba5",
+      "item_id": "Item.VIOLITE_SICKLE",
+      "item_name": "Violite sickle",
+      "icon_path": "/assets/icons/items/equipment/violite_sickle.svg",
+      "parent_id": null,
+      "depth": 0,
+      "source_type": "recipe",
+      "source_id": "Craft a violite sickle",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "recipe",
+          "source_id": "Craft a violite sickle",
+          "label": "Craft a violite sickle (Crafting Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/crafting.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": null,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Craft a violite sickle",
+      "available_services": [
+        {
+          "id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "id": "CURSED_WORKSHOP_WRAITHWATER",
+          "label": "Cursed Workshop (Wraithwater)",
+          "icon": "/assets/icons/services/cursed_workshop_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "TIDAL_WORKSHOP_VASTALUME",
+          "label": "Tidal Workshop (Vastalume)",
+          "icon": "/assets/icons/services/tidal_workshop_(advanced).svg",
+          "is_spoiler": false
+        }
+      ]
+    },
+    {
+      "node_id": "node_c7b35edbcba0",
+      "item_id": "Material.VIOLITE_BAR",
+      "item_name": "Violite bar",
+      "icon_path": "/assets/icons/items/materials/violite_bar.svg",
+      "parent_id": "node_6a60564e4ba5",
+      "depth": 1,
+      "source_type": "recipe",
+      "source_id": "Smelt a violite bar",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "recipe",
+          "source_id": "Smelt a violite bar",
+          "label": "Smelt a violite bar (Smithing Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/smithing.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Smelt a violite bar",
+      "available_services": [
+        {
+          "id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "id": "CURSED_FORGE_WRAITHWATER",
+          "label": "Cursed Forge (Wraithwater)",
+          "icon": "/assets/icons/services/cursed_forge_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "FROZEN_FORGE_WINTER_WAVES_GLACIER",
+          "label": "Frozen Forge (Winter Waves Glacier)",
+          "icon": "/assets/icons/services/frozen_forge_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "HEATSTROKE_METALWORKS_MYRIADIAN_ARC",
+          "label": "Heatstroke Metalworks (Myriadian Arc)",
+          "icon": "/assets/icons/services/heatstroke_metalworks_(advanced).svg",
+          "is_spoiler": false
+        }
+      ]
+    },
+    {
+      "node_id": "node_552d6d49af8d",
+      "item_id": "Material.VIOLITE_ORE",
+      "item_name": "Violite ore",
+      "icon_path": "/assets/icons/items/materials/violite_ore.svg",
+      "parent_id": "node_c7b35edbcba0",
+      "depth": 2,
+      "source_type": "activity",
+      "source_id": "Mine violite ore",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "activity",
+          "source_id": "Mine violite ore",
+          "label": "Mine violite ore (Crown of Cinders)",
+          "location": "Crown of Cinders",
+          "region": "wrentmark",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/mining/mine_violite_ore.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": true,
+      "underlying_source_type": "activity",
+      "underlying_source_id": "Mine violite ore"
+    },
+    {
+      "node_id": "node_221d7eac6494",
+      "item_id": "Material.CRYSTAL_COAL",
+      "item_name": "Crystal coal",
+      "icon_path": "/assets/icons/items/materials/crystal_coal.svg",
+      "parent_id": "node_c7b35edbcba0",
+      "depth": 2,
+      "source_type": "activity",
+      "source_id": "Mine crystal coal",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "activity",
+          "source_id": "Mine crystal coal",
+          "label": "Mine crystal coal (Crown of Cinders)",
+          "location": "Crown of Cinders",
+          "region": "wrentmark",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/mining/mine_crystal_coal.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 2,
+      "banked_quantity": 0,
+      "material_group_index": 1,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": true,
+      "underlying_source_type": "activity",
+      "underlying_source_id": "Mine crystal coal"
+    },
+    {
+      "node_id": "node_679b236e3d08",
+      "item_id": "Material.MAHOGANY_PLANK",
+      "item_name": "Mahogany plank",
+      "icon_path": "/assets/icons/items/materials/mahogany_plank.svg",
+      "parent_id": "node_6a60564e4ba5",
+      "depth": 1,
+      "source_type": "shop",
+      "source_id": "Southern Gem",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "shop",
+          "source_id": "Southern Gem",
+          "label": "Southern Gem (Myriadian Arc) \u2014 200 coins",
+          "location": "Myriadian Arc",
+          "region": "Wrentmark",
+          "price": 200,
+          "currency": "coins",
+          "currency_icon": "/assets/icons/items/coins.svg",
+          "stock": 50,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/coins.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": 1,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "shop",
+      "underlying_source_id": "Southern Gem"
+    },
+    {
+      "node_id": "node_6aba029b0e2f",
+      "item_id": "Material.IRONWEED_TWINE",
+      "item_name": "Ironweed twine",
+      "icon_path": "/assets/icons/items/materials/ironweed_twine.svg",
+      "parent_id": "node_6a60564e4ba5",
+      "depth": 1,
+      "source_type": "recipe",
+      "source_id": "Craft ironweed twine",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "recipe",
+          "source_id": "Craft ironweed twine",
+          "label": "Craft ironweed twine (Crafting Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/crafting.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": 2,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Craft ironweed twine",
+      "available_services": [
+        {
+          "id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "id": "CURSED_WORKSHOP_WRAITHWATER",
+          "label": "Cursed Workshop (Wraithwater)",
+          "icon": "/assets/icons/services/cursed_workshop_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "TIDAL_WORKSHOP_VASTALUME",
+          "label": "Tidal Workshop (Vastalume)",
+          "icon": "/assets/icons/services/tidal_workshop_(advanced).svg",
+          "is_spoiler": false
+        }
+      ]
+    },
+    {
+      "node_id": "node_ac689a9eb608",
+      "item_id": "Material.IRONWEED",
+      "item_name": "Ironweed",
+      "icon_path": "/assets/icons/items/materials/ironweed.svg",
+      "parent_id": "node_6aba029b0e2f",
+      "depth": 2,
+      "source_type": "activity",
+      "source_id": "Dragonfly catching",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "activity",
+          "source_id": "Dragonfly catching",
+          "label": "Dragonfly catching (Blackwater Fields)",
+          "location": "Blackwater Fields",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/foraging/dragonfly_catching.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 2,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": true,
+      "underlying_source_type": "activity",
+      "underlying_source_id": "Dragonfly catching"
+    }
+  ]
+}

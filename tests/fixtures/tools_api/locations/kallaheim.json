@@ -1,0 +1,27 @@
+{
+  "id": "kallaheim",
+  "name": "Kallaheim",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "litter_looting",
+    "flame_stoking",
+    "vegetable_chopping"
+  ],
+  "serviceList": [
+    "basic_forge",
+    "basic_kitchen",
+    "basic_sawmill",
+    "wardrobe"
+  ],
+  "buildingList": [
+    "the_icy_goblet",
+    "kallaheims_frosty_finds",
+    "frozen_capital_bank"
+  ],
+  "jobBoards": [
+    "kallaheim_job_board"
+  ],
+  "icon": "assets/icons/locations/castle_white.png"
+}

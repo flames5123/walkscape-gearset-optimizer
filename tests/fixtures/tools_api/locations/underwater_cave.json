@@ -1,0 +1,20 @@
+{
+  "id": "underwater_cave",
+  "name": "Underwater Cave",
+  "keywords": [
+    "underwater"
+  ],
+  "faction": "syrenthia",
+  "subFactions": [],
+  "activityList": [
+    "cave_diving",
+    "mine_volcanic_rock",
+    "emergency_swim_escape",
+    "mine_tarsilium_ore_underwater",
+    "explore_underwater_cave"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/underwater_cave.png"
+}

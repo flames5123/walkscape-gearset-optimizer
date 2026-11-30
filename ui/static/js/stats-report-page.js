@@ -403,7 +403,7 @@ const FINISHING_WATCHDOG_MS = 12000;
 // server state. If a run's log shows an old/absent tag, the tab is running a
 // stale in-memory module; if it shows this tag, the fix IS loaded. Bump this
 // string whenever this file changes materially.
-const STATS_REPORT_JS_BUILD = 'goals-build-2026-11-20-fcfine';
+const STATS_REPORT_JS_BUILD = 'goals-build-2026-11-30-overlap-v2';
 
 // ============================================================================
 // STATS REPORT PAGE CLASS
@@ -3169,7 +3169,11 @@ export class StatsReportPage {
                 if (!r.ok) throw new Error(`HTTP ${r.status}`);
                 const data = await r.json();
                 const tree = data && data.tree;
-                $box.html(tree ? this._fcPreviewTreeHtml(tree, 0, variant === 'fine', q)
+                // The root is a fine OUTPUT only for a material/consumable row
+                // (has the Normal/Fine selector) with Fine picked — a fine pine
+                // plank. Gear/tool rows pass fine only for their INPUTS.
+                const rootFine = !!(it && this._fcHasVariantSelector(it) && variant === 'fine');
+                $box.html(tree ? this._fcPreviewTreeHtml(tree, 0, variant === 'fine', q, rootFine)
                     : '<span style="color:var(--text-muted,#9aa)">No preview available.</span>');
                 $box.attr('data-loaded', cacheKey);
             } catch (err) {
@@ -4336,44 +4340,34 @@ export class StatsReportPage {
         const pr = this._pendingReveal;
         if (!pr) return;
         if (Date.now() > pr.deadline) {
-            // Best-effort on timeout: if we ever located the row, land on it
-            // once; otherwise just release scroll ownership WITHOUT yanking the
-            // user somewhere arbitrary.
-            let ok = false;
-            try {
-                ok = this._revealInSection(pr.cat, pr.name, false);
-                if (ok && this._lastRevealEl) this._lastRevealEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            } catch (_) {}
-            console.log('[reveal] deadline reached name=' + pr.name + ' hits=' + pr.hits + ' finalFound=' + ok);
+            // Never settled in time — do one best-effort scroll to wherever the
+            // row is now, rather than leaving the user mid-report.
+            try { const ok = this._revealInSection(pr.cat, pr.name, false); if (ok && this._lastRevealEl) this._lastRevealEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+            console.log('[reveal] deadline reached, final-scroll name=' + pr.name + ' hits=' + pr.hits);
             this._pendingReveal = null; this._suppressScrollRestore = false; return;
         }
         if (this._isPageOpen && this._hasRendered) {
-            // Locate the row across ALL sections (no scroll yet) and MEASURE its
-            // absolute document offset. _absTop walks the offsetParent chain, so
-            // it is invariant to the current scroll position — our own
-            // scrollIntoView never registers as "movement". Only a genuine
-            // reflow (the late activities-cache re-render, lazy rows rendering
-            // above it) actually moves it. The old code measured viewport-
-            // relative rect.top while scrolling every tick, so the smooth-scroll
-            // animation itself looked like movement and re-pinned forever — that
-            // feedback loop was the "jumping around".
+            try { this._setExpanded(`section:${pr.cat}`, true); } catch (_) {}
+            // Expand + locate the row, but DON'T scroll yet. The results DOM
+            // keeps re-rendering for a couple seconds after open, which swings
+            // the row's position by thousands of px. Scrolling on every swing
+            // is exactly the "jump up and down". So we only MEASURE here, and
+            // scroll ONCE after the position stops moving.
             const found = this._revealInSection(pr.cat, pr.name, false);
             const el = this._lastRevealEl;
             if (found && el) {
-                if (this._lastRevealCat) { try { this._setExpanded(`section:${this._lastRevealCat}`, true); } catch (_) {} }
-                const off = this._absTop(el);
+                const off = Math.round(el.getBoundingClientRect().top);
                 const moved = (pr.lastOff === undefined) || (Math.abs(off - pr.lastOff) > 2);
                 pr.stable = moved ? 0 : (pr.stable + 1);
                 pr.lastOff = off;
                 pr.hits += 1;
-                console.log('[reveal] tick name=' + pr.name + ' sect=' + this._lastRevealCat + ' absTop=' + off + ' moved=' + moved + ' cacheReady=' + this._activitiesCacheReady + ' stable=' + pr.stable + ' hits=' + pr.hits);
-                // Row held the same absolute position for ~600ms AND the results
-                // DOM is fully built: the reflow is done. Scroll ONCE and hold
-                // scroll ownership through a short grace window so the trailing
-                // reflow + saved-scroll restore can't steal it back.
-                if (pr.stable >= 4 && this._activitiesCacheReady) {
-                    this._finalizeReveal(el, pr.name);
-                    return;
+                console.log('[reveal] tick name=' + pr.name + ' off=' + off + ' moved=' + moved + ' cacheReady=' + this._activitiesCacheReady + ' stable=' + pr.stable + ' hits=' + pr.hits);
+                // Row has held the same spot for ~450ms AND results are built:
+                // the reflow is done. One smooth scroll, then release.
+                if (pr.stable >= 3 && this._activitiesCacheReady) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    console.log('[reveal] settled -> scrolled & staying name=' + pr.name + ' off=' + off);
+                    this._pendingReveal = null; this._suppressScrollRestore = false; return;
                 }
             } else {
                 console.log('[reveal] tick name=' + pr.name + ' row-not-rendered-yet');
@@ -6213,7 +6207,13 @@ export class StatsReportPage {
         if (!mut) return null;
         if (Array.isArray(mut)) return mut;            // legacy flat payload
         if (typeof mut !== 'object') return null;
-        const v = this._fcEffectiveVariant(it, q);
+        // Use the variant the ROW is actually showing: a Material/Consumable
+        // row with a Normal/Fine selector uses the EXPLICIT pick (so a fine
+        // pine plank shows fine pine logs + fine owned count), an Item row uses
+        // the banked-aware headline winner.
+        const v = this._fcHasVariantSelector(it)
+            ? this._fcRowVariantFor(it, q)
+            : this._fcEffectiveVariant(it, q);
         const at = (vv, qq) => (mut[vv] && mut[vv][qq]) || null;
         if (at(v, q)) return at(v, q);
         if (at(v, 'Normal')) return at(v, 'Normal');
@@ -6259,18 +6259,19 @@ export class StatsReportPage {
     /** Recursive HTML for the inline Preview mini-tree (Task 5.7): each node is
      *  icon + name + ×qty + steps/item, children indented beneath. V1 is a clean
      *  nested/indented layout; the fancy forking layout is a fast-follow. */
-    _fcPreviewTreeHtml(node, depth, fine, quality) {
+    _fcPreviewTreeHtml(node, depth, fine, quality, rootFine) {
         if (!node) return '';
         depth = depth || 0;
         const pad = 10 + depth * 20;
-        // Outline: the ROOT (the crafted output item) reflects the SELECTED
-        // quality color — the quality is a property of the output, not the
-        // materials. Only the fine-material inputs BELOW it get the fine-color
-        // outline. (Previously the whole tree used the fine color when the
-        // variant was fine, so the output item wrongly showed the fine color
-        // instead of its own quality.)
+        // Outline: a crafted-material ROOT whose OWN output is fine (the row has
+        // a Normal/Fine selector and Fine is picked, e.g. a fine pine plank)
+        // shows the fine-color outline, matching its row icon. A gear/tool ROOT
+        // using fine INPUTS is not itself fine, so it keeps its quality color —
+        // quality is a property of that output, not its materials. Fine-material
+        // inputs BELOW any root get the fine-color outline.
         const outline = (depth === 0)
-            ? this._fcIconOutline(quality || 'Normal', 'normal')
+            ? (rootFine ? this._fcIconOutline('Normal', 'fine')
+                        : this._fcIconOutline(quality || 'Normal', 'normal'))
             : (fine ? this._fcIconOutline('Normal', 'fine') : '');
         const icon = node.icon
             ? `<img src="${escapeHtml(node.icon)}" width="32" height="32" style="image-rendering:pixelated;vertical-align:middle;flex:0 0 auto;margin:-4px 0${outline ? `;filter:${outline}` : ''}" onerror="this.style.display='none'">`
@@ -6286,7 +6287,7 @@ export class StatsReportPage {
             ? `<span style="color:var(--text-muted,#9aa)">${formatFixed(Number(node.steps_per_item), 1)} steps/item</span>`
             : '';
         const branch = depth > 0 ? '<span style="opacity:0.45;flex:0 0 auto">└</span>' : '';
-        const kids = (node.children || []).map(c => this._fcPreviewTreeHtml(c, depth + 1, fine, quality)).join('');
+        const kids = (node.children || []).map(c => this._fcPreviewTreeHtml(c, depth + 1, fine, quality, false)).join('');
         return `<div style="display:flex;align-items:center;gap:6px;padding:1px 0 1px ${pad}px">`
             + `${branch}${icon}<span>${nm}</span>${qty ? ' ' + qty : ''}${spi ? ' ' + spi : ''}</div>${kids}`;
     }

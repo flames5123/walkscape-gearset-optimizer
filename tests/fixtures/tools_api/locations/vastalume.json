@@ -1,0 +1,34 @@
+{
+  "id": "vastalume",
+  "name": "Vastalume",
+  "keywords": [
+    "underwater"
+  ],
+  "faction": "syrenthia",
+  "subFactions": [],
+  "activityList": [
+    "merfolk_dancing",
+    "emergency_swim_escape"
+  ],
+  "serviceList": [
+    "tidal_workshop_advanced",
+    "underwater_kitchen_basic",
+    "underwater_forge_basic",
+    "underwater_sawmill_basic",
+    "wardrobe",
+    "underwater_loom_basic"
+  ],
+  "buildingList": [
+    "thalassa_wave_bank",
+    "pearl_of_the_sea",
+    "sunken_anchor",
+    "go_with_the_flow_barbershop",
+    "undercurrent",
+    "fin_tastic_fashion",
+    "throne_of_the_neverdrown"
+  ],
+  "jobBoards": [
+    "vastalume_job_board"
+  ],
+  "icon": "assets/icons/locations/Vastalume.png"
+}

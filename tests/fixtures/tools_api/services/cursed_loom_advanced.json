@@ -1,0 +1,123 @@
+{
+  "id": "cursed_loom_advanced",
+  "name": "Cursed Loom (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "loom",
+    "cursed"
+  ],
+  "relatedSkills": [
+    "tailoring"
+  ],
+  "requirements": [
+    {
+      "type": "skillLevel",
+      "name": "",
+      "opposite": false,
+      "requirement": {
+        "level": 55,
+        "skill": "tailoring"
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "0dae92f5-e051-47c4-bf44-1ab37542e60a",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Work efficiency",
+      "skillText": "Tailoring",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "tailoring"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.1,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "15ffecfb-b801-4f5f-b87c-0038140ea1c7",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Steps required",
+      "skillText": "Tailoring",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "tailoring"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "steps_required",
+          "name": "Steps required",
+          "type": "stepsRequired",
+          "isPercent": false,
+          "value": 5,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "242ac607-1be3-4586-9f7d-d4be7f131524",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Quality outcome",
+      "skillText": "Tailoring",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "tailoring"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "quality_outcome",
+          "name": "Quality outcome",
+          "type": "qualityOutcome",
+          "isPercent": false,
+          "value": -7,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/cursed_loom.png"
+}

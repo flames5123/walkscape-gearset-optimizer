@@ -1,0 +1,19 @@
+{
+  "id": "elaras_lagoon",
+  "name": "Elara's Lagoon",
+  "keywords": [
+    "underwater"
+  ],
+  "faction": "syrenthia",
+  "subFactions": [],
+  "activityList": [
+    "merfolk_farm_foraging",
+    "underwater_swimming",
+    "underwater_basket_weaving",
+    "emergency_swim_escape"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/elaras_lagoon.png"
+}

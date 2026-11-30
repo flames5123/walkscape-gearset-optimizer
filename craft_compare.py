@@ -157,6 +157,9 @@ def calculate_crafting_stats_iterative(recipe, service, gearset_export, consumab
         with_pct = base_with_efficiency * (1 + total_pct)
         current_steps = max(math.ceil(with_pct) + total_flat, 10)
         
+        # Game rule: DA and DR each cap at 100% (1.0) — excess is wasted.
+        total_da = min(total_da, 1.0)
+        total_dr = min(total_dr, 1.0)
         actions_per_completion = 1 + total_da
         reward_rolls_per_completion = (1 + total_da) * (1 + total_dr)
         steps_per_reward_roll = current_steps / reward_rolls_per_completion
@@ -477,6 +480,9 @@ def calculate_crafting_stats(recipe, service, gearset_export, consumable=None, t
     
     # Actions/Completion (or Crafts/Completion)
     # Formula: 1 + DA/100
+    # Game rule: DA and DR each cap at 100% (1.0) — excess is wasted.
+    total_da = min(total_da, 1.0)
+    dr_decimal = min(dr_decimal, 1.0)
     actions_per_completion = 1 + total_da
     
     # Reward rolls/completion

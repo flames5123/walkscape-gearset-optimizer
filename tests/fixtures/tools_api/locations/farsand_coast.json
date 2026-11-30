@@ -1,0 +1,19 @@
+{
+  "id": "farsand_coast",
+  "name": "Farsand Coast",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "trellin"
+  ],
+  "activityList": [
+    "cut_teak_trees",
+    "seashell_searching",
+    "surface_swimming",
+    "crab_tracking"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/coast_green.png"
+}

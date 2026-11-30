@@ -1,0 +1,21 @@
+{
+  "id": "bog_top",
+  "name": "Bog Top",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "halfling_rebels"
+  ],
+  "activityList": [
+    "emergency_darkness_escape_swamp",
+    "bog_fishing_net",
+    "summer_cave_foraging",
+    "swamp_foraging",
+    "run_for_your_life",
+    "alligator_hunting"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/river_green.png"
+}

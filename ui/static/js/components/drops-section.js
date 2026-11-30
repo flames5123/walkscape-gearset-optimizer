@@ -410,10 +410,10 @@ class DropsSection extends Component {
         let equipmentCalcMPI = null;
         if (this.sourceType === 'recipe' && this.dropSource) {
             const recipeGearStats = this.getGearStats();
-            const _recipeDR = recipeGearStats.double_rewards || 0;
+            const _recipeDR = Math.min(recipeGearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
             const _recipeNMC = recipeGearStats.no_materials_consumed || 0;
             const _recipeMPC = 1 / ((1 + _recipeDR) / (1 - _recipeNMC));
-            const _recipeDA = recipeGearStats.double_action || 0;
+            const _recipeDA = Math.min(recipeGearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
             const _recipeWE = recipeGearStats.work_efficiency || 0;
             const _recipeFlat = recipeGearStats.flat_steps || 0;
             const _recipePct = recipeGearStats.percent_steps || 0;
@@ -674,7 +674,7 @@ class DropsSection extends Component {
         if (this.sourceType === 'recipe') {
             // Calculate materials per craft for this recipe (used to show materials per drop)
             const recipeGearStats = this.getGearStats();
-            const recipeDR = recipeGearStats.double_rewards || 0;
+            const recipeDR = Math.min(recipeGearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
             const recipeNMC = recipeGearStats.no_materials_consumed || 0;
             const recipeCraftsPerMaterial = (1 + recipeDR) / (1 - recipeNMC);
             const recipeMaterialsPerCraft = 1 / recipeCraftsPerMaterial;
@@ -683,7 +683,7 @@ class DropsSection extends Component {
             const recipeBaseSteps = this.dropSource.base_steps;
             const recipeMaxEff = this.dropSource.max_efficiency;
             const recipeWE = recipeGearStats.work_efficiency || 0;
-            const recipeDA = recipeGearStats.double_action || 0;
+            const recipeDA = Math.min(recipeGearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
             const recipeFlat = recipeGearStats.flat_steps || 0;
             const recipePct = recipeGearStats.percent_steps || 0;
             const recipeCappedWE = Math.min(recipeWE, recipeMaxEff);
@@ -1537,8 +1537,8 @@ class DropsSection extends Component {
             const baseSteps = this.dropSource.base_steps;
             const maxEfficiency = this.dropSource.max_efficiency;
             const we = gearStats.work_efficiency || 0;
-            const da = gearStats.double_action || 0;
-            const dr = gearStats.double_rewards || 0;
+            const da = Math.min(gearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
+            const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
             const flat = gearStats.flat_steps || 0;
             const pct = gearStats.percent_steps || 0;
 
@@ -1564,8 +1564,8 @@ class DropsSection extends Component {
             const baseSteps = this.dropSource.base_steps;
             const maxEfficiency = this.dropSource.max_efficiency;
             const we = gearStats.work_efficiency || 0;
-            const da = gearStats.double_action || 0;
-            const dr = gearStats.double_rewards || 0;
+            const da = Math.min(gearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
+            const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
             const flat = gearStats.flat_steps || 0;
             const pct = gearStats.percent_steps || 0;
 
@@ -1645,8 +1645,8 @@ class DropsSection extends Component {
      */
     _calcExpectedOutputPerCharge(drop, petInfo) {
         const gearStats = this.getGearStats();
-        const da = gearStats.double_action || 0;
-        const dr = gearStats.double_rewards || 0;
+        const da = Math.min(gearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
+        const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
         const chargeCount = petInfo.count || 5;
         const dropRate = (drop.drop_percent || 0) / 100;
         const avgQty = drop.avg_quantity || 1;

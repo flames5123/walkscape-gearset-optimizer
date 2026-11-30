@@ -1,0 +1,18 @@
+{
+  "id": "sanguine_hills",
+  "name": "Sanguine Hills",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "mine_coal",
+    "mine_tarsilium_ore",
+    "cliff_foraging",
+    "stone_quarrying",
+    "wolf_hunting"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/hills_white.png"
+}

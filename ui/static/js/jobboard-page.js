@@ -111,12 +111,11 @@ export class JobBoardPage {
     async open() {
         if (!this.built) { this._build(); this.built = true; }
         this.el.classList.add('jobboard-page');
-        // .jobboard-page base is hidden (opacity:0, scale .95). .opening is what
-        // supplies opacity:1 + transform:none + the enter animation — without it
-        // the board lays out (rows render) but stays fully TRANSPARENT.
+        // `.opening` is what sets opacity:1 (base `.jobboard-page` is opacity:0).
+        // Without it the board renders fully but stays invisible.
         this.el.classList.remove('closing');
         this.el.classList.add('opening');
-        this.el.style.display = 'block';   // beats any stale inline display:none from close()
+        this.el.style.display = 'block';   // .jobboard-page positions it; display gates visibility
         document.body.classList.add('jobboard-open');
         document.getElementById('jobboard-nav-btn')?.classList.add('active');
         // Drop the cached report state so returning from a Find/optimize run
@@ -128,6 +127,7 @@ export class JobBoardPage {
         // search and clear every other filter so the matching job is visible.
         const _focus = window._jobboardPendingFocus;
         window._jobboardPendingFocus = null;
+        await this._loadData();
         if (_focus) {
             this.filters.q = this._menuName(_focus);
             this.filters.status = 'all';
@@ -135,12 +135,7 @@ export class JobBoardPage {
             this.filters.rewards = []; this.filters.bonus = []; this.filters.handIn = [];
             this._saveFilters();
         }
-        // Render the shell + filters UP FRONT so a slow, hung, or failed data
-        // load can never leave the board totally blank (no filters, stuck on
-        // "Loading…"). Facets fill in once the data arrives.
-        try { this._renderFilters((this.data && this.data.facets) || {}); } catch (e) { /* non-fatal */ }
-        const ok = await this._loadData();
-        if (ok) { try { this._render(); } catch (e) { /* non-fatal */ } }
+        this._render();
     }
 
     // Re-fetch the goals-report results + stale state and re-render, so
@@ -153,8 +148,8 @@ export class JobBoardPage {
 
     close() {
         clearInterval(this._refreshTimer);
-        this.el.classList.remove('jobboard-page');
         this.el.classList.remove('opening');
+        this.el.classList.remove('jobboard-page');
         // Hide the element outright — otherwise, without the positioning class,
         // it falls back to an in-flow block still full of content and renders
         // below the page ("shows below all the columns"). Mirrors how the other
@@ -271,54 +266,16 @@ export class JobBoardPage {
     }
 
     // ── Data ──────────────────────────────────────────────────────────────────
-    // Fetch JSON with a hard timeout (+ optional retries) so a hung request
-    // can NEVER stall the board open. Throws on timeout / non-OK / parse error.
-    async _fetchJSON(url, { timeout = 15000, retries = 0 } = {}) {
-        for (let attempt = 0; ; attempt++) {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), timeout);
-            try {
-                const r = await fetch(url, { signal: ctrl.signal });
-                if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + url);
-                return await r.json();
-            } catch (e) {
-                if (attempt >= retries) throw e;
-            } finally {
-                clearTimeout(timer);
-            }
-        }
-    }
-
     async _loadData() {
         const content = this.el.querySelector('[data-content]');
-        if (content) content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-secondary);">Loading job boards…</div>';
-        // The board jobs are REQUIRED. Fetch them with a timeout + one retry so
-        // a hung or failed request can't leave the board stuck on "Loading…"
-        // with no filters. On total failure show a Retry state, not a blank.
-        let data;
+        content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-secondary);">Loading job boards…</div>';
         try {
-            data = await this._fetchJSON('/api/jobboard/data', { timeout: 15000, retries: 1 });
-        } catch (e) {
-            this.data = this.data || { jobs: [], facets: { factions: [], locations: [], tiers: [], rewards: [] } };
-            this.owned = this.owned || {};
-            if (content) {
-                content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-secondary);">'
-                    + 'Couldn\u2019t load the job boards. '
-                    + '<button data-jb-retry class="btn btn-secondary" style="margin-left:8px;">Retry</button>'
-                    + '</div>';
-                const rb = content.querySelector('[data-jb-retry]');
-                if (rb) rb.onclick = async () => { const ok = await this._loadData(); if (ok) { try { this._render(); } catch (_) {} } };
-            }
-            return false;
-        }
-        this.data = data;
-        // Catalog + owned-by-quality only ENRICH (icons, owned counts); a
-        // failure or timeout must not blank the board, so fall back to empty.
-        let catalog = { items: [] };
-        let owned = null;
-        try { catalog = await this._fetchJSON('/api/catalog', { timeout: 15000 }); } catch (e) { catalog = { items: [] }; }
-        try { owned = await this._fetchJSON('/api/owned-by-quality', { timeout: 15000 }); } catch (e) { owned = null; }
-        try {
+            const [data, catalog, owned] = await Promise.all([
+                fetch('/api/jobboard/data').then((r) => r.json()),
+                fetch('/api/catalog').then((r) => r.json()).catch(() => ({ items: [] })),
+                fetch('/api/owned-by-quality').then((r) => r.ok ? r.json() : null).catch(() => null),
+            ]);
+            this.data = data;
             this.owned = (owned && owned.owned) || {};   // { slug: { token: qty } }
             // /api/owned-by-quality is built from all_items_raw (inventory +
             // bank + gear) only. Chest-collection items (Gold pan, Wintry pan,
@@ -355,12 +312,13 @@ export class JobBoardPage {
                 if (it.name) this.nameBySlug[key] = it.name;
                 if (it.id) this.craftIdBySlug[key] = it.id;
             }
-        } catch (e) { /* enrich (icons/owned) failed — board still renders */ }
+        } catch (e) {
+            this.data = { jobs: [], facets: { factions: [], locations: [], tiers: [], rewards: [] } };
+        }
         // Trade listings (for the "Trade listings" hand-in mode) — the user's
         // own open listings. Best-effort; market-wide can be added later.
         try {
-            let resp = null;
-            try { resp = await this._fetchJSON('/api/trading/listings', { timeout: 10000 }); } catch (e) { resp = null; }
+            const resp = await fetch('/api/trading/listings').then((r) => r.ok ? r.json() : null).catch(() => null);
             this.listingSlugs = new Set();
             const rows = (resp && (resp.listings || resp.items)) || (Array.isArray(resp) ? resp : []);
             rows.forEach((l) => {
@@ -378,7 +336,6 @@ export class JobBoardPage {
             .then((r) => (r.ok ? r.json() : null))
             .then((d) => { this.handin = (d && d.handin) || {}; this.matColors = (d && d.mat_colors) || {}; if (document.body.classList.contains('jobboard-open')) this._renderTable(); })
             .catch(() => { /* leave empty */ });
-        return true;
     }
 
     _icon(slug) { return slug ? (this.iconBySlug[slug] || '') : ''; }
@@ -722,15 +679,7 @@ export class JobBoardPage {
     }
 
     // ── Filtering ────────────────────────────────────────────────────────────
-    // Fail-safe wrapper: a single malformed job must never throw out of the
-    // filter pipeline and blank the entire board. On error, drop that one job
-    // (treat as non-matching) and log once for diagnosis.
     _jobMatches(job) {
-        try { return this._jobMatchesInner(job); }
-        catch (e) { if (!this._warnedMatch) { this._warnedMatch = true; console.warn('[jobboard] filter threw on a job; dropping it', (job && job.id), e); } return false; }
-    }
-
-    _jobMatchesInner(job) {
         if (this._showAllOverride) return true;
         const f = this.filters;
         if (f.factions.length && !job.factions.some((x) => f.factions.includes(x.slug))) return false;
@@ -755,11 +704,10 @@ export class JobBoardPage {
         return out;
     }
 
-    // Quality GROUP for owned-vs-required EXACT matching. Crafted Normal copies
-    // ('', none, common) share the 'normal' group; every other rarity is its own
-    // group. A job-board tier is handed in only with the EXACT quality of that
-    // tier — a Fine copy does NOT fill a Normal goal, and a higher rarity does
-    // NOT downgrade — so matching is '===', never '>='.
+    // Quality GROUP for owned-vs-required comparison. Base '', 'none' and
+    // 'common' tokens all map to 'normal'; every other tier maps to itself.
+    // Matching is EXACT group equality (a higher tier does NOT satisfy a lower
+    // requirement), so Fine/uncommon+ copies never count toward a Normal goal.
     _qGroup(tok) {
         const t = String(tok || '').toLowerCase();
         return (t === '' || t === 'none' || t === 'common') ? 'normal' : t;
@@ -806,28 +754,17 @@ export class JobBoardPage {
     _handInMatch(job, modes) {
         // OR across the selected modes.
         const h = this.handin[job.id] || {};
-        // Guard: some jobs can arrive without a goals array; every other
-        // call site uses (job.goals || []). Without this guard a persisted
-        // hand-in filter throws here and blanks the whole board.
-        const goals = job.goals || [];
         for (const m of modes) {
             if (m === 'owned') {
-                if (goals.length && goals.every((g) => this._goalSatisfiable(g, 0))) return true;
+                if (job.goals.length && job.goals.every((g) => this._goalSatisfiable(g, 0))) return true;
             } else if (m === 'not_owned') {
-                if (goals.length && goals.some((g) => !this._goalSatisfiable(g, 0))) return true;
+                if (job.goals.length && job.goals.some((g) => !this._goalSatisfiable(g, 0))) return true;
             } else if (m === 'safe_owned') {
-                if (goals.length && goals.every((g) => this._goalSatisfiable(g, 1))) return true;
+                if (job.goals.length && job.goals.every((g) => this._goalSatisfiable(g, 1))) return true;
             } else if (m === 'owned_materials') {
-                // "Owned materials for crafts" is a shopping list of things you
-                // still need to MAKE. A goal whose main item (or any alt) is
-                // already fulfilled from inventory is noise. Only match when at
-                // least one goal has neither its main nor any alt fulfilled.
-                if (h.owned_materials && goals.length
-                    && goals.some((g) => !this._goalSatisfiable(g, 0))) return true;
+                if (h.owned_materials) return true;
             } else if (m === 'partial_materials') {
-                // Same "still need to make it" rule as owned_materials.
-                if (h.partial_materials && goals.length
-                    && goals.some((g) => !this._goalSatisfiable(g, 0))) return true;
+                if (h.partial_materials) return true;
             } else if (m === 'no_owned_materials') {
                 if (h.has_crafts && !h.partial_materials) return true;
             } else if (m === 'can_obtain') {
@@ -859,14 +796,6 @@ export class JobBoardPage {
     // ── Table ────────────────────────────────────────────────────────────────
     _renderTable() {
         const content = this.el.querySelector('[data-content]');
-        try { this._renderTableInner(content); }
-        catch (e) {
-            console.error('[jobboard] render failed', e);
-            if (content) content.innerHTML = '<div style="padding:30px;text-align:center;color:var(--text-secondary);">Something went wrong drawing the job board. Please reload. If it keeps happening, file a bug report.</div>';
-        }
-    }
-
-    _renderTableInner(content) {
         // Preserve the table's horizontal scroll across the full innerHTML
         // rebuild — otherwise a sort click (or any re-render) resets scrollLeft
         // to 0 and the table visibly jumps left on mobile where it overflows.
@@ -1737,17 +1666,7 @@ export class JobBoardPage {
         }
     }
 
-    // Fail-safe wrapper: one bad row must degrade to a single placeholder row,
-    // never abort the whole table build (which blanks the board).
     _rowHtml(j) {
-        try { return this._rowHtmlInner(j); }
-        catch (e) {
-            if (!this._warnedRow) { this._warnedRow = true; console.warn('[jobboard] row render threw; placeholder shown', (j && j.id), e); }
-            return '<tr data-job-id="' + esc(String((j && j.id) || '')) + '"><td colspan="6" style="padding:6px 8px;color:var(--text-secondary);">(could not render this job)</td></tr>';
-        }
-    }
-
-    _rowHtmlInner(j) {
         const facIcons = j.factions.map((f) => `<img src="${esc(f.icon)}" title="${esc(f.name)}" width="16" height="16" style="image-rendering:pixelated;" onerror="this.style.visibility='hidden'">`).join('');
         const tierColor = TIER_COLOR[j.tier.key] || 'var(--text-secondary)';
         const bonus = j.bonus ? ' <span title="Bonus job (asks and pays more)" style="color:#ffc825;">★</span>' : '';

@@ -877,8 +877,8 @@ class GearsetComparisonSection extends Component {
         const baseXP = this.activity.base_xp;
 
         const we = (stats.work_efficiency || 0) / 100;
-        const da = (stats.double_action || 0) / 100;
-        const dr = (stats.double_rewards || 0) / 100;
+        const da = Math.min((stats.double_action || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+        const dr = Math.min((stats.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
         const flat = stats.flat_steps || stats.steps_add || 0;
         const pct = (stats.steps_percent || stats.steps_pct || 0) / 100;
 
@@ -928,8 +928,8 @@ class GearsetComparisonSection extends Component {
         const baseXP = this.recipe.base_xp;
 
         const we = (stats.work_efficiency || 0) / 100;
-        const da = (stats.double_action || 0) / 100;
-        const dr = (stats.double_rewards || 0) / 100;
+        const da = Math.min((stats.double_action || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+        const dr = Math.min((stats.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
         const nmc = (stats.no_materials_consumed || 0) / 100;
         const flat = stats.flat_steps || stats.steps_add || 0;
         const pct = (stats.steps_percent || stats.steps_pct || 0) / 100;
@@ -1045,8 +1045,8 @@ class GearsetComparisonSection extends Component {
         if (!this.activity || !this.dropTableData) return [];
 
         const we = (stats.work_efficiency || 0) / 100;
-        const da = (stats.double_action || 0) / 100;
-        const dr = (stats.double_rewards || 0) / 100;
+        const da = Math.min((stats.double_action || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+        const dr = Math.min((stats.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
         const flat = stats.flat_steps || stats.steps_add || 0;
         const pct = (stats.steps_percent || stats.steps_pct || 0) / 100;
         const chestFinding = (stats.chest_finding || 0) / 100;
@@ -1144,7 +1144,7 @@ class GearsetComparisonSection extends Component {
     calculateRecipeDropsForGearset(stats, metrics, extraDrops = []) {
         if (!this.recipe) return [];
 
-        const dr = (stats.double_rewards || 0) / 100;
+        const dr = Math.min((stats.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
         const nmc = (stats.no_materials_consumed || 0) / 100;
         const chestFinding = (stats.chest_finding || 0) / 100;
         const fineMaterialFinding = (stats.fine_material_finding || 0) / 100;
@@ -1222,7 +1222,7 @@ class GearsetComparisonSection extends Component {
 
         // Item-finding drops (equipment drops from ItemFindingCategory stats)
         // Need stepsPerAction for materials_per_item calculation
-        const da = (stats.double_action || 0) / 100;
+        const da = Math.min((stats.double_action || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
         const we = (stats.work_efficiency || 0) / 100;
         const flat = stats.flat_steps || stats.steps_add || 0;
         const pct = (stats.steps_percent || stats.steps_pct || 0) / 100;
@@ -1835,10 +1835,10 @@ class GearsetComparisonSection extends Component {
         // Instant-actions: reward rolls per activation
         const petInfo = this._getActiveInstantActionsPet();
         if (petInfo) {
-            const da1 = (stats1.double_action || 0) / 100;
-            const dr1 = (stats1.double_rewards || 0) / 100;
-            const da2 = (stats2.double_action || 0) / 100;
-            const dr2 = (stats2.double_rewards || 0) / 100;
+            const da1 = Math.min((stats1.double_action || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+            const dr1 = Math.min((stats1.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+            const da2 = Math.min((stats2.double_action || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+            const dr2 = Math.min((stats2.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
             // Per activation: the pet runs `count` actions per activation, so
             // multiply by count (matches the single activity info section).
             const chargeCount = petInfo.count || 5;
@@ -2943,10 +2943,10 @@ class GearsetComparisonSection extends Component {
             };
 
             // Extract DA/DR per gearset from cached stats
-            const da1 = ((this._cachedStats1?.double_action || 0)) / 100;
-            const dr1 = ((this._cachedStats1?.double_rewards || 0)) / 100;
-            const da2 = ((this._cachedStats2?.double_action || 0)) / 100;
-            const dr2 = ((this._cachedStats2?.double_rewards || 0)) / 100;
+            const da1 = Math.min(((this._cachedStats1?.double_action || 0)) / 100, 1);  // DA/DR caps at 100% (1.0)
+            const dr1 = Math.min(((this._cachedStats1?.double_rewards || 0)) / 100, 1);  // DA/DR caps at 100% (1.0)
+            const da2 = Math.min(((this._cachedStats2?.double_action || 0)) / 100, 1);  // DA/DR caps at 100% (1.0)
+            const dr2 = Math.min(((this._cachedStats2?.double_rewards || 0)) / 100, 1);  // DA/DR caps at 100% (1.0)
 
             dropRows.push(`
                 <tr class="comparison-drop-row">
@@ -3035,8 +3035,8 @@ class GearsetComparisonSection extends Component {
         const baseChestRate = 0.4; // 1/250
         const cf1 = (stats1.chest_finding || 0) / 100;
         const cf2 = (stats2.chest_finding || 0) / 100;
-        const dr1 = (stats1.double_rewards || 0) / 100;
-        const dr2 = (stats2.double_rewards || 0) / 100;
+        const dr1 = Math.min((stats1.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+        const dr2 = Math.min((stats2.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
         const nmc1 = (stats1.no_materials_consumed || 0) / 100;
         const nmc2 = (stats2.no_materials_consumed || 0) / 100;
 

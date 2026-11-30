@@ -1,0 +1,399 @@
+{
+  "target": "Item.SPECTRAL_HATCHET",
+  "description": "Spectral Hatchet (multi-layer)",
+  "nodes": [
+    {
+      "node_id": "node_5168a6a00d9a",
+      "item_id": "Item.SPECTRAL_HATCHET",
+      "item_name": "Spectral hatchet",
+      "icon_path": "/assets/icons/items/equipment/spectral_hatchet.svg",
+      "parent_id": null,
+      "depth": 0,
+      "source_type": "recipe",
+      "source_id": "Craft a spectral hatchet",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "recipe",
+          "source_id": "Craft a spectral hatchet",
+          "label": "Craft a spectral hatchet (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/crafting.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": null,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Craft a spectral hatchet",
+      "available_services": [
+        {
+          "id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "id": "BASIC_WORKSHOP_FRUSENHOLM",
+          "label": "Basic Workshop (Frusenholm)",
+          "icon": "/assets/icons/services/basic_workshop.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "BASIC_WORKSHOP_HALFLING_CAMPGROUNDS",
+          "label": "Basic Workshop (Halfling Campgrounds)",
+          "icon": "/assets/icons/services/basic_workshop.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "BASIC_WORKSHOP_SALSFIRTH",
+          "label": "Basic Workshop (Salsfirth)",
+          "icon": "/assets/icons/services/basic_workshop.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "CURSED_WORKSHOP_WRAITHWATER",
+          "label": "Cursed Workshop (Wraithwater)",
+          "icon": "/assets/icons/services/cursed_workshop_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "TIDAL_WORKSHOP_VASTALUME",
+          "label": "Tidal Workshop (Vastalume)",
+          "icon": "/assets/icons/services/tidal_workshop_(advanced).svg",
+          "is_spoiler": false
+        }
+      ]
+    },
+    {
+      "node_id": "node_9d85b09b8904",
+      "item_id": "Material.BONES",
+      "item_name": "Bones",
+      "icon_path": "/assets/icons/items/materials/bones.svg",
+      "parent_id": "node_5168a6a00d9a",
+      "depth": 1,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Alligator hunting",
+          "label": "Alligator hunting (Bog Top)",
+          "location": "Bog Top",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/hunting/alligator_hunting.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Bear hunting",
+          "label": "Bear hunting (Nomad Woods)",
+          "location": "Nomad Woods",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/hunting/bear_hunting.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Deer hunting",
+          "label": "Deer hunting (Mangrove Forest)",
+          "location": "Mangrove Forest",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/hunting/deer_hunting.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Graveyard foraging",
+          "label": "Graveyard foraging (Wraithwater)",
+          "location": "Wraithwater",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/foraging/graveyard_foraging.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Lizard hunting",
+          "label": "Lizard hunting (Old Arena Ruins)",
+          "location": "Old Arena Ruins",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/hunting/lizard_hunting.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Unicorn hunting",
+          "label": "Unicorn hunting (Stalking Yew Woods)",
+          "location": "Stalking Yew Woods",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/hunting/unicorn_hunting.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Wolf hunting",
+          "label": "Wolf hunting (Sanguine Hills)",
+          "location": "Sanguine Hills",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/hunting/wolf_hunting.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 3,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "activity",
+      "underlying_source_id": "Alligator hunting"
+    },
+    {
+      "node_id": "node_406d87c13193",
+      "item_id": "Material.ECTOPLASM",
+      "item_name": "Ectoplasm",
+      "icon_path": "/assets/icons/items/materials/ectoplasm.svg",
+      "parent_id": "node_5168a6a00d9a",
+      "depth": 1,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Cut into ectoplasm",
+          "label": "Cut into ectoplasm (Carpentry Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/carpentry.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Cook into ectoplasm",
+          "label": "Cook into ectoplasm (Cooking Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/cooking.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Smelt into ectoplasm",
+          "label": "Smelt into ectoplasm (Smithing Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/smithing.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Weave into ectoplasm",
+          "label": "Weave into ectoplasm (Tailoring Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/tailoring.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Ghost tag",
+          "label": "Ghost tag (Wraithwater)",
+          "location": "Wraithwater",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/agility/ghost_tag.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 10,
+      "banked_quantity": 0,
+      "material_group_index": 1,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Cut into ectoplasm",
+      "available_services": [
+        {
+          "id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "id": "BASIC_SAWMILL_EVERHAVEN",
+          "label": "Basic Sawmill (Everhaven)",
+          "icon": "/assets/icons/services/basic_sawmill.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "BASIC_SAWMILL_KALLAHEIM",
+          "label": "Basic Sawmill (Kallaheim)",
+          "icon": "/assets/icons/services/basic_sawmill.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "CURSED_SAWMILL_WRAITHWATER",
+          "label": "Cursed Sawmill (Wraithwater)",
+          "icon": "/assets/icons/services/cursed_sawmill_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "SAWMILL_OF_BARBANTOK_BARBANTOK",
+          "label": "Sawmill of Barbantok (Barbantok)",
+          "icon": "/assets/icons/services/sawmill_of_barbantok_(basic).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "SAW_IN_HALF_MILL_HALFLING_CAMPGROUNDS",
+          "label": "Saw-in-half mill (Halfling Campgrounds)",
+          "icon": "/assets/icons/services/saw-in-half_mill_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "UNDERWATER_SAWMILL_VASTALUME",
+          "label": "Underwater Sawmill (Vastalume)",
+          "icon": "/assets/icons/services/underwater_sawmill_(basic).svg",
+          "is_spoiler": false
+        }
+      ]
+    },
+    {
+      "node_id": "node_713e5def6468",
+      "item_id": "Material.ECTOPLASM_LOGS",
+      "item_name": "Ectoplasm logs",
+      "icon_path": "/assets/icons/items/materials/ectoplasm_logs.svg",
+      "parent_id": "node_406d87c13193",
+      "depth": 2,
+      "source_type": "activity",
+      "source_id": "Cut ectoplasm trees",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "activity",
+          "source_id": "Cut ectoplasm trees",
+          "label": "Cut ectoplasm trees (Wraithwater)",
+          "location": "Wraithwater",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/woodcutting/cut_ectoplasm_trees.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 2,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": true,
+      "underlying_source_type": "activity",
+      "underlying_source_id": "Cut ectoplasm trees"
+    }
+  ]
+}

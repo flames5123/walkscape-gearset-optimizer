@@ -1,0 +1,16 @@
+{
+  "id": "norsack_plains",
+  "name": "Norsack Plains",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "plains_foraging",
+    "gold_panning",
+    "rabbit_tracking"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/plains_white.png"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "bilgemont_port",
+  "name": "Bilgemont Port",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "erdwise"
+  ],
+  "activityList": [
+    "gdte_skydisc_course",
+    "guard_duty"
+  ],
+  "serviceList": [
+    "basic_forge",
+    "wardrobe",
+    "basic_trinketry_bench"
+  ],
+  "buildingList": [
+    "bilgemont_castle",
+    "maritime_fortune_bank",
+    "goldn_grail_bilgemont"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/port_green.png"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "basic_trinketry_bench",
+  "name": "Basic Trinketry Bench",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "trinketry_bench"
+  ],
+  "relatedSkills": [
+    "trinketry"
+  ],
+  "requirements": [],
+  "attributes": [],
+  "icon": "assets/icons/services/trinketry_bench.png"
+}

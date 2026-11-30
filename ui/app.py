@@ -2230,6 +2230,18 @@ ALLOWED_DOCS = {
         "label": "Crafting Tree Calculator — Tasks",
         "path": ".kiro/specs/crafting-tree-calculator/tasks.md",
     },
+    "crafting-tree-settings-parity-requirements": {
+        "label": "Crafting Tree Settings Parity — Requirements (NEW, for review)",
+        "path": ".kiro/specs/crafting-tree-settings-parity/requirements.md",
+    },
+    "crafting-tree-settings-parity-design": {
+        "label": "Crafting Tree Settings Parity — Design (NEW, for review)",
+        "path": ".kiro/specs/crafting-tree-settings-parity/design.md",
+    },
+    "crafting-tree-settings-parity-tasks": {
+        "label": "Crafting Tree Settings Parity — Tasks (NEW, for review)",
+        "path": ".kiro/specs/crafting-tree-settings-parity/tasks.md",
+    },
     "fastest-craft-requirements": {
         "label": "Fastest Craft — Requirements",
         "path": ".kiro/specs/fastest-craft/requirements.md",
@@ -5574,7 +5586,7 @@ def _calculate_segment_steps(distance: int, stats: dict, max_efficiency: float =
     """
     import math
     we = stats.get('work_efficiency', 0.0)
-    da = stats.get('double_action', 0.0)
+    da = min(stats.get('double_action', 0.0), 1.0)  # DA caps at 100% (1.0)
     flat = stats.get('steps_add', 0)
     pct = stats.get('steps_percent', 0.0)
 
@@ -5753,7 +5765,7 @@ async def get_travel_stats(request: Request):
         steps_min = steps_per_action * 5
 
         # Avg steps: expected with DA probability
-        expected_paid = 10.0 / (1.0 + da)
+        expected_paid = 10.0 / (1.0 + min(da, 1.0))  # DA caps at 100% (1.0)
         steps_avg = _math.ceil(expected_paid * steps_per_action)
 
         # Check requirements
@@ -9656,6 +9668,7 @@ async def get_optimization_settings(request: Request):
         'skip_obtained_collectibles': ui_config.get('skip_obtained_collectibles', True),
         'run_local_optimization': ui_config.get('run_local_optimization', False),
         'finish_on_server_on_leave': ui_config.get('finish_on_server_on_leave', False),
+        'local_cores_pct': ui_config.get('local_cores_pct', 50),
         # Persisted across all of the user's devices (per session UUID). When
         # True, the per-device local-speed benchmark + "your device is faster"
         # warning popup are suppressed everywhere.
@@ -9744,6 +9757,11 @@ async def save_optimization_settings(request: Request):
     skip_obtained_collectibles = body.get('skip_obtained_collectibles', True)
     run_local_optimization = body.get('run_local_optimization', False)
     finish_on_server_on_leave = body.get('finish_on_server_on_leave', False)
+    try:
+        local_cores_pct = int(body.get('local_cores_pct', 50) or 50)
+    except (TypeError, ValueError):
+        local_cores_pct = 50
+    local_cores_pct = max(1, min(100, local_cores_pct))
     disable_local_opt_warning = body.get('disable_local_opt_warning', False)
     optimize_all_items = body.get('optimize_all_items', True)
     use_pet_ability = body.get('use_pet_ability', True)
@@ -9920,6 +9938,7 @@ async def save_optimization_settings(request: Request):
     ui_config['skip_obtained_collectibles'] = skip_obtained_collectibles
     ui_config['run_local_optimization'] = run_local_optimization
     ui_config['finish_on_server_on_leave'] = finish_on_server_on_leave
+    ui_config['local_cores_pct'] = local_cores_pct
     ui_config['disable_local_opt_warning'] = disable_local_opt_warning
     ui_config['optimize_all_items'] = optimize_all_items
     ui_config['use_pet_ability'] = use_pet_ability
@@ -11466,7 +11485,9 @@ async def stats_report_run(request: Request):
             _ti = _srw.build_target_items_jobs('precount', session_uuid, _character,
                                               include_fine=include_fine,
                                               target_groups=target_categories,
-                                              target_item_slug=target_item_slug)
+                                              target_item_slug=target_item_slug,
+                                              target_item_slugs=target_item_slugs,
+                                              target_item_groups=target_item_groups)
             _all_jobs.extend(_ti)
         precomputed_total = len(_all_jobs)
     except Exception as e:
@@ -14126,14 +14147,17 @@ async def fastest_craft_results(request: Request):
     items = _fc.group_results_for_ui(rows, name_cats, stale_refs, groups_by_ref,
                                      owned_counts=owned_counts)
     # Nested recipe material breakdown for the per-row "with owned materials" (i)
-    # popup (per-parent qty + owned, owned-independent so the (i) always shows).
-    # Catalog structure build per item — cap to keep a huge selection cheap.
+    # popup, keyed {variant:{quality:[...]}} with per-variant owned stock (fine
+    # breakdown shows FINE names + fine owned counts). Passing db + session_uuid
+    # runs the SOLVED producer; without them it degrades to the normal-only
+    # catalog fallback (which is what made the Fine dropdown show normal stock).
     try:
         _mt_refs = list(items.keys())
         if len(_mt_refs) <= 120:
             for _r in _mt_refs:
                 try:
-                    items[_r]['material_usage_tree'] = _fc.material_usage_tree(_r, _sd0)
+                    items[_r]['material_usage_tree'] = _fc.material_usage_tree(
+                        _r, _sd0, db=db, session_uuid=session_uuid)
                 except Exception:
                     pass
     except Exception as _mte:  # noqa: BLE001 — best-effort enrichment
@@ -14173,12 +14197,24 @@ async def fastest_craft_plan(request: Request):
         except Exception:
             ui_config = {}
 
+    # Per-step timing (temporary): logs [fc-plan-timing] <step>=<ms> so we can
+    # see which step owns the "Starting…" wait before the counter appears.
+    import time as _time
+    _pt = [_time.perf_counter()]
+
+    def _tick(_lbl):
+        _now = _time.perf_counter()
+        log(f"[fc-plan-timing] {_lbl}={(_now - _pt[0]) * 1000:.0f}ms", session_uuid)
+        _pt[0] = _now
+
     # 1. Exact ordered set run_fastest_craft would solve (seeds + planks).
     expanded = _fc.expanded_fastest_craft_refs(selected)
+    _tick("expanded_refs")
 
     # 2. FC-cell freshness: stored rows + live stale set (FC cells ONLY, per
     #    the product rule). A missing ref is TODO regardless of the stale pass.
     rows = db.get_fastest_craft_results(session_uuid)
+    _tick("get_fastest_craft_results")
     stored_refs = {r["item_ref"] for r in rows}
     stale_refs: set = set()
     try:
@@ -14189,6 +14225,7 @@ async def fastest_craft_plan(request: Request):
             item_refs=list(stored_refs))
     except Exception as _se:  # noqa: BLE001 — stale advisory; missing->todo still holds
         log(f"fastest-craft plan stale pass failed: {_se!r}", session_uuid)
+    _tick("live_stale_items")
 
     # 3. Target items: all-route candidate gathers for the selection, minus
     #    rows already present for the SESSION (cross-run presence; reuse on
@@ -14196,8 +14233,10 @@ async def fastest_craft_plan(request: Request):
     #    SAME job build the generator uses — so denominator == what's generated.
     target_items_missing = 0
     candidate_keys = set()
+    slug_counts: dict = {}
     try:
         candidate_keys = _fc.all_route_gather_keys(expanded)
+        _tick("all_route_gather_keys")
         present_pairs = set()
         try:
             conn = db._get_connection()
@@ -14210,8 +14249,10 @@ async def fastest_craft_plan(request: Request):
                 conn.close()
         except Exception as _pe:  # noqa: BLE001
             log(f"fastest-craft plan present-pairs query failed: {_pe!r}", session_uuid)
+        _tick("present_pairs_query")
         from ui import stats_report_worker as _srw
         _char = _srw.load_character(session_uuid, os.path.abspath(DATABASE_PATH))
+        _tick("load_character")
         _cand_groups = sorted({
             k.split('::')[1].lower() for k in candidate_keys
             if len(k.split('::')) >= 3 and k.split('::')[1]})
@@ -14221,8 +14262,24 @@ async def fastest_craft_plan(request: Request):
                 "plan", session_uuid, _char, include_fine=True,
                 target_groups=_cand_groups)
             job_pairs = [(j.skill_name, j.chest_name) for j in ti_jobs]
+        _tick("build_target_items_jobs")
         target_items_missing = _fc.target_items_missing_count(
             candidate_keys, present_pairs, job_pairs)
+        # Per-gather-key activity count, keyed EXACTLY like _fc_gather_reuse_map
+        # ("<group_lower>::<item_slug>"), restricted to the candidate slugs the
+        # overlap gather pass will solve. The overlap scheduler releases a craft
+        # only once a slug's persisted-row count reaches this number — i.e. all
+        # its activities are in, so the pinned MIN steps is final (not a too-high
+        # partial). Base + fine are separate keys, exactly as the reuse map.
+        _cand_pairs = set()
+        for _k in candidate_keys:
+            _p = str(_k).split('::')
+            if len(_p) >= 3 and _p[1] and _p[2]:
+                _cand_pairs.add((_p[1].lower(), _p[2]))
+        for _sk, _ch in job_pairs:
+            _key = f"{(_sk or '').lower()}::{_ch or ''}"
+            if ((_sk or '').lower(), _ch or '') in _cand_pairs:
+                slug_counts[_key] = slug_counts.get(_key, 0) + 1
     except Exception as _te:  # noqa: BLE001 — TI count best-effort; FC-cell plan still returns
         log(f"fastest-craft plan target-items count failed: {_te!r}", session_uuid)
 
@@ -14241,25 +14298,16 @@ async def fastest_craft_plan(request: Request):
         name_cats, groups_by_ref = {}, {}
     fresh_rows = [r for r in rows if r["item_ref"] in fresh_set]
     fresh_results = _fc.group_results_for_ui(fresh_rows, name_cats, set(), groups_by_ref)
+    _tick("enumerate+fresh_results")
 
-    # fc-preopt B: ensure a native target-items row exists for EVERY FC-needed
-    # gather BEFORE the FC phase pulls them. On a COLD session the gathers FC
-    # needs may never have been solved as target items, so the /gather-reuse map
-    # would be empty and FC would fall back to its own (divergent) gather solve.
-    # Solve the MISSING ones now with the native target-items optimizer; the
-    # generator dedups against stored rows, so this is a no-op when they already
-    # exist. The coordinator fetches /gather-reuse immediately AFTER /plan, so by
-    # then every FC gather has a native number to pin to. Best-effort: on failure
-    # FC still falls back to its own gather solve (unchanged).
-    try:
-        from ui import stats_report_worker as _srw_pre
-        _pre_gen = _srw_pre.generate_missing_target_items_rows(
-            session_uuid, os.path.abspath(DATABASE_PATH), candidate_keys)
-        if _pre_gen:
-            log(f"[fc-plan] B: pre-solved {_pre_gen} native target-items gather "
-                f"row(s) before FC pull", session_uuid)
-    except Exception as _be:  # noqa: BLE001
-        log(f"fastest-craft plan B pre-generate failed: {_be!r}", session_uuid)
+    # fc-preopt B (MOVED): the FC-needed gathers used to be solved HERE, inline,
+    # before /plan returned — which made /plan block for ~50s on a cold session
+    # (every gather missing) with no progress shown ("Starting…"). That solve is
+    # now a SEPARATE, streamed phase the coordinator runs BEFORE the craft phase
+    # (POST /api/fastest-craft/generate-gathers in batches), so /plan returns
+    # immediately and the progress bar moves while the gathers solve first —
+    # then the craft phase pins them via /gather-reuse. candidate_keys (below) is
+    # the gather set the coordinator streams.
 
     return {
         "todo_refs": plan["todo_refs"],
@@ -14272,7 +14320,50 @@ async def fastest_craft_plan(request: Request):
         # end-of-run /local-result so generation covers (and the display shows)
         # every candidate target item, copy-forwarding the fresh ones.
         "candidate_keys": sorted(candidate_keys),
+        # Per-gather-key activity count for the overlap scheduler's per-slug
+        # release gate (see above). {"<group_lower>::<item_slug>": count}.
+        "slug_counts": slug_counts,
     }
+
+
+@app.post("/api/fastest-craft/generate-gathers")
+async def fastest_craft_generate_gathers(request: Request):
+    """Solve a BATCH of the FC-needed target-items gathers and persist them as
+    native target_items rows (so the craft phase can pin them via /gather-reuse).
+
+    This is the streamed replacement for the old inline /plan pre-solve: the
+    coordinator calls it in small batches BEFORE the craft phase, so the progress
+    bar moves while gathers solve first instead of /plan blocking silently.
+
+    Body: {keys: ["target_items::<group>::<item>::...", ...]} — a slice of the
+    plan's candidate_keys. Dedups against stored rows (a no-op for ones already
+    solved), so re-runs and overlapping batches are safe. Returns {generated: N}.
+    Best-effort: on failure the craft phase still falls back to its own gather
+    solve (unchanged), so a batch error never blocks the run."""
+    session_uuid = request.state.session_uuid
+    _require_fastest_craft_goals(session_uuid)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    keys = body.get("keys") or []
+    if not keys:
+        return {"ok": True, "generated": 0}
+    try:
+        from ui import stats_report_worker as _srw_pre
+        # The gather solve is heavy, synchronous, CPU-bound Python. Run it in a
+        # worker THREAD (not inline on the async event loop) so the single
+        # uvicorn loop keeps servicing the browser's other requests — the
+        # progress polls, results, status — while a batch solves. Inline it
+        # blocked the loop for 20-60s per batch, stalling every other request
+        # (the 62s SLOW lines) and even dropping the bug-report write.
+        generated = await asyncio.to_thread(
+            _srw_pre.generate_missing_target_items_rows,
+            session_uuid, os.path.abspath(DATABASE_PATH), keys)
+    except Exception as e:  # noqa: BLE001 — never block the run on a batch error
+        log(f"fastest-craft generate-gathers batch failed: {e!r}", session_uuid)
+        return {"ok": False, "generated": 0}
+    return {"ok": True, "generated": int(generated or 0)}
 
 
 @app.post("/api/fastest-craft/reset")
@@ -14444,7 +14535,11 @@ async def fastest_craft_local_result(request: Request):
             f"sample={sorted(_needed)[:3]}", session_uuid)
         if _needed:
             _db_path = os.path.abspath(DATABASE_PATH)
-            generated = _srw.generate_missing_target_items_rows(
+            # Same offload as /generate-gathers: the end-of-run copy-forward +
+            # any residual solve is heavy sync work, so keep it off the event
+            # loop (this handler is awaited by the browser mid-run).
+            generated = await asyncio.to_thread(
+                _srw.generate_missing_target_items_rows,
                 session_uuid, _db_path, _needed)
             log(f"[fc-gen] local-result: generated={generated}", session_uuid)
     except Exception as _ge:  # noqa: BLE001
@@ -14550,16 +14645,16 @@ def _fc_gather_reuse_map(db, session_uuid: str) -> dict:
     {"<group>::<item_slug>": steps}, so FC pins its gather leaves to the SAME
     number the target-items report shows instead of re-solving them with the
     crafting-tree's own (divergent) gather formula. Rows are stored with
-    skill_name=group_slug, chest_name=item_slug, metric_value=steps/item; newest
-    row per key wins. Best-effort: any failure yields {} (FC falls back to its
-    own gather solve, unchanged)."""
+    skill_name=group_slug, chest_name=item_slug, metric_value=steps/item; the
+    MINIMUM steps row per key wins (a target item can have several activities;
+    FC must pin its gather leaf to the CHEAPEST, not the newest). Best-effort:
+    any failure yields {} (FC falls back to its own gather solve, unchanged)."""
     out: dict = {}
     try:
         conn = db._get_connection()
         cur = conn.execute(
             "SELECT skill_name, chest_name, metric_value FROM stats_report_gearsets "
-            "WHERE session_uuid = ? AND category = 'target_items' "
-            "ORDER BY created_at ASC", (session_uuid,))
+            "WHERE session_uuid = ? AND category = 'target_items'", (session_uuid,))
         for sk, ch, mv in cur.fetchall():
             if not sk or not ch or mv is None:
                 continue
@@ -14568,7 +14663,9 @@ def _fc_gather_reuse_map(db, session_uuid: str) -> dict:
             except (TypeError, ValueError):
                 continue
             if v > 0:
-                out[f"{str(sk).lower()}::{ch}"] = v   # ASC order => newest wins
+                key = f"{str(sk).lower()}::{ch}"
+                if key not in out or v < out[key]:
+                    out[key] = v   # keep the CHEAPEST steps/item per key
         if not db._persistent_conn:
             conn.close()
     except Exception as e:  # noqa: BLE001
@@ -14584,6 +14681,44 @@ async def fastest_craft_gather_reuse(request: Request):
     session_uuid = request.state.session_uuid
     _require_fastest_craft_goals(session_uuid)
     return {"ok": True, "gather_reuse": _fc_gather_reuse_map(get_db(), session_uuid)}
+
+
+def _fc_gather_count_map(db, session_uuid: str) -> dict:
+    """Persisted target_items ROW COUNT per gather key ("<group_lower>::<item
+    _slug>"), the companion to _fc_gather_reuse_map's MIN. The overlap scheduler
+    compares this to /plan's slug_counts to know when a slug is FULLY solved
+    (every activity row in -> the pinned MIN is final), so it can release the
+    crafts that pull that material WITHOUT pinning a too-high partial. Counts
+    DISTINCT activities so a re-solved upsert isn't double-counted. Best-effort:
+    any failure yields {} (the scheduler just waits on the full-gather barrier)."""
+    out: dict = {}
+    try:
+        conn = db._get_connection()
+        cur = conn.execute(
+            "SELECT skill_name, chest_name, COUNT(DISTINCT activity_name) "
+            "FROM stats_report_gearsets "
+            "WHERE session_uuid = ? AND category = 'target_items' "
+            "GROUP BY skill_name, chest_name", (session_uuid,))
+        for sk, ch, n in cur.fetchall():
+            if not sk or not ch:
+                continue
+            out[f"{str(sk).lower()}::{ch}"] = int(n or 0)
+        if not db._persistent_conn:
+            conn.close()
+    except Exception as e:  # noqa: BLE001
+        log(f"fastest-craft gather-count map build failed: {e!r}", session_uuid)
+    return out
+
+
+@app.get("/api/fastest-craft/gather-progress")
+async def fastest_craft_gather_progress(request: Request):
+    """Persisted activity-row COUNT per gather key for this session, so the
+    overlap scheduler can detect per-slug completion while the sharded gather
+    pass (all activities fanned across the pool) is still running. Shape:
+    {"<group_lower>::<item_slug>": count}."""
+    session_uuid = request.state.session_uuid
+    _require_fastest_craft_goals(session_uuid)
+    return {"ok": True, "counts": _fc_gather_count_map(get_db(), session_uuid)}
 
 
 @app.post("/api/fastest-craft/build-tree")

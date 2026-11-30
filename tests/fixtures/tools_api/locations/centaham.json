@@ -1,0 +1,17 @@
+{
+  "id": "centaham",
+  "name": "Centaham",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [],
+  "serviceList": [
+    "basic_kitchen",
+    "wardrobe"
+  ],
+  "buildingList": [
+    "northstar_mercantile"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/city_white.png"
+}

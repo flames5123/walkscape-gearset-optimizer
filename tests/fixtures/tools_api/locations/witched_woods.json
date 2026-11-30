@@ -1,0 +1,21 @@
+{
+  "id": "witched_woods",
+  "name": "Witched Woods",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "halfling_rebels"
+  ],
+  "activityList": [
+    "emergency_darkness_escape_swamp",
+    "run_for_your_life",
+    "cut_bamboo",
+    "cut_willow_trees"
+  ],
+  "serviceList": [],
+  "buildingList": [
+    "witchs_hut"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/witch_forest.png"
+}

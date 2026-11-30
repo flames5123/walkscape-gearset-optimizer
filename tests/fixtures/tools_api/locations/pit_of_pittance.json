@@ -1,0 +1,18 @@
+{
+  "id": "pit_of_pittance",
+  "name": "Pit of Pittance",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [
+    "herberts_guiding_grounds"
+  ],
+  "activityList": [
+    "surface_copper_mining",
+    "surface_tin_mining",
+    "surface_salt_mining"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/quarry.png"
+}

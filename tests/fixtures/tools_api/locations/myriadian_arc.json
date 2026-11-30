@@ -1,0 +1,25 @@
+{
+  "id": "myriadian_arc",
+  "name": "Myriadian Arc",
+  "keywords": [
+    "desert"
+  ],
+  "faction": "wrentmark",
+  "subFactions": [],
+  "activityList": [
+    "emergency_desert_escape"
+  ],
+  "serviceList": [
+    "heatstroke_metalworks_advanced",
+    "granular_faceting_facility_advanced",
+    "marked_textiles_advanced",
+    "wardrobe",
+    "mysterious_merchant"
+  ],
+  "buildingList": [
+    "jeweled_oasis_bank",
+    "southern_gem"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/myridian_arc.png"
+}

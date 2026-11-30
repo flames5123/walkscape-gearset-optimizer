@@ -1,0 +1,79 @@
+{
+  "id": "marked_textiles_advanced",
+  "name": "Marked Textiles (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "loom"
+  ],
+  "relatedSkills": [
+    "tailoring"
+  ],
+  "attributes": [
+    {
+      "id": "1becc094-e589-444f-a952-feeb48a624f8",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Tailoring",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "tailoring"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": 0.05,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "104c8ae1-93fc-4d04-b7e5-6ab466c87a2f",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleRewards.whileMainSkill.text",
+      "text": "<stat s=\"doubleRewards\"/> while <supp k=\"skill\"/>",
+      "statText": "Double action",
+      "skillText": "Tailoring",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "tailoring"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_action",
+          "name": "Double action",
+          "type": "doubleAction",
+          "isPercent": true,
+          "value": 0.02,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/marked_textiles_loom.png"
+}

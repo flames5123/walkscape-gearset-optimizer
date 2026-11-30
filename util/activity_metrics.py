@@ -102,6 +102,11 @@ def calculate_activity_metrics(
         steps_add = 0
         steps_percent = 0.0
     capped_we = min(work_efficiency, max_efficiency)
+    # Game rule: Double Action and Double Rewards each cap at 100% (1.0). Any
+    # excess is wasted, mirroring the Work Efficiency max cap above. Negatives
+    # pass through unchanged.
+    double_action = min(double_action, 1.0)
+    double_rewards = min(double_rewards, 1.0)
     # Floor the TOTAL efficiency multiplier at 1% (game rule — see
     # MIN_TOTAL_EFFICIENCY). This stops negative-WE gear from crashing
     # (total_efficiency == 0) or inverting the min_steps safety net below into
@@ -230,6 +235,11 @@ def calculate_crafting_metrics(
     
     # Apply work efficiency (capped at max)
     capped_we = min(work_efficiency, max_efficiency)
+    # Game rule: Double Action and Double Rewards each cap at 100% (1.0). Any
+    # excess is wasted, mirroring the Work Efficiency max cap above. Negatives
+    # pass through unchanged.
+    double_action = min(double_action, 1.0)
+    double_rewards = min(double_rewards, 1.0)
     # Floor the TOTAL efficiency multiplier at 1% (game rule — see
     # MIN_TOTAL_EFFICIENCY). Prevents negative-WE gear from crashing
     # (total_efficiency == 0) or producing nonsensical step counts.

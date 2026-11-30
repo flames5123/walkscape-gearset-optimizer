@@ -1,0 +1,16 @@
+{
+  "id": "noiseless_pass",
+  "name": "Noiseless Pass",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "cut_spruce_trees",
+    "cut_oak_trees",
+    "skate_skiing"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/plains_white.png"
+}

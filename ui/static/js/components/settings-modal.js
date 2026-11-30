@@ -133,6 +133,15 @@ class SettingsModal extends Component {
         this.unlockAll = this.loadBoolSetting('unlockAll', false);
         this.runLocalOptimization = false;
         this.finishOnServerOnLeave = false;
+        // Percentage of CPU cores local optimization may use (dropdown in
+        // Settings > Optimization). Default/min 50%. Stored in localStorage so
+        // local-compute.js can read it synchronously at run time.
+        this.localCoresPct = (() => {
+            try {
+                const v = parseInt(localStorage.getItem('localCoresPct') || '50', 10);
+                return (Number.isFinite(v) && v > 0) ? Math.min(100, v) : 50;
+            } catch (_) { return 50; }
+        })();
         this.disableLocalOptWarning = false;
         this.showItemFindingDrops = this.loadShowItemFindingDrops();
         this.suggestMatchingActivity = this.loadSuggestMatchingActivity();
@@ -248,6 +257,12 @@ class SettingsModal extends Component {
             } catch (_) { /* non-fatal */ }
             this.runLocalOptimization = response.run_local_optimization || false;
             this.finishOnServerOnLeave = response.finish_on_server_on_leave || false;
+            // Cross-device: server-stored core percentage wins; mirror to
+            // localStorage so the compute path reads it synchronously.
+            if (response.local_cores_pct) {
+                this.localCoresPct = Math.min(100, Math.max(1, response.local_cores_pct));
+                try { localStorage.setItem('localCoresPct', String(this.localCoresPct)); } catch (_) { /* non-fatal */ }
+            }
             this.disableLocalOptWarning = response.disable_local_opt_warning || false;
             // Whether the current session is a bug-report snapshot. Used by the
             // local-speed-warning controller to skip benchmarking/nudging here.
@@ -1011,6 +1026,24 @@ class SettingsModal extends Component {
                             margin-left: 26px;
                             font-style: italic;
                         ">Runs the optimizer in your browser instead of on the server. On a reasonably modern phone or computer this is usually faster, and it reduces server load. Older or low-end devices may be slower than the server. Results are identical to a server run, and once finished they're saved to the server, so they're available on all your devices.</p>
+                        ${(() => {
+                            const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
+                            const pct = this.localCoresPct || 50;
+                            const used = Math.max(1, Math.min(cores, Math.round(cores * pct / 100)));
+                            const opt = (v, label) => `<option value="${v}"${pct === v ? ' selected' : ''}>${label}</option>`;
+                            return `
+                        <div style="margin-top: var(--spacing-sm); margin-left: 26px;">
+                            <label class="optimizer-checkbox-label" style="display:block; margin-bottom: 4px;">Percentage of cores to use</label>
+                            <select class="local-cores-pct-select" style="padding:4px 8px; border-radius:4px; background:var(--bg-elevated,#1c1c2e); color:var(--text,#fff); border:1px solid var(--border-color,#444);">
+                                ${opt(50, '50% (default)')}
+                                ${opt(66, '66%')}
+                                ${opt(75, '75%')}
+                                ${opt(90, '90%')}
+                                ${opt(100, '100% (all cores)')}
+                            </select>
+                            <p class="local-cores-readout" style="color: var(--text-muted); font-size: 0.85em; margin-top: var(--spacing-xs); font-style: italic;">This device has ${cores} cores. ${used} will be used.</p>
+                        </div>`;
+                        })()}
                         <label class="optimizer-checkbox" style="margin-top: var(--spacing-sm);">
                             <input type="checkbox" class="finish-on-server-checkbox" ${this.finishOnServerOnLeave ? 'checked' : ''} />
                             <span class="optimizer-checkbox-label">Finish on server if I leave the page</span>
@@ -3512,6 +3545,19 @@ class SettingsModal extends Component {
             this.saveGlobalOptimizationSettings();
         });
 
+        this.$element.on('change', '.local-cores-pct-select', (e) => {
+            const pct = Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 50));
+            this.localCoresPct = pct;
+            try { localStorage.setItem('localCoresPct', String(pct)); } catch (_) { /* non-fatal */ }
+            this.saveGlobalOptimizationSettings();
+            // Live readout: recompute "N will be used" with the SAME formula the
+            // compute path uses (cores × pct, rounded, clamped to [1, cores]).
+            const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
+            const used = Math.max(1, Math.min(cores, Math.round(cores * pct / 100)));
+            this.$element.find('.local-cores-readout').text(
+                `This device has ${cores} cores. ${used} will be used.`);
+        });
+
         this.$element.on('change', '.disable-local-opt-warning-checkbox', (e) => {
             this.disableLocalOptWarning = e.target.checked;
             this.saveGlobalOptimizationSettings();
@@ -4216,6 +4262,7 @@ class SettingsModal extends Component {
             optimize_services: this.optimizeServices,
             run_local_optimization: this.runLocalOptimization,
             finish_on_server_on_leave: this.finishOnServerOnLeave,
+            local_cores_pct: this.localCoresPct,
             disable_local_opt_warning: this.disableLocalOptWarning,
             show_non_owned_alternatives: this.showNonOwnedAlternatives,
             skip_obtained_collectibles: this.skipObtainedCollectibles

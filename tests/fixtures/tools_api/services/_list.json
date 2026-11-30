@@ -1,0 +1,142 @@
+[
+  {
+    "id": "alight_kitchen_basic",
+    "name": "Alight Kitchen (Basic)",
+    "icon": "assets/icons/services/kitchen.png"
+  },
+  {
+    "id": "basic_forge",
+    "name": "Basic Forge",
+    "icon": "assets/icons/services/forge.png"
+  },
+  {
+    "id": "basic_kitchen",
+    "name": "Basic Kitchen",
+    "icon": "assets/icons/services/kitchen.png"
+  },
+  {
+    "id": "basic_loom",
+    "name": "Basic Loom",
+    "icon": "assets/icons/services/loom.png"
+  },
+  {
+    "id": "basic_sawmill",
+    "name": "Basic Sawmill",
+    "icon": "assets/icons/services/sawmill.png"
+  },
+  {
+    "id": "basic_trinketry_bench",
+    "name": "Basic Trinketry Bench",
+    "icon": "assets/icons/services/trinketry_bench.png"
+  },
+  {
+    "id": "basic_workshop",
+    "name": "Basic Workshop",
+    "icon": "assets/icons/services/workshop.png"
+  },
+  {
+    "id": "cursed_forge_advanced",
+    "name": "Cursed Forge (Advanced)",
+    "icon": "assets/icons/services/cursed_forge.png"
+  },
+  {
+    "id": "cursed_kitchen_advanced",
+    "name": "Cursed Kitchen (Advanced)",
+    "icon": "assets/icons/services/cursed_kitchen.png"
+  },
+  {
+    "id": "cursed_loom_advanced",
+    "name": "Cursed Loom (Advanced)",
+    "icon": "assets/icons/services/cursed_loom.png"
+  },
+  {
+    "id": "cursed_sawmill_advanced",
+    "name": "Cursed Sawmill (Advanced)",
+    "icon": "assets/icons/services/cursed_sawmill.png"
+  },
+  {
+    "id": "cursed_workshop_advanced",
+    "name": "Cursed Workshop (Advanced)",
+    "icon": "assets/icons/services/cursed_workshop.png"
+  },
+  {
+    "id": "eberhart_mansion_kitchen_advanced",
+    "name": "Eberhart Mansion Kitchen (Advanced)",
+    "icon": "assets/icons/services/kitchen_mansion.png"
+  },
+  {
+    "id": "erdwiss_trinketry_factory_advanced",
+    "name": "Erdwiss Trinketry Factory (Advanced)",
+    "icon": "assets/icons/services/trinketry_bench_factory.png"
+  },
+  {
+    "id": "frozen_forge",
+    "name": "Frozen Forge",
+    "icon": "assets/icons/services/forge_frozen.png"
+  },
+  {
+    "id": "granular_faceting_facility_advanced",
+    "name": "Granular Faceting Facility (Advanced)",
+    "icon": "assets/icons/services/grainular_faceting_facility.png"
+  },
+  {
+    "id": "heatstroke_metalworks_advanced",
+    "name": "Heatstroke Metalworks (Advanced)",
+    "icon": "assets/icons/services/heatstroke_metalworks.png"
+  },
+  {
+    "id": "marked_textiles_advanced",
+    "name": "Marked Textiles (Advanced)",
+    "icon": "assets/icons/services/marked_textiles_loom.png"
+  },
+  {
+    "id": "mysterious_merchant",
+    "name": "Mysterious Merchant",
+    "icon": "assets/icons/services/mysterious_merchant.png"
+  },
+  {
+    "id": "ruined_trinketry_bench_basic",
+    "name": "Ruined Trinketry Bench (Basic)",
+    "icon": "assets/icons/services/trinketry_bench_ruined.png"
+  },
+  {
+    "id": "saw_in_half_mill_advanced",
+    "name": "Saw-in-half mill (Advanced)",
+    "icon": "assets/icons/services/sawmill_halfling.png"
+  },
+  {
+    "id": "sawmill_of_barbantok_basic",
+    "name": "Sawmill of Barbantok (Basic)",
+    "icon": "assets/icons/services/sawmill_barbantok.png"
+  },
+  {
+    "id": "tidal_workshop_advanced",
+    "name": "Tidal Workshop (Advanced)",
+    "icon": "assets/icons/services/workshop_tidal.png"
+  },
+  {
+    "id": "underwater_forge_basic",
+    "name": "Underwater Forge (Basic)",
+    "icon": "assets/icons/services/forge_underwater.png"
+  },
+  {
+    "id": "underwater_kitchen_basic",
+    "name": "Underwater Kitchen (Basic)",
+    "icon": "assets/icons/services/kitchen_underwater.png"
+  },
+  {
+    "id": "underwater_loom_basic",
+    "name": "Underwater Loom (Basic)",
+    "icon": "assets/icons/services/underwater_loom.png"
+  },
+  {
+    "id": "underwater_sawmill_basic",
+    "name": "Underwater Sawmill (Basic)",
+    "icon": "assets/icons/services/sawmill_underwater.png"
+  },
+  {
+    "id": "wardrobe",
+    "name": "Wardrobe",
+    "icon": "assets/icons/services/wardrobe.png"
+  }
+]

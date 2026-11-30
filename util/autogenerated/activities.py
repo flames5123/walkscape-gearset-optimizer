@@ -167,6 +167,14 @@ class ActivityInfo:
         if getattr(self, "one_time", False):
             da = 0.0
         dr = stats.get("double_rewards", 0.0) + collectible_stats.get("double_rewards", 0.0) + consumable_stats.get("double_rewards", 0.0) + input_item_stats.get("double_rewards", 0.0)
+        # Game rule: Double Action and Double Rewards each cap at 100% (1.0).
+        # Any excess is wasted (identical to the Work Efficiency max cap), so
+        # saturate here before the multipliers below. Negatives pass through
+        # (e.g. Wraithwater services carry negative stats). Without this cap the
+        # reward multiplier (1+dr)*(1+da) and the expected-steps 1/(1+da) over-
+        # count gear that stacks DA/DR past 100%.
+        da = min(da, 1.0)
+        dr = min(dr, 1.0)
         flat = stats.get("steps_add", 0) + int(collectible_stats.get("steps_add", 0.0)) + int(consumable_stats.get("steps_add", 0.0)) + int(input_item_stats.get("steps_add", 0.0))
         pct = stats.get("steps_percent", 0.0) + collectible_stats.get("steps_percent", 0.0) + consumable_stats.get("steps_percent", 0.0) + input_item_stats.get("steps_percent", 0.0)
         bonus_xp_add = stats.get("bonus_xp_add", 0.0) + collectible_stats.get("bonus_xp_add", 0.0) + consumable_stats.get("bonus_xp_add", 0.0) + input_item_stats.get("bonus_xp_add", 0.0)

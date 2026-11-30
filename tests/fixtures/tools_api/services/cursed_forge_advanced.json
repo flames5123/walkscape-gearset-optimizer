@@ -1,0 +1,91 @@
+{
+  "id": "cursed_forge_advanced",
+  "name": "Cursed Forge (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "forge",
+    "cursed"
+  ],
+  "relatedSkills": [
+    "smithing"
+  ],
+  "requirements": [
+    {
+      "type": "skillLevel",
+      "name": "",
+      "opposite": false,
+      "requirement": {
+        "level": 55,
+        "skill": "smithing"
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "d2515341-a888-4566-9e8e-ba40b18bbc74",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Work efficiency",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.2,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "cd87a3a4-3f3e-4a31-871b-563d6fc29405",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Steps required",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "steps_required",
+          "name": "Steps required",
+          "type": "stepsRequired",
+          "isPercent": false,
+          "value": 5,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/cursed_forge.png"
+}

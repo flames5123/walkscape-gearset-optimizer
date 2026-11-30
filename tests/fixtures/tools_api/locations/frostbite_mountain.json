@@ -1,0 +1,19 @@
+{
+  "id": "frostbite_mountain",
+  "name": "Frostbite Mountain",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "mine_copper_ore",
+    "mine_tin_ore",
+    "mine_iron_ore",
+    "cliff_foraging",
+    "mine_coal",
+    "mountain_climbing"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/mountains.png"
+}

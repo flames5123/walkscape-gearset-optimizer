@@ -1,0 +1,112 @@
+{
+  "id": "frozen_forge",
+  "name": "Frozen Forge",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "forge"
+  ],
+  "relatedSkills": [
+    "smithing"
+  ],
+  "requirements": [],
+  "attributes": [
+    {
+      "id": "attribute-copy-service_attr-368cf84c-ee85-43c6-94ec-ac665fe4bd02",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.2,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "attribute-copy-service_attr-fd4aba40-d5bf-42e2-ae53-7b6d054f940f",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleRewards.whileMainSkill.text",
+      "text": "<stat s=\"doubleRewards\"/> while <supp k=\"skill\"/>",
+      "statText": "Double rewards",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_rewards",
+          "name": "Double rewards",
+          "type": "doubleRewards",
+          "isPercent": true,
+          "value": 0.05,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "attribute-copy-service_attr-912a2849-b3df-4679-a450-6e34ed03bbf7",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.craftingOutcome.whileMainSkill.text",
+      "text": "<stat s=\"craftingOutcome\"/> while <supp k=\"skill\"/>",
+      "statText": "Quality outcome",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "quality_outcome",
+          "name": "Quality outcome",
+          "type": "qualityOutcome",
+          "isPercent": false,
+          "value": 15,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/forge_frozen.png"
+}

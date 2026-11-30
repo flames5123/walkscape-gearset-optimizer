@@ -1,0 +1,18 @@
+{
+  "id": "warrenfield",
+  "name": "Warrenfield",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "trellin"
+  ],
+  "activityList": [
+    "cut_willow_trees",
+    "butterfly_catching",
+    "guard_duty"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/plains_green.png"
+}

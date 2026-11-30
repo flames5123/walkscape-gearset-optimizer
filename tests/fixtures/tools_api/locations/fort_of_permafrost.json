@@ -1,0 +1,14 @@
+{
+  "id": "fort_of_permafrost",
+  "name": "Fort of Permafrost",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [],
+  "serviceList": [],
+  "buildingList": [
+    "fort_of_permafrost"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/castle_white.png"
+}

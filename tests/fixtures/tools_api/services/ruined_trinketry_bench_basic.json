@@ -1,0 +1,80 @@
+{
+  "id": "ruined_trinketry_bench_basic",
+  "name": "Ruined Trinketry Bench (Basic)",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "trinketry_bench"
+  ],
+  "relatedSkills": [
+    "trinketry"
+  ],
+  "requirements": [],
+  "attributes": [
+    {
+      "id": "5109c1c2-6846-448c-852c-c5612df0114f",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Trinketry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "trinketry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.2,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "2c630e3d-a9a7-4747-95be-9f04eb3f7a52",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.noMaterialsConsumed.whileMainSkill.text",
+      "text": "<stat s=\"noMaterialsConsumed\"/> while <supp k=\"skill\"/>",
+      "statText": "No materials consumed",
+      "skillText": "Trinketry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "trinketry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "no_materials_consumed",
+          "name": "No materials consumed",
+          "type": "noMaterialsConsumed",
+          "isPercent": true,
+          "value": 0.03,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/trinketry_bench_ruined.png"
+}

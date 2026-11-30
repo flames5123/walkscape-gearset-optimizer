@@ -1,0 +1,58 @@
+{
+  "id": "sawmill_of_barbantok_basic",
+  "name": "Sawmill of Barbantok (Basic)",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "sawmill"
+  ],
+  "relatedSkills": [
+    "carpentry"
+  ],
+  "requirements": [
+    {
+      "type": "skillLevel",
+      "name": null,
+      "opposite": false,
+      "requirement": {
+        "level": 20,
+        "skill": "carpentry"
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "attribute-copy-service_attr-9b25c3a2-df4a-4d02-af52-9f2b3e7428e4",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Carpentry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "carpentry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": 0.17,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/sawmill_barbantok.png"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "port_skildar",
+  "name": "Port Skildar",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "sea_fishing_rod",
+    "horseshoe_making",
+    "brig_repair",
+    "small_sail_repair"
+  ],
+  "serviceList": [
+    "wardrobe"
+  ],
+  "buildingList": [
+    "frosthook_emporium"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/port_white.png"
+}

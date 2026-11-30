@@ -1,0 +1,16 @@
+{
+  "id": "summers_reach",
+  "name": "Summer's Reach",
+  "faction": "empire_of_wallisia",
+  "serviceList": [
+    "basic_loom"
+  ],
+  "buildingList": [
+    "spire_of_summer"
+  ],
+  "locationPosition": [
+    1074,
+    1555
+  ],
+  "icon": "assets/icons/locations/spire_of_summer.png"
+}

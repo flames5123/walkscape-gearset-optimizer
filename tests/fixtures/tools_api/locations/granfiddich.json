@@ -1,0 +1,32 @@
+{
+  "id": "granfiddich",
+  "name": "Granfiddich",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "trellin"
+  ],
+  "activityList": [
+    "litter_looting",
+    "soup_kitchen_volunteering",
+    "wine_grape_stomping",
+    "trellin_dumpster_diving",
+    "venture_into_the_bog"
+  ],
+  "serviceList": [
+    "basic_forge",
+    "wardrobe",
+    "eberhart_mansion_kitchen_advanced",
+    "mysterious_merchant"
+  ],
+  "buildingList": [
+    "fish_market_stall",
+    "food_market_stall",
+    "tool_market_stall",
+    "bureau_of_moss"
+  ],
+  "jobBoards": [
+    "granfiddich_job_board"
+  ],
+  "icon": "assets/icons/locations/city_green.png"
+}

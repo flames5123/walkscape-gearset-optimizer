@@ -566,7 +566,7 @@ class CalculatorSection extends Component {
             const baseSteps = this.activity.base_steps;
             const maxEfficiency = this.activity.max_efficiency;
             const we = gearStats.work_efficiency || 0;
-            const da = gearStats.double_action || 0;
+            const da = Math.min(gearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
             const flat = gearStats.flat_steps || 0;
             const pct = gearStats.percent_steps || 0;
 
@@ -643,8 +643,8 @@ class CalculatorSection extends Component {
             const baseSteps = this.recipe.base_steps;
             const maxEfficiency = this.recipe.max_efficiency;
             const we = gearStats.work_efficiency || 0;
-            const da = gearStats.double_action || 0;
-            const dr = gearStats.double_rewards || 0;
+            const da = Math.min(gearStats.double_action || 0, 1);  // DA/DR caps at 100% (1.0)
+            const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
             const nmc = gearStats.no_materials_consumed || 0;
             const flat = gearStats.flat_steps || 0;
             const pct = gearStats.percent_steps || 0;
@@ -785,7 +785,7 @@ class CalculatorSection extends Component {
 
         if (this.mode === 'recipe') {
             const gearStats = this.getGearStats();
-            const dr = gearStats.double_rewards || 0;
+            const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
             const spc = stats.stepsPerCraft || 1;
             // Crafts (estimate) = steps / stepsPerCraft
             const crafts = spc > 0 ? steps / spc : 0;
@@ -827,7 +827,7 @@ class CalculatorSection extends Component {
 
         if (this.mode === 'recipe') {
             const gearStats = this.getGearStats();
-            const dr = gearStats.double_rewards || 0;
+            const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
             // Crafts (estimate) = actions * (1 + DR)
             const crafts = actions * (1 + dr);
             this.values.crafts = this.validateDecimal(crafts);
@@ -857,7 +857,7 @@ class CalculatorSection extends Component {
 
         const stats = this.getCurrentStats();
         const gearStats = this.getGearStats();
-        const dr = gearStats.double_rewards || 0;
+        const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
         const mpc = stats.materialsPerCraft || 1.0;
 
         // Keep materials as entered (source of truth)
@@ -891,7 +891,7 @@ class CalculatorSection extends Component {
 
         const stats = this.getCurrentStats();
         const gearStats = this.getGearStats();
-        const dr = gearStats.double_rewards || 0;
+        const dr = Math.min(gearStats.double_rewards || 0, 1);  // DA/DR caps at 100% (1.0)
 
         // Keep crafts as entered (source of truth)
         this.values.crafts = crafts;
@@ -3193,8 +3193,8 @@ class CalculatorSection extends Component {
 
         // Convert API stats (percentage format) to the same format as getCurrentStats
         const we = (apiStats.work_efficiency || 0) / 100;
-        const da = (apiStats.double_action || 0) / 100;
-        const dr = (apiStats.double_rewards || 0) / 100;
+        const da = Math.min((apiStats.double_action || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
+        const dr = Math.min((apiStats.double_rewards || 0) / 100, 1);  // DA/DR caps at 100% (1.0)
         const nmc = (apiStats.no_materials_consumed || 0) / 100;
         const flat = apiStats.flat_steps || apiStats.steps_add || 0;
         const pct = (apiStats.steps_percent || apiStats.steps_pct || 0) / 100;
@@ -3679,7 +3679,7 @@ class CalculatorSection extends Component {
     _recalcMainField(vals, changedField, gsNum) {
         const stats = this._getComparisonStats(gsNum);
         if (!stats) return;
-        const dr = stats.dr || 0;
+        const dr = Math.min(stats.dr || 0, 1);  // DA/DR caps at 100% (1.0)
 
         if (changedField === 'steps') {
             if (this.mode === 'recipe') {

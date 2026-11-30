@@ -1,0 +1,123 @@
+{
+  "id": "cursed_sawmill_advanced",
+  "name": "Cursed Sawmill (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "sawmill",
+    "cursed"
+  ],
+  "relatedSkills": [
+    "carpentry"
+  ],
+  "requirements": [
+    {
+      "type": "skillLevel",
+      "name": "",
+      "opposite": false,
+      "requirement": {
+        "level": 55,
+        "skill": "carpentry"
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "a1aa19a4-fc3e-4d60-8d78-e44cea71a96a",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Work efficiency",
+      "skillText": "Carpentry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "carpentry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.1,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "b2de330a-4ed5-45fa-b29d-374380eaa7b9",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Steps required",
+      "skillText": "Carpentry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "carpentry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "steps_required",
+          "name": "Steps required",
+          "type": "stepsRequired",
+          "isPercent": false,
+          "value": 5,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "2ce26908-d99b-421b-ab00-df6f6e6b917b",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "No materials consumed",
+      "skillText": "Carpentry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "carpentry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "no_materials_consumed",
+          "name": "No materials consumed",
+          "type": "noMaterialsConsumed",
+          "isPercent": true,
+          "value": -0.05,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/cursed_sawmill.png"
+}

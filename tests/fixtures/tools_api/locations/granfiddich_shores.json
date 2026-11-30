@@ -1,0 +1,19 @@
+{
+  "id": "granfiddich_shores",
+  "name": "Granfiddich Shores",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "trellin"
+  ],
+  "activityList": [
+    "surface_swimming",
+    "sea_fishing_net",
+    "seashell_searching",
+    "sea_fishing_rod"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/coast_green.png"
+}

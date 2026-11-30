@@ -1,0 +1,27 @@
+{
+  "id": "everhaven",
+  "name": "Everhaven",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "erdwise",
+    "trellin"
+  ],
+  "activityList": [
+    "house_jumping",
+    "guard_duty"
+  ],
+  "serviceList": [
+    "basic_sawmill",
+    "basic_kitchen",
+    "wardrobe"
+  ],
+  "buildingList": [
+    "mossy_merchants_breeze_mart",
+    "goldn_grail_everhaven"
+  ],
+  "jobBoards": [
+    "everhaven_combined_job_board"
+  ],
+  "icon": "assets/icons/locations/castle_green.png"
+}

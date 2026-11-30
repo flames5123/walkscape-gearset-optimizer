@@ -1422,6 +1422,24 @@ class CraftingTreeView extends Component {
         this._debounceSave();
     }
 
+    // Flip the tree's global "Use pet abilities" flag from a node's inline
+    // pet-ability toggle (optimizer-picked pet, 'global' mode in
+    // tree-node-card._renderTreePetAbilityToggle). Keep this.globalSettings
+    // (what _optimizeNode sends to the backend), the store, the persisted
+    // config, and the settings-panel checkbox all in sync. The caller
+    // re-optimizes the node right after, so the new flag takes effect.
+    _setGlobalPetAbility(checked) {
+        this.globalSettings = { ...(this.globalSettings || {}), use_pet_ability: !!checked };
+        store.update('ui.crafting_tree.global_settings', this.globalSettings);
+        // Keep the settings-panel "Use pet abilities" checkbox visually in sync
+        // (the panel + tree nodes are on screen together); the panel reads the
+        // store on its next render, but sync the live DOM now too.
+        try {
+            document.querySelectorAll('.ct-use-pet-ability').forEach((cb) => { cb.checked = !!checked; });
+        } catch (_) { /* non-fatal */ }
+        this._debounceSave();
+    }
+
     /**
      * Blank the metric spans on every tree-node-card, every
      * tree-overview-node row, and the summary dashboard. Used when one
@@ -1754,6 +1772,7 @@ class CraftingTreeView extends Component {
                 globalSettings: this.globalSettings,
                 onSourceChange: (nid, src, opts) => this.onSourceChange(nid, src, opts),
                 onOptimize: (nid) => this._optimizeNode(nid),
+                onToggleGlobalPetAbility: (checked) => this._setGlobalPetAbility(checked),
                 onBankQtyChange: (nid, qty) => this.onBankQtyChange(nid, qty),
                 onAlternativeSelect: (nid, idx) => this._selectAlternative(nid, idx),
                 onMaterialGroupChange: (nid, idx) => this.onMaterialGroupChange(nid, idx),
@@ -2345,7 +2364,7 @@ class CraftingTreeView extends Component {
             const rawActions = (selfActionsPerItem || 0) * effRaw;
             const stats = metrics.stats_used || {};
             const daBonus = (typeof stats.DA === 'number' && isFinite(stats.DA))
-                ? Math.max(0, stats.DA) : 0;
+                ? Math.min(1, Math.max(0, stats.DA)) : 0;  // DA caps at 100% (1.0)
             const effActionsRaw = (rawActions === Infinity || rawActions == null)
                 ? rawActions : rawActions * (1 + daBonus);
             const totalActions = (effActionsRaw === Infinity || effActionsRaw == null)
@@ -2555,7 +2574,11 @@ class CraftingTreeView extends Component {
                             // Persist the per-node input item picks so the gear
                             // preview can render them next to tool5 and so Equip
                             // can copy them into column3.selectedInputItems.
-                            node.gear_config.selected_input_items = completed.selected_input_items;
+                            // Mark them fine when the tree's "Use fine inputs"
+                            // flag is on (the optimizer echoes the base item even
+                            // though the fine bonus applied — see _markFineInputItems).
+                            node.gear_config.selected_input_items =
+                                self._markFineInputItems(completed.selected_input_items);
                         }
                         if (node && completed.alternatives) {
                             node.alternatives = completed.alternatives;
@@ -3324,6 +3347,34 @@ class CraftingTreeView extends Component {
         api.showInfo('Gear reset for this node');
     }
 
+    // "Use fine inputs" (global_settings.use_fine_inputs) is a GLOBAL flag, not a
+    // distinct catalog item — most fine inputs (arrows, bait, nets) have NO separate
+    // "(Fine)" catalog entry, so the per-node optimizer echoes back the BASE item
+    // (optimize_worker._resolve_input_items_for_activity only swaps to a real "(Fine)"
+    // catalog entry when one exists). The tree tile + input popup key their fine
+    // styling off is_fine / "(Fine)" in the name, so the node showed the input as
+    // NORMAL even though the fine bonus was applied. Mark the echoed input items fine
+    // when the tree's fine flag is on so the tile outline + popup "(Fine)" label and
+    // box-shadow match the bonus that already applied.
+    _markFineInputItems(inputMap) {
+        if (!inputMap || !this.globalSettings || !this.globalSettings.use_fine_inputs) {
+            return inputMap;
+        }
+        const out = {};
+        for (const [k, v] of Object.entries(inputMap)) {
+            if (!v) { out[k] = v; continue; }
+            if (v.is_fine) { out[k] = v; continue; }
+            const baseName = (v.name || '').replace(/ \(Fine\)$/, '');
+            out[k] = {
+                ...v,
+                is_fine: true,
+                rarity: 'fine',
+                name: baseName ? `${baseName} (Fine)` : v.name,
+            };
+        }
+        return out;
+    }
+
     _equipNodeGearset(nodeId) {
         const node = this.treeNodes.find(n => n.node_id === nodeId);
         if (!node || !node.gear_config?.optimized_export) {
@@ -3425,17 +3476,53 @@ class CraftingTreeView extends Component {
                 // Column 3's activity-info section shows them in the input
                 // slots — exactly as if the user had picked them manually.
                 const treeInputItems = node.gear_config?.selected_input_items;
+                const treeUsesFine = !!(this.globalSettings && this.globalSettings.use_fine_inputs);
                 if (treeInputItems && Object.keys(treeInputItems).length > 0) {
                     // Normalize keys to numeric indices (backend serializes as
                     // strings for JSON round-trip).
                     const normalized = {};
                     for (const [k, v] of Object.entries(treeInputItems)) {
-                        if (v) normalized[Number(k)] = v;
+                        if (!v) continue;
+                        let item = v;
+                        // Column 3 represents a fine input as the BASE item (base
+                        // id + base name) carrying is_fine:true, with fine-ness
+                        // conveyed to the optimizer via the useFineInputs flag
+                        // (see item-selection-popup input onSelect). Match that
+                        // shape so recompute + styling behave exactly as if the
+                        // user had picked the fine variant in column 3.
+                        if (treeUsesFine) {
+                            item = {
+                                ...v,
+                                is_fine: true,
+                                name: (v.name || '').replace(/ \(Fine\)$/, ''),
+                                itemId: (v.itemId || '').replace(/_fine$/, '') || v.itemId,
+                                id: v.id ? String(v.id).replace(/_fine$/, '') : v.id,
+                            };
+                        }
+                        normalized[Number(k)] = item;
                     }
                     store.state.column3.selectedInputItems = normalized;
                     store._notifySubscribers('column3.selectedInputItems');
                     try { store._saveColumn3Selection(); } catch (_) {}
                 }
+                // Carry the tree's "Use fine inputs" flag into column 3. The old
+                // Equip set the input items but NEVER the flag — so column 3's
+                // Fine Material Finding recomputed WITHOUT fine (~200% low), the
+                // Fine Inputs checkbox stayed unchecked, and the slot box-shadow
+                // was missing. column3.useFineInputs drives ALL three (bonus,
+                // checkbox, .fine box-shadow). Set it BEFORE the activity/recipe
+                // selection notify below so activity-info-section re-reads it on
+                // re-init. Mirrors the popup "select fine variant" path.
+                if (!store.state.column3) store.state.column3 = {};
+                store.state.column3.useFineInputs = treeUsesFine;
+                store._notifySubscribers('column3.useFineInputs');
+                try {
+                    const cssFine = window.combinedStatsSection;
+                    if (cssFine && typeof cssFine.setFineInputs === 'function') {
+                        cssFine.setFineInputs(treeUsesFine);
+                    }
+                } catch (_) { /* non-fatal */ }
+                try { store._saveColumn3Selection(); } catch (_) {}
 
                 // Select the activity or recipe in Column 3
                 if (sourceType === 'recipe' && resolvedSourceId) {

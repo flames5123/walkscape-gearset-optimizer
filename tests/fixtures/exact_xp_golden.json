@@ -1,0 +1,2263 @@
+{
+"Alligator hunting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "dc471582-24fb-4b1e-a3a4-2e4efbe60fdb",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-mining_helm-e87d1306-9279-4345-abbb-1f6cc9047eb0",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool1": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Antique market assessor": {
+"budget_exhausted": true,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "4625f0d8-4a13-40e7-8456-ebc8ffe8bcfb",
+"feet": "49cb0378-b7d0-49f1-9e27-67e27ffce6c6",
+"hands": "da5bd9b9-e765-451f-a8c0-6b5881798109",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "2b0742cb-87e0-4fc1-a670-e02c3b6299eb",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "2db16807-5eee-4a5d-9557-e050be2783c0",
+"tool1": "item-sharp_chisel-b0278c2e-a14a-4801-a84b-bcbb1d3cbc76",
+"tool2": "f556de42-53cb-451e-8c36-d3999df99915",
+"tool3": "d267dcf7-4eb6-4da4-94ab-a75c00808155",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Apprentice for Loif": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-crafting_shirt-b98bbfcc-1cb0-4906-90df-495ecf20e5e1",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-protective_glasses-a37dce79-2d07-4376-89af-b8d115b1e100",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool1": "98da57ea-c12a-4c3a-9047-5538f630f6ac",
+"tool2": "item-screwdriver-0e10f510-78ed-4457-9d74-77b394426aff",
+"tool3": "item-magnifying_lense-6e33a75e-ea41-4a38-a4e9-4b97276a3c9d",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Bear hunting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "dc471582-24fb-4b1e-a3a4-2e4efbe60fdb",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Bird feeding": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "686830cf-d491-418e-b3a8-230a46933236",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "a183b133-633a-45e1-bb89-4e8a468bf6e1",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Bird watching": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Bodysurfing": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Bog fishing (Net)": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-mining_helm-e87d1306-9279-4345-abbb-1f6cc9047eb0",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "item-large_fishing_net-b7a00951-7837-4506-ad35-4a8efb58f967",
+"tool1": "item-shiny_spinner-494c4e94-8cbe-4725-98d5-65ba53481b17",
+"tool2": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool3": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Bog fishing (Spear)": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-oxygen_tank-5248fce6-105f-4a83-b0cb-2de830c191b0",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-breezy_shirt-ee1a03e1-046a-4329-bb72-f423d21b8b9a",
+"feet": "90086983-0407-48a3-a644-97f81b347876",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "item-shiny_spinner-494c4e94-8cbe-4725-98d5-65ba53481b17",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool3": "item-coral_fishing_spear-e261cec1-0eca-47ce-b4c0-a3bfdaf7581d",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Box trapping": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Branch trimming": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adventuring_hatchet-78798b0a-dc78-41ae-879b-09d60fab785b",
+"tool1": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Brig repair": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-protective_shirt-a6c18737-3041-4100-a965-39de2a77ca91",
+"feet": "7cf774f7-63e3-4a12-8948-945f16b40545",
+"hands": "862f06bf-39de-4b88-a387-e8e360a70dd2",
+"head": "ab5d1200-1665-43de-8d4e-c2e56cce92ff",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "item-adventuring_saw-31034334-6858-464a-ab0a-2bcc7a8e5643",
+"tool2": "item-simple_ruler-80aee221-bce8-4761-a6d7-1761fcd3c43b",
+"tool3": "item-sharp_chisel-b0278c2e-a14a-4801-a84b-bcbb1d3cbc76",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Butterfly catching": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-mosquito_nethat-51745be8-8553-4415-9139-a9e05d9aa716",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-jellyfishing_net-ff90f155-eb4e-4368-a989-0b1856ba8cce",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cave diving": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-oxygen_tank-5248fce6-105f-4a83-b0cb-2de830c191b0",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "aeae89db-953d-4d7b-b644-1a97abe14aca",
+"tool1": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool2": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool3": "item-hydrilium_magnet-1d2f89d5-a1c6-48bb-bc6c-b0a455f60df2",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Classic skiing": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-oak_skis-1e12faeb-01bc-45b6-96a7-d289db257de5",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-running_shorts-36213be3-baea-43f2-a69e-ffe2fa87eeef",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cleaning the holy fountain": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-breezy_shirt-ee1a03e1-046a-4329-bb72-f423d21b8b9a",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-large_fishing_net-b7a00951-7837-4506-ad35-4a8efb58f967",
+"tool1": "item-shiny_spinner-494c4e94-8cbe-4725-98d5-65ba53481b17",
+"tool2": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cliff foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Coral cutting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-oxygen_tank-5248fce6-105f-4a83-b0cb-2de830c191b0",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Crab tracking": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "686830cf-d491-418e-b3a8-230a46933236",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "a183b133-633a-45e1-bb89-4e8a468bf6e1",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut bamboo": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "1860f39d-97d2-4b10-a1ae-ee4daaae837d",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut birch trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adventuring_hatchet-78798b0a-dc78-41ae-879b-09d60fab785b",
+"tool1": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut ectoplasm trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "0920283b-f376-46d6-92db-67c37533eab4",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut mangrove trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "1860f39d-97d2-4b10-a1ae-ee4daaae837d",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut maple trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "a33b9b85-8664-4c96-ace5-8cebc98b17ff",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "1860f39d-97d2-4b10-a1ae-ee4daaae837d",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut oak trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "a33b9b85-8664-4c96-ace5-8cebc98b17ff",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "1860f39d-97d2-4b10-a1ae-ee4daaae837d",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut pine trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "item-tree_scaling_claws-f4c9e4d5-103d-45b1-956d-60f86c8ada7d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut spruce trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "item-tree_scaling_claws-f4c9e4d5-103d-45b1-956d-60f86c8ada7d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut teak trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "1860f39d-97d2-4b10-a1ae-ee4daaae837d",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut willow trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "1860f39d-97d2-4b10-a1ae-ee4daaae837d",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Cut yew trees": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "0920283b-f376-46d6-92db-67c37533eab4",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Deer hunting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Drift net hunting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "90086983-0407-48a3-a644-97f81b347876",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Ectoplasm slime hunting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "dc471582-24fb-4b1e-a3a4-2e4efbe60fdb",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Erdwise dumpster diving": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-mosquito_nethat-51745be8-8553-4415-9139-a9e05d9aa716",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Firewood making": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-lumberjack_shirt-44040784-5c8a-471a-9aa2-f0b5223fb70e",
+"feet": "item-forester's_boots-83943bfb-c910-4ca5-b309-236a661bca5e",
+"hands": "item-tree_scaling_claws-f4c9e4d5-103d-45b1-956d-60f86c8ada7d",
+"head": "item-lumberjack_hat-c0440051-eeb4-4afd-a447-c82da8630c8f",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-woodcutting_guidebook-402445ee-5a75-4f71-b43b-6904c14a050b",
+"tool3": "item-farganite_hatchet-3978605a-a4b4-4f40-8c88-95307142127a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Flame stoking": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a9c2adb3-5e5b-4f0c-be59-e09afb8b64a9",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "item-metalworking_gloves-5877d21d-f1a0-42b6-89a9-90e45cd50f0d",
+"head": "item-smelting_goggles-3d36947b-6f85-4df9-af92-d07573a393a4",
+"legs": "item-smiths_pants-fdb9c583-9a94-42a1-8121-09f239a8c54a",
+"neck": "0bc235a8-6b92-4b40-a088-9dc1b5067999",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "7c374fcc-1f94-4747-bf19-1277787d3b9c",
+"tool1": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool2": "9263eada-d12f-4cfc-9352-727c2b858294",
+"tool3": "item-wolf_jaw_tongs-025be997-3da8-4222-a6d3-f3ab69efed05",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Flooded field scavenging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-waterproof_boots-41d4155d-129c-46fc-82ac-b6a594106e02",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-jellyfishing_net-ff90f155-eb4e-4368-a989-0b1856ba8cce",
+"tool1": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Forest foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adventuring_sickle-6f2b74c8-0bfa-4047-a52a-75538569e482",
+"tool1": "item-jellyfishing_net-ff90f155-eb4e-4368-a989-0b1856ba8cce",
+"tool2": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Fossil mining": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-oxygen_tank-5248fce6-105f-4a83-b0cb-2de830c191b0",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hand_lantern-45ccac31-1d4c-4ace-8543-77dc92743363",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"GDTE skydisc course": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-clay_frisbee-d03efe63-181d-41fa-8419-f8a5fcab5bc0",
+"tool1": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool2": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool3": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Ghost tag": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-walking_stick-5c39714f-931f-425c-b244-39da97b4a40c",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Glacier foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Gold panning": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Graveyard foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-waterproof_boots-41d4155d-129c-46fc-82ac-b6a594106e02",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-jellyfishing_net-ff90f155-eb4e-4368-a989-0b1856ba8cce",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool3": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13",
+"tool4": "item-omni-tool-7031d423-4628-40eb-b20a-29c125a73604"
+}
+},
+"Guard duty": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"primary": "item-tarsilium_sword-4a4d8a58-c5d7-40da-acc3-84f50dece92c",
+"ring1": "7598a283-b979-4c55-ac5f-f0b5056de143",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"secondary": "item-wooden_shield-d8f4a177-70f6-492d-b4a3-33f2f73eae48",
+"tool0": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Halfmaw tracking": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "dc471582-24fb-4b1e-a3a4-2e4efbe60fdb",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-mining_helm-e87d1306-9279-4345-abbb-1f6cc9047eb0",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Horseshoe making": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a9c2adb3-5e5b-4f0c-be59-e09afb8b64a9",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "item-metalworking_gloves-5877d21d-f1a0-42b6-89a9-90e45cd50f0d",
+"head": "item-smelting_goggles-3d36947b-6f85-4df9-af92-d07573a393a4",
+"legs": "item-smiths_pants-fdb9c583-9a94-42a1-8121-09f239a8c54a",
+"neck": "0bc235a8-6b92-4b40-a088-9dc1b5067999",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "7c374fcc-1f94-4747-bf19-1277787d3b9c",
+"tool1": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool2": "9263eada-d12f-4cfc-9352-727c2b858294",
+"tool3": "item-wolf_jaw_tongs-025be997-3da8-4222-a6d3-f3ab69efed05",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"House jumping": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Hull repair": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a9c2adb3-5e5b-4f0c-be59-e09afb8b64a9",
+"feet": "7cf774f7-63e3-4a12-8948-945f16b40545",
+"hands": "862f06bf-39de-4b88-a387-e8e360a70dd2",
+"head": "ab5d1200-1665-43de-8d4e-c2e56cce92ff",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "item-handsaw-181a3bd2-0571-46f4-b1e4-ca17aca30d00",
+"tool2": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool3": "item-simple_ruler-80aee221-bce8-4761-a6d7-1761fcd3c43b",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Hut jumping": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-running_shorts-36213be3-baea-43f2-a69e-ffe2fa87eeef",
+"neck": "49ce1eab-9158-4bac-8c42-8695645a41e9",
+"ring1": "7598a283-b979-4c55-ac5f-f0b5056de143",
+"ring2": "7598a283-b979-4c55-ac5f-f0b5056de143",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Ice sculpting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-protective_shirt-a6c18737-3041-4100-a965-39de2a77ca91",
+"feet": "7cf774f7-63e3-4a12-8948-945f16b40545",
+"hands": "862f06bf-39de-4b88-a387-e8e360a70dd2",
+"head": "ab5d1200-1665-43de-8d4e-c2e56cce92ff",
+"legs": "item-protective_pants-c0800725-0607-4d10-93f8-1e316832c3ec",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "item-adventuring_saw-31034334-6858-464a-ab0a-2bcc7a8e5643",
+"tool2": "item-simple_ruler-80aee221-bce8-4761-a6d7-1761fcd3c43b",
+"tool3": "item-sharp_chisel-b0278c2e-a14a-4801-a84b-bcbb1d3cbc76",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Jarvonia skydisc course": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "item-running_shorts-36213be3-baea-43f2-a69e-ffe2fa87eeef",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-clay_frisbee-d03efe63-181d-41fa-8419-f8a5fcab5bc0",
+"tool1": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Kayaking": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-simple_life_vest-b607183b-d4b8-4bff-9a8f-89ab62885393",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "49ce1eab-9158-4bac-8c42-8695645a41e9",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Kelp foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "item-waterproof_boots-41d4155d-129c-46fc-82ac-b6a594106e02",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-jellyfishing_net-ff90f155-eb4e-4368-a989-0b1856ba8cce",
+"tool1": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Lake fishing": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-breezy_shirt-ee1a03e1-046a-4329-bb72-f423d21b8b9a",
+"feet": "item-squishy_flip_flops-7e1c30e6-bc1d-479a-9d7b-27c4581becfd",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool1": "item-tidal_lure-9999f24f-79af-4d65-b214-66d0050cf934",
+"tool2": "item-adventuring_fishing_pole-dd0f59b8-5017-4736-96ea-6292977d92ff",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Large sail repair": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a9c2adb3-5e5b-4f0c-be59-e09afb8b64a9",
+"feet": "cf3539cb-ba99-479a-8b3c-5a5cc126bdb4",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "ba25f9f9-948c-4e6e-a55f-d6da38d33bc5",
+"tool1": "180786f1-be48-4ddb-836f-3d8ece04d5bf",
+"tool2": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13",
+"tool3": "595cf3f2-dbfb-4f75-92a6-7def3096f310",
+"tool4": "c26276c6-caea-42f5-8752-8be173e4ab05"
+}
+},
+"Litter looting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-mosquito_nethat-51745be8-8553-4415-9139-a9e05d9aa716",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Lizard hunting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Magnet fishing": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-breezy_shirt-ee1a03e1-046a-4329-bb72-f423d21b8b9a",
+"feet": "90086983-0407-48a3-a644-97f81b347876",
+"hands": "0920283b-f376-46d6-92db-67c37533eab4",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-shiny_spinner-494c4e94-8cbe-4725-98d5-65ba53481b17",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-hydrilium_magnet-1d2f89d5-a1c6-48bb-bc6c-b0a455f60df2",
+"tool3": "item-coral_fishing_spear-e261cec1-0eca-47ce-b4c0-a3bfdaf7581d",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Merfolk dancing": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "aeae89db-953d-4d7b-b644-1a97abe14aca",
+"tool1": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool2": "item-walking_stick-5c39714f-931f-425c-b244-39da97b4a40c",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Merfolk farm foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "90086983-0407-48a3-a644-97f81b347876",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "aeae89db-953d-4d7b-b644-1a97abe14aca",
+"tool1": "item-jellyfishing_net-ff90f155-eb4e-4368-a989-0b1856ba8cce",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine adamant ore": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-hydrilium_magnet-1d2f89d5-a1c6-48bb-bc6c-b0a455f60df2",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine coal": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine copper ore": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine crystal coal": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-hydrilium_magnet-1d2f89d5-a1c6-48bb-bc6c-b0a455f60df2",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine ectoplasm rocks": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine farganite ore": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-hydrilium_magnet-1d2f89d5-a1c6-48bb-bc6c-b0a455f60df2",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine gold ore": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine iron ore": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine silver ore": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine tarsilium ore": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine tarsilium ore (Underwater)": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine tin ore": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mine volcanic rock": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-hydrilium_magnet-1d2f89d5-a1c6-48bb-bc6c-b0a455f60df2",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Mountain climbing": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-running_shorts-36213be3-baea-43f2-a69e-ffe2fa87eeef",
+"neck": "49ce1eab-9158-4bac-8c42-8695645a41e9",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Plains foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adventuring_sickle-6f2b74c8-0bfa-4047-a52a-75538569e482",
+"tool1": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool2": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Rabbit tracking": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "686830cf-d491-418e-b3a8-230a46933236",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "a183b133-633a-45e1-bb89-4e8a468bf6e1",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Rescue team": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-oak_skis-1e12faeb-01bc-45b6-96a7-d289db257de5",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Ridge scrambling": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "49ce1eab-9158-4bac-8c42-8695645a41e9",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Sandcastle building": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-protective_shirt-a6c18737-3041-4100-a965-39de2a77ca91",
+"feet": "7cf774f7-63e3-4a12-8948-945f16b40545",
+"hands": "862f06bf-39de-4b88-a387-e8e360a70dd2",
+"head": "ab5d1200-1665-43de-8d4e-c2e56cce92ff",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-handsaw-181a3bd2-0571-46f4-b1e4-ca17aca30d00",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-simple_ruler-80aee221-bce8-4761-a6d7-1761fcd3c43b",
+"tool3": "item-sharp_chisel-b0278c2e-a14a-4801-a84b-bcbb1d3cbc76",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Sea fishing (Cage)": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-breezy_shirt-ee1a03e1-046a-4329-bb72-f423d21b8b9a",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-shiny_spinner-494c4e94-8cbe-4725-98d5-65ba53481b17",
+"tool1": "item-lobster_pot-29063226-299b-41c0-95b5-9518c8fda9d8",
+"tool2": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Sea fishing (Net)": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-breezy_shirt-ee1a03e1-046a-4329-bb72-f423d21b8b9a",
+"feet": "item-squishy_flip_flops-7e1c30e6-bc1d-479a-9d7b-27c4581becfd",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-large_fishing_net-b7a00951-7837-4506-ad35-4a8efb58f967",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-tidal_lure-9999f24f-79af-4d65-b214-66d0050cf934",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Sea fishing (Rod)": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-breezy_shirt-ee1a03e1-046a-4329-bb72-f423d21b8b9a",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "70601b04-fa9b-4aff-9022-562169ad249c",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-shiny_spinner-494c4e94-8cbe-4725-98d5-65ba53481b17",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adventuring_fishing_pole-dd0f59b8-5017-4736-96ea-6292977d92ff",
+"tool3": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Sea fishing (Spear)": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool1": "item-tidal_lure-9999f24f-79af-4d65-b214-66d0050cf934",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-coral_fishing_spear-e261cec1-0eca-47ce-b4c0-a3bfdaf7581d",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Search team": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Seashell searching": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-waterproof_boots-41d4155d-129c-46fc-82ac-b6a594106e02",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-jellyfishing_net-ff90f155-eb4e-4368-a989-0b1856ba8cce",
+"tool1": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Shoreline scramble": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Skate skiing": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-oak_skis-1e12faeb-01bc-45b6-96a7-d289db257de5",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-running_shorts-36213be3-baea-43f2-a69e-ffe2fa87eeef",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Sledding": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-running_shorts-36213be3-baea-43f2-a69e-ffe2fa87eeef",
+"neck": "49ce1eab-9158-4bac-8c42-8695645a41e9",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Small sail repair": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a9c2adb3-5e5b-4f0c-be59-e09afb8b64a9",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "ba25f9f9-948c-4e6e-a55f-d6da38d33bc5",
+"tool1": "180786f1-be48-4ddb-836f-3d8ece04d5bf",
+"tool2": "ce16f399-f721-4b35-b73f-155d53fce9ce",
+"tool3": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13",
+"tool4": "c26276c6-caea-42f5-8752-8be173e4ab05"
+}
+},
+"Soup kitchen volunteering": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a9c2adb3-5e5b-4f0c-be59-e09afb8b64a9",
+"feet": "item-non-slip_shoes-cab58f4c-9060-46c9-9728-4bca02694703",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "b6d7c53e-cc5f-40df-bd0f-90c820707a25",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-flippy_spatula-1a472845-4e91-4d10-96be-7716f7509b08",
+"tool1": "item-dull_knife-4742c1c9-bbbe-4651-bb79-83c61ff0d0cc",
+"tool2": "item-large_pot-a7fa43cb-7d7a-41f4-8d50-d5c356efab3f",
+"tool3": "item-northern_spices-edfc971d-d1fb-4bcb-ac2f-6d228b8b594b",
+"tool4": "item-adventuring_frying_pan-834dee43-eddc-44b6-94cb-5a67f3549d65"
+}
+},
+"Spelunking": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-tough_rope-4a8a5a88-b968-4d48-9b09-ca8d8e39064a",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "e180759c-2a40-46c4-890d-0fbcfd2af448",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-hydrilium_magnet-1d2f89d5-a1c6-48bb-bc6c-b0a455f60df2",
+"tool3": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Spring cave foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "item-hand_lantern-45ccac31-1d4c-4ace-8543-77dc92743363",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Squirrel hunting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "a183b133-633a-45e1-bb89-4e8a468bf6e1",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Stone quarrying": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Summer cave foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-waterproof_boots-41d4155d-129c-46fc-82ac-b6a594106e02",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-mining_helm-e87d1306-9279-4345-abbb-1f6cc9047eb0",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Surface copper mining": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Surface salt mining": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Surface swimming": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "f19091d6-37c5-4692-8034-711c88057e63",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "8d4a7d80-43c5-4c93-9989-d5324285af00",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "3eb409ce-27b6-49f0-8912-f4e93349c8ff",
+"neck": "49ce1eab-9158-4bac-8c42-8695645a41e9",
+"ring1": "7598a283-b979-4c55-ac5f-f0b5056de143",
+"ring2": "7598a283-b979-4c55-ac5f-f0b5056de143",
+"tool0": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool1": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool2": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool3": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Surface tin mining": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "549a7ba5-747d-4c54-be1f-9e4f75a46c81",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "d59afbe3-7dbf-406f-a723-fc17ff793418",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool1": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool2": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool3": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Swamp foraging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "c9671adb-39c4-497f-8494-357d028e7f1d",
+"head": "item-mining_helm-e87d1306-9279-4345-abbb-1f6cc9047eb0",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Tinkering": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-crafting_shirt-b98bbfcc-1cb0-4906-90df-495ecf20e5e1",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-protective_glasses-a37dce79-2d07-4376-89af-b8d115b1e100",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "82609474-9d2a-4b50-a238-6120b89b0f79",
+"tool1": "98da57ea-c12a-4c3a-9047-5538f630f6ac",
+"tool2": "item-screwdriver-0e10f510-78ed-4457-9d74-77b394426aff",
+"tool3": "item-magnifying_lense-6e33a75e-ea41-4a38-a4e9-4b97276a3c9d",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Treasure hunt": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "798fdf5f-d682-4637-b461-e3d189e732a2",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-adventuring_sickle-6f2b74c8-0bfa-4047-a52a-75538569e482",
+"tool1": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Trellin dumpster diving": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "b8339369-5803-4500-a4a6-7175c189cb49",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-mosquito_nethat-51745be8-8553-4415-9139-a9e05d9aa716",
+"legs": "item-wilderness_pants-07e3281a-2df6-490e-afee-ec52d0494282",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Underwater aqueduct construction": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-oxygen_tank-5248fce6-105f-4a83-b0cb-2de830c191b0",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-hydrilium_diving_torso-bb972595-0139-4de6-b1f5-a184a0b8f51d",
+"feet": "7cf774f7-63e3-4a12-8948-945f16b40545",
+"hands": "862f06bf-39de-4b88-a387-e8e360a70dd2",
+"head": "ab5d1200-1665-43de-8d4e-c2e56cce92ff",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "item-handsaw-181a3bd2-0571-46f4-b1e4-ca17aca30d00",
+"tool1": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool2": "item-simple_ruler-80aee221-bce8-4761-a6d7-1761fcd3c43b",
+"tool3": "item-sharp_chisel-b0278c2e-a14a-4801-a84b-bcbb1d3cbc76",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Underwater aqueduct digging": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-oxygen_tank-5248fce6-105f-4a83-b0cb-2de830c191b0",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "579a0386-58ed-4584-a4e7-5826c426bcc8",
+"feet": "c309fdf5-2607-4d6e-aab6-189a069b1a35",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-miner's_pants-0f8a2f3a-108f-47b6-a611-9af72ca75243",
+"ring1": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"ring2": "e8ef0819-7682-4157-884a-2adb89b21b4d",
+"tool0": "d0158105-659c-4e68-a6b7-1353d936e4cc",
+"tool1": "item-items.singulars.crafted.skilling.mining.tarsiliumpickaxe.namet-1dc45b4a-720d-442c-9958-3a4e99135b3c",
+"tool2": "f681a6a2-0468-437a-b81f-31230d3bb2db",
+"tool3": "e77c5b4b-4880-406e-a3e9-af523329bf0a",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Underwater basket weaving": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "90086983-0407-48a3-a644-97f81b347876",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "353b8428-103f-4cc8-a85b-acb4bc70a68a",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "aeae89db-953d-4d7b-b644-1a97abe14aca",
+"tool1": "98da57ea-c12a-4c3a-9047-5538f630f6ac",
+"tool2": "item-screwdriver-0e10f510-78ed-4457-9d74-77b394426aff",
+"tool3": "item-magnifying_lense-6e33a75e-ea41-4a38-a4e9-4b97276a3c9d",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Underwater swimming": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-gappling_hook-a5be4a04-087b-4157-b916-04964abb63e2",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "0720dcec-d0ac-4fb6-a76f-7780427ddaff",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-adventurer's_amulet-8d65c47c-5221-4669-89c7-749d80be00bd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "fced6720-46c4-4d23-8df3-248e599776a6",
+"tool2": "item-trekking_poles-b9ed3828-3bb6-485f-ab32-f90f7c48826f",
+"tool3": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13",
+"tool4": "item-omni-tool-7031d423-4628-40eb-b20a-29c125a73604"
+}
+},
+"Vegetable chopping": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a9c2adb3-5e5b-4f0c-be59-e09afb8b64a9",
+"feet": "90086983-0407-48a3-a644-97f81b347876",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "b6d7c53e-cc5f-40df-bd0f-90c820707a25",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-dull_knife-4742c1c9-bbbe-4651-bb79-83c61ff0d0cc",
+"tool1": "item-large_pot-a7fa43cb-7d7a-41f4-8d50-d5c356efab3f",
+"tool2": "item-northern_spices-edfc971d-d1fb-4bcb-ac2f-6d228b8b594b",
+"tool3": "item-adventuring_frying_pan-834dee43-eddc-44b6-94cb-5a67f3549d65",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Wine grape stomping": {
+"budget_exhausted": true,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a9c2adb3-5e5b-4f0c-be59-e09afb8b64a9",
+"feet": "item-non-slip_shoes-cab58f4c-9060-46c9-9728-4bca02694703",
+"hands": "8fad2ba1-7fc1-4762-a3a2-fbd431691671",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "b6d7c53e-cc5f-40df-bd0f-90c820707a25",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "49eea9df-a09b-421e-aa90-e594683472e9",
+"tool1": "item-dull_knife-4742c1c9-bbbe-4651-bb79-83c61ff0d0cc",
+"tool2": "item-large_pot-a7fa43cb-7d7a-41f4-8d50-d5c356efab3f",
+"tool3": "item-northern_spices-edfc971d-d1fb-4bcb-ac2f-6d228b8b594b",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Wolf hunting": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "06e6c384-10f7-4425-a8a0-43385c386405",
+"feet": "item-boots_of_speed-35f9e266-daaf-4712-b12f-623a2b79d79e",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "item-treasure_hunter_hat-59b56fc5-32a6-4ece-8725-211bb31de52a",
+"legs": "cd905fd7-491a-4831-a373-4e30281ce07e",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "a36c4e4e-edee-4791-a7b2-2eb63fdbfe26",
+"tool2": "08049f1a-9778-424e-94cf-a38efa59a69c",
+"tool3": "606e1083-d5b8-417e-a890-1f4119d1d99f",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Wood carving": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "item-protective_shirt-a6c18737-3041-4100-a965-39de2a77ca91",
+"feet": "7cf774f7-63e3-4a12-8948-945f16b40545",
+"hands": "862f06bf-39de-4b88-a387-e8e360a70dd2",
+"head": "ab5d1200-1665-43de-8d4e-c2e56cce92ff",
+"legs": "2e0deda7-9ab8-4bf0-a974-d6ce63d71e1b",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool1": "item-adventuring_saw-31034334-6858-464a-ab0a-2bcc7a8e5643",
+"tool2": "item-simple_ruler-80aee221-bce8-4761-a6d7-1761fcd3c43b",
+"tool3": "item-sharp_chisel-b0278c2e-a14a-4801-a84b-bcbb1d3cbc76",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+},
+"Wreck diving": {
+"budget_exhausted": false,
+"gearset": {
+"back": "item-bag_of_rocks-aec161ba-bc4c-48c0-86d1-025729b0df4d",
+"cape": "item-cape_of_half-achiever-c262e3f7-dadd-4bd3-aef1-f35cf21511d6",
+"chest": "a36f6b76-e8c7-41ab-8e15-dc2abfa2dd24",
+"feet": "90086983-0407-48a3-a644-97f81b347876",
+"hands": "11536808-620a-4276-9825-d77ada764591",
+"head": "d6411aab-8c43-4e33-839f-dfa49bde6a3e",
+"legs": "32f553b2-153c-4ff6-b18a-7ddc6f8225d7",
+"neck": "item-simple_amulet-8f45fed1-7004-4e5a-9327-906f6a52c8cd",
+"ring1": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"ring2": "item-old_gold_ring-2a397467-6aea-45b6-a040-36bdbe5b5f5a",
+"tool0": "item-jellyfishing_net-ff90f155-eb4e-4368-a989-0b1856ba8cce",
+"tool1": "item-adoring_fan_statue-00da4d1d-028b-4473-b435-64050f830d9e",
+"tool2": "item-greedy_piggy_bank-8f119cfe-f794-4709-bcb3-3e5fbfc5fbd1",
+"tool3": "item-hydrilium_sickle-26e53353-d41c-49e6-bf4d-6022e5e50ea1",
+"tool4": "item-flowing_pocketwatch-16ce5841-f9ed-4a0e-95f9-793292f77c13"
+}
+}
+}

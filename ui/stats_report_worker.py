@@ -3575,6 +3575,15 @@ def run_optimizer_for_job(job: ReportJob, character,
     if _slot_hidden:
         metrics_breakdown['_slot_hidden_alternatives'] = _slot_hidden
 
+    # fc_gather tag: when the FC gather worker-pool pass sets this run-level flag
+    # (driver _sr_prepare reads params.fc_gather_tag), mark the row so the goals
+    # report shows FC-needed gathers even when they are not in the user's roster
+    # selection (parity with the server /generate-gathers path, which tags too).
+    # The pass solves ONLY target_items, so tagging every row it produces is
+    # correct; normal runs leave the flag unset.
+    if globals().get('_FC_GATHER_TAG', False) and isinstance(metrics_breakdown, dict):
+        metrics_breakdown['fc_gather'] = True
+
     return {
         'metric_value': metric_value,
         'metric_name': metric_name,

@@ -1,0 +1,18 @@
+{
+  "id": "darktide_trench",
+  "name": "Darktide Trench",
+  "keywords": [
+    "underwater"
+  ],
+  "faction": "syrenthia",
+  "subFactions": [],
+  "activityList": [
+    "fossil_mining",
+    "predator_fishing_spear",
+    "emergency_swim_escape"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/darktide_trench.png"
+}

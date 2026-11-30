@@ -1,0 +1,19 @@
+{
+  "id": "beach_of_woes",
+  "name": "Beach of Woes",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [
+    "herberts_guiding_grounds"
+  ],
+  "activityList": [
+    "sea_fishing_net",
+    "sandcastle_building",
+    "seashell_searching",
+    "crab_tracking"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/coast_white.png"
+}

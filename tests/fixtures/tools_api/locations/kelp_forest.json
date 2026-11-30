@@ -1,0 +1,19 @@
+{
+  "id": "kelp_forest",
+  "name": "Kelp Forest",
+  "keywords": [
+    "underwater"
+  ],
+  "faction": "syrenthia",
+  "subFactions": [],
+  "activityList": [
+    "kelp_foraging",
+    "coral_cutting",
+    "drift_net_hunting",
+    "emergency_swim_escape"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/kelp_firest.png"
+}

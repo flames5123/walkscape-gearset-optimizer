@@ -1,0 +1,19 @@
+{
+  "id": "barbantok",
+  "name": "Barbantok",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "jarvonia_skydisc_course",
+    "wood_carving",
+    "tinkering"
+  ],
+  "serviceList": [
+    "sawmill_of_barbantok_basic",
+    "wardrobe"
+  ],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/town_white.png"
+}

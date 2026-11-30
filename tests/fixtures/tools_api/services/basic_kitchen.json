@@ -1,0 +1,15 @@
+{
+  "id": "basic_kitchen",
+  "name": "Basic Kitchen",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "kitchen"
+  ],
+  "relatedSkills": [
+    "cooking"
+  ],
+  "requirements": [],
+  "attributes": [],
+  "icon": "assets/icons/services/kitchen.png"
+}

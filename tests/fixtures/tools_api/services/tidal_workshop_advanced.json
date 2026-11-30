@@ -1,0 +1,92 @@
+{
+  "id": "tidal_workshop_advanced",
+  "name": "Tidal Workshop (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "workshop"
+  ],
+  "relatedSkills": [
+    "crafting"
+  ],
+  "requirements": [
+    {
+      "type": "distinctKeywordItemsEquipped",
+      "name": null,
+      "opposite": false,
+      "requirement": {
+        "quantity": 3,
+        "keywords": [
+          "diving_gear"
+        ]
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "attribute-copy-service_attr-026c1191-aec1-4526-9fe5-5f3336232662",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Crafting",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "crafting"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": -0.1,
+          "isNegative": true,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "attribute-copy-service_attr-883199ba-51a9-4758-8d37-2e61f052124f",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.noMaterialsConsumed.whileMainSkill.text",
+      "text": "<stat s=\"noMaterialsConsumed\"/> while <supp k=\"skill\"/>",
+      "statText": "No materials consumed",
+      "skillText": "Crafting",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": null,
+          "opposite": false,
+          "requirement": {
+            "skill": "crafting"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "no_materials_consumed",
+          "name": "No materials consumed",
+          "type": "noMaterialsConsumed",
+          "isPercent": true,
+          "value": 0.05,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/workshop_tidal.png"
+}

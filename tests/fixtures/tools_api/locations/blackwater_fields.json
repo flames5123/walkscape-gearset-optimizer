@@ -1,0 +1,14 @@
+{
+  "id": "blackwater_fields",
+  "name": "Blackwater Fields",
+  "keywords": [],
+  "faction": "wallisia",
+  "subFactions": [],
+  "activityList": [
+    "dragonfly_catching"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/blackwater_fields.png"
+}

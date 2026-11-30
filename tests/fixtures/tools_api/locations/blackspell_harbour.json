@@ -1,0 +1,29 @@
+{
+  "id": "blackspell_harbour",
+  "name": "Blackspell Harbour",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "erdwise"
+  ],
+  "activityList": [
+    "erdwise_dumpster_diving",
+    "hull_repair",
+    "antique_market_assessor",
+    "guard_duty",
+    "venture_into_the_hideout",
+    "large_sail_repair"
+  ],
+  "serviceList": [
+    "basic_kitchen",
+    "wardrobe",
+    "erdwiss_trinketry_factory_advanced"
+  ],
+  "buildingList": [
+    "goldn_grail_blackspell"
+  ],
+  "jobBoards": [
+    "blackspell_port_job_board"
+  ],
+  "icon": "assets/icons/locations/port_green.png"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "nurturing_nook_springs",
+  "name": "Nurturing Nook Springs",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "sledding"
+  ],
+  "serviceList": [
+    "basic_kitchen"
+  ],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/hot_springs.png"
+}

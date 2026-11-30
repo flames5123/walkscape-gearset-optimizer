@@ -231,7 +231,7 @@ def calculate_route_steps(route: Tuple, stats: Dict[str, float], character) -> i
     # Match UI rounding order: ceil per_action FIRST (with 10 floor),
     # then multiply by float paid_nodes, then ceil the product.
     steps_per_action = max(10, math.ceil(per_action))
-    expected_paid_nodes = 10.0 / (1 + stats.get('double_action', 0.0))
+    expected_paid_nodes = 10.0 / (1 + min(stats.get('double_action', 0.0), 1.0))  # DA caps at 100%
     return math.ceil(expected_paid_nodes * steps_per_action)
 
 
@@ -293,7 +293,7 @@ def _calculate_route_steps_float(route: Tuple, stats: Dict[str, float], characte
     # a ceiling boundary, but no single swap can reach that state. Bug
     # report a78f2b6d. Display code can ceil at the edge if needed.
     steps_per_node = max(10.0, per_action)
-    expected_paid_nodes = 10.0 / (1 + stats.get('double_action', 0.0))
+    expected_paid_nodes = 10.0 / (1 + min(stats.get('double_action', 0.0), 1.0))  # DA caps at 100%
     return expected_paid_nodes * steps_per_node
 
 def meets_route_requirements(gearset_dict: dict, route: Tuple, character) -> bool:
@@ -617,7 +617,7 @@ def compute_travel_segment_drops(stats: dict, steps_avg: float, base_steps=None)
     drops = []
     if not isinstance(stats, dict):
         return drops
-    dr = stats.get('double_rewards', 0.0) or 0.0
+    dr = min(stats.get('double_rewards', 0.0) or 0.0, 1.0)  # DR caps at 100% (1.0)
     rolls = TRAVEL_ACTIONS_PER_SEGMENT * (1.0 + dr)
     base_spr = (steps_avg / rolls) if rolls > 0 else float('inf')
 
@@ -938,7 +938,7 @@ def calculate_travel_metrics(
     # (steps ÷ ((1+DA)(1+DR))) — here DA is already reflected in total_steps.
     total_actions = valid_routes * TRAVEL_ACTIONS_PER_SEGMENT
     dr = all_stats.get('double_rewards', 0.0)
-    total_reward_rolls = total_actions * (1 + dr)
+    total_reward_rolls = total_actions * (1 + min(dr, 1.0))  # DR caps at 100% (1.0)
     # Use the INTEGER (ceil-per-action) total_steps -- the ACTUAL in-game step
     # count and exactly what the column-3 drops display uses. A stepring's -1%
     # that gets absorbed by the per-action ceil yields NO real steps saved, so

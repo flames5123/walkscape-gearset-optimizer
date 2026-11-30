@@ -1,0 +1,17 @@
+{
+  "id": "blackrane",
+  "name": "Blackrane",
+  "keywords": [],
+  "faction": "wallisia",
+  "subFactions": [],
+  "activityList": [],
+  "serviceList": [
+    "wardrobe"
+  ],
+  "buildingList": [
+    "the_final_deposit",
+    "inner_peace_eats"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/town_yellow.png"
+}

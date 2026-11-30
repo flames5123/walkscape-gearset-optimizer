@@ -1,0 +1,23 @@
+{
+  "id": "bog_bottom",
+  "name": "Bog Bottom",
+  "keywords": [
+    "underwater"
+  ],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "halfling_rebels"
+  ],
+  "activityList": [
+    "emergency_darkness_escape_swamp",
+    "emergency_swim_escape_swamp",
+    "bog_fishing_spear",
+    "explore_bog_bottom",
+    "underwater_aqueduct_construction",
+    "underwater_aqueduct_digging"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/marsh_green.png"
+}

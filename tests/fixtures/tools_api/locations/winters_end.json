@@ -1,0 +1,18 @@
+{
+  "id": "winters_end",
+  "name": "Winter's End",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "spring_cave_foraging",
+    "sea_fishing_cage",
+    "spring_bat_tracking"
+  ],
+  "serviceList": [
+    "ruined_trinketry_bench_basic"
+  ],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/winters_end.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "basic_loom",
+  "name": "Basic Loom",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "loom"
+  ],
+  "relatedSkills": [
+    "tailoring"
+  ],
+  "icon": "assets/icons/services/loom.png"
+}

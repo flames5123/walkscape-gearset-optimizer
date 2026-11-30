@@ -1212,6 +1212,10 @@ def emit_materials(out_path: Optional[Path] = None) -> Path:
     lines.append('from typing import List, Optional, Tuple, Any, Dict')
     lines.append('from util.stats_mixin import StatsMixin')
     lines.append('')
+    lines.append('# Scoring asks once per drop for every gearset; the answer depends only on the name.')
+    lines.append('_HAS_FINE_BY_NAME = {}')
+    lines.append('')
+    lines.append('')
     lines.append('class MaterialInstance(StatsMixin):')
     lines.append('    """Base class for material instances. Optionally has stats (e.g., arrows with WE)."""')
     lines.append('    def __init__(self, name: str, keywords: List[str], value: int, '
@@ -1244,9 +1248,14 @@ def emit_materials(out_path: Optional[Path] = None) -> Path:
     lines.append('')
     lines.append('    def has_fine_material(self) -> bool:')
     lines.append('        """Check if this material has a fine counterpart."""')
+    lines.append('        try:')
+    lines.append('            return _HAS_FINE_BY_NAME[self.name]')
+    lines.append('        except KeyError:')
+    lines.append('            pass')
     lines.append('        enum_name = self.name.upper().replace(" ", "_").replace("(", "").replace(")", "").replace("-", "_").replace("\'", "")')
     lines.append('        fine_enum_name = enum_name + "_FINE"')
-    lines.append('        return hasattr(Material, fine_enum_name)')
+    lines.append('        found = _HAS_FINE_BY_NAME[self.name] = hasattr(Material, fine_enum_name)')
+    lines.append('        return found')
     lines.append('')
     lines.append('')
     lines.append('class Material:')
@@ -4423,6 +4432,10 @@ class ActivityInfo:
         if getattr(self, "one_time", False):
             da = 0.0
         dr = stats.get("double_rewards", 0.0) + collectible_stats.get("double_rewards", 0.0) + consumable_stats.get("double_rewards", 0.0) + input_item_stats.get("double_rewards", 0.0)
+        # Game rule: Double Action and Double Rewards each cap at 100% (1.0).
+        # Any excess is wasted (same as the Work Efficiency max cap). Negatives pass through.
+        da = min(da, 1.0)
+        dr = min(dr, 1.0)
         flat = stats.get("steps_add", 0) + int(collectible_stats.get("steps_add", 0.0)) + int(consumable_stats.get("steps_add", 0.0)) + int(input_item_stats.get("steps_add", 0.0))
         pct = stats.get("steps_percent", 0.0) + collectible_stats.get("steps_percent", 0.0) + consumable_stats.get("steps_percent", 0.0) + input_item_stats.get("steps_percent", 0.0)
         bonus_xp_add = stats.get("bonus_xp_add", 0.0) + collectible_stats.get("bonus_xp_add", 0.0) + consumable_stats.get("bonus_xp_add", 0.0) + input_item_stats.get("bonus_xp_add", 0.0)

@@ -1,0 +1,11 @@
+{
+  "bug": "61f25e7e",
+  "daily_steps": 10000,
+  "lp_mode": "on",
+  "total_steps": 19432.150187426283,
+  "time_days": 1.9432150187426283,
+  "naive_total_steps": 8839.078727025491,
+  "naive_time_days": 0.8839078727025491,
+  "displayed_cumulative_steps": 20192.236363636363,
+  "displayed_cumulative_actions": 136.76363636363635
+}

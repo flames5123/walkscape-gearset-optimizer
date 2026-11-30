@@ -1,0 +1,15 @@
+{
+  "id": "kildome_cross",
+  "name": "Kildome Cross",
+  "keywords": [],
+  "faction": "wallisia",
+  "subFactions": [],
+  "activityList": [
+    "isthmus_sea_fishing_net",
+    "shoreline_scramble"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/kildome_cross.png"
+}

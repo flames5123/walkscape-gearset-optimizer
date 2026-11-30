@@ -1,0 +1,33 @@
+{
+  "id": "wraithwater",
+  "name": "Wraithwater",
+  "keywords": [
+    "ghostly"
+  ],
+  "faction": "wallisia",
+  "subFactions": [],
+  "activityList": [
+    "cut_ectoplasm_trees",
+    "mine_ectoplasm_rocks",
+    "ectoplasm_fishing",
+    "graveyard_foraging",
+    "ghost_tag",
+    "repair_the_bank",
+    "ectoplasm_slime_hunting"
+  ],
+  "serviceList": [
+    "cursed_sawmill_advanced",
+    "cursed_forge_advanced",
+    "cursed_kitchen_advanced",
+    "cursed_workshop_advanced",
+    "cursed_loom_advanced",
+    "wardrobe"
+  ],
+  "buildingList": [
+    "lost_soulsourcing",
+    "broken_spirit_savings",
+    "restored_spirit_savings"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/wraithwater.png"
+}

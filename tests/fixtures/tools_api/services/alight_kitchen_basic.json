@@ -1,0 +1,48 @@
+{
+  "id": "alight_kitchen_basic",
+  "name": "Alight Kitchen (Basic)",
+  "tier": "basic",
+  "serviceType": "crafting",
+  "keywords": [
+    "kitchen"
+  ],
+  "relatedSkills": [
+    "cooking"
+  ],
+  "requirements": [],
+  "attributes": [
+    {
+      "id": "2673bca1-3b54-48f2-9362-8725f712628e",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Bonus experience",
+      "skillText": "Cooking",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "cooking"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "bonus_experience",
+          "name": "Bonus experience",
+          "type": "bonusExperience",
+          "isPercent": true,
+          "value": 0.1,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/kitchen.png"
+}

@@ -736,7 +736,19 @@ class TreeNodeCard extends Component {
                 ? window.getEffectivePetUseAbility(equippedPet)
                 : (equippedPet.useAbility || (window.isUsePetAbilityEnabled && window.isUsePetAbilityEnabled())));
         } else {
-            return '';
+            // Optimizer-picked, unpinned pet that isn't the equipped column-2
+            // pet. Its ability is governed by the tree's GLOBAL "Use pet
+            // abilities" setting (global_settings.use_pet_ability), which the
+            // optimizer passes through on both tree paths. Show the toggle
+            // bound to that flag so the user can SEE and control the pet
+            // ability driving the node's stats (e.g. a Tiger's +FMF) — without
+            // it the node showed a big FMF with no visible cause and no way to
+            // turn it off. Mirrors the settings-panel "Use pet abilities" box.
+            mode = 'global';
+            const gs = store.get('ui.crafting_tree.global_settings') || {};
+            checked = gs.use_pet_ability !== undefined
+                ? !!gs.use_pet_ability
+                : !!(window.isUsePetAbilityEnabled && window.isUsePetAbilityEnabled());
         }
         this._treeAbilityToggleMode = mode;
         this._treeAbilityPopoverHtml = this._buildTreeAbilityPopoverHtml(ability);
@@ -1693,7 +1705,7 @@ class TreeNodeCard extends Component {
                     // stays as paid-only × steps_per_paid_action (413 in
                     // that report) since free DA actions don't cost steps.
                     const daBonus = (typeof stats.DA === 'number' && isFinite(stats.DA))
-                        ? Math.max(0, stats.DA)
+                        ? Math.min(1, Math.max(0, stats.DA))  // DA caps at 100% (1.0)
                         : 0;
                     const effectiveActionsRaw = (rawTotalActionsHoist === Infinity
                         || rawTotalActionsHoist == null)
@@ -2064,6 +2076,15 @@ class TreeNodeCard extends Component {
                 const pet = store.state?.gearsets?.current?.pet;
                 if (pet) {
                     store.updateGearSlot('pet', { ...pet, useAbility: isChecked });
+                }
+            } else if (mode === 'global') {
+                // Optimizer-picked pet governed by the tree's global
+                // use_pet_ability flag. Flip it via the view so
+                // this.globalSettings (what the optimize call sends), the
+                // store, and the settings-panel checkbox all stay in sync,
+                // then re-optimize this node below.
+                if (this.props.onToggleGlobalPetAbility) {
+                    this.props.onToggleGlobalPetAbility(isChecked);
                 }
             }
             if (node && this.props.onOptimize) {

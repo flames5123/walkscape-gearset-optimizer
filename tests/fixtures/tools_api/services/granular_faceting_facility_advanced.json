@@ -1,0 +1,48 @@
+{
+  "id": "granular_faceting_facility_advanced",
+  "name": "Granular Faceting Facility (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "trinketry_bench"
+  ],
+  "relatedSkills": [
+    "trinketry"
+  ],
+  "requirements": [],
+  "attributes": [
+    {
+      "id": "6b6221e1-b3b1-422e-9b71-d90d9be0b04b",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "",
+      "text": "",
+      "statText": "Work efficiency",
+      "skillText": "Trinketry",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "trinketry"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": 0.05,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/grainular_faceting_facility.png"
+}

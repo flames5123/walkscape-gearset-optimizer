@@ -1,0 +1,16 @@
+{
+  "id": "black_eye_peak",
+  "name": "Black Eye Peak",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "ridge_scrambling",
+    "mine_farganite_ore",
+    "spelunking"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/mountains.png"
+}

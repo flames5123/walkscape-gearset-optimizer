@@ -23,7 +23,7 @@
 // goals-report worker-recycle fix was deployed + served no-store, yet Firefox
 // kept executing the OLD worker, so the OOM persisted). Bump WORKER_BUILD
 // whenever optimize-local-worker.js changes to force a fresh fetch.
-const WORKER_BUILD = 'fc-gather-pull-1';
+const WORKER_BUILD = 'fc-overlap-2';
 const WORKER_URL = "/static/js/optimize-local-worker.js?b=" + WORKER_BUILD;
 const _workers = {}; // task -> Worker (one persistent instance each)
 
@@ -332,7 +332,7 @@ export async function runCraftingTreeOptimizeLocalParallel(payload) {
   if (!part) {
     return runCraftingTreeOptimizeLocal(payload); // <2 branches / unusual shape
   }
-  const n = Math.min(part.branches.length, SR_MAX_WORKERS);
+  const n = Math.min(part.branches.length, computeLocalWorkerCount(localCorePct(), _localCores()));
   console.log(tag, `subtree-parallel: ${part.branches.length} branches across ${n} worker(s)`);
   armUnloadGuard();
   try {
@@ -436,18 +436,40 @@ export function isLocalComputeEnabled() {
  *
  * payload: { run_params, session, completed?, jobCountHint? }
  */
-const SR_MAX_WORKERS = 3;   // cap concurrent Pyodide instances. Each worker loads
-                            // the full runtime+bundle (~hundreds of MB baseline);
-                            // 6 in parallel exhausted device memory and the heavier
-                            // recipe optimizations OOMed (MemoryError -> metric 0).
 const _srPool = [];         // persistent pool of stats-report shard workers
 
+// Percentage of logical CPU cores to run local optimization on. Lives in
+// localStorage so it's readable synchronously here (outside the settings
+// modal, which writes it). Default 50%. There is NO hard cap any more — the
+// percentage IS the bound (100% = every core). NOTE: each worker is a full
+// Pyodide instance (~hundreds of MB), so a high percentage on a many-core
+// device can exhaust memory (earlier a fixed 6 workers OOMed). The default 50%
+// keeps headroom; higher is the user's explicit choice.
+export function localCorePct() {
+  let pct = 50;
+  try {
+    const v = parseInt(localStorage.getItem('localCoresPct') || '50', 10);
+    if (Number.isFinite(v) && v > 0) pct = v;
+  } catch (_) { /* non-fatal */ }
+  return Math.min(100, Math.max(1, pct));
+}
+
+// cores × pct, rounded, clamped to [1, cores]. Shared by the worker-pool sizing
+// here AND the settings "cores that will be used" readout so they always match.
+export function computeLocalWorkerCount(pct, cores) {
+  const c = (cores && cores > 0) ? cores : 4;
+  const p = Math.min(100, Math.max(1, pct || 50));
+  return Math.max(1, Math.min(c, Math.round(c * p / 100)));
+}
+
+function _localCores() {
+  return (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
+}
+
 function _statsWorkerCount(jobCountHint) {
-  const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
-  // ~half the cores (leave headroom for the UI thread + GC), capped, and never
+  // Cores to use = chosen percentage of this device's cores (no cap), but never
   // more workers than there are jobs to run.
-  let n = Math.max(1, Math.floor(cores / 2));
-  n = Math.min(n, SR_MAX_WORKERS);
+  let n = computeLocalWorkerCount(localCorePct(), _localCores());
   if (jobCountHint && jobCountHint > 0) n = Math.min(n, jobCountHint);
   return Math.max(1, n);
 }
@@ -817,6 +839,334 @@ export function runStatsReportLocal(payload, onProgress) {
       payload: Object.assign({}, fcPayload, { shard_index: k, shard_count: N }) });
   });
 
+  // One request/response to a worker (fc-enum / fc-base / fc-quality).
+  const _fcWorkerCall = (worker, task, payload) => new Promise((resolve, reject) => {
+    const subId = baseId + '_qs_' + Math.random().toString(36).slice(2, 8);
+    let settled = false; let wd = null;
+    const fin = (fn) => { if (settled) return; settled = true; clearTimeout(wd); worker.removeEventListener('message', onMsg); fn(); };
+    const arm = () => { clearTimeout(wd); wd = setTimeout(() => fin(() => reject(new Error('fc worker timeout'))), 1800000); };
+    function onMsg(ev) {
+      arm();
+      const m = ev.data || {};
+      if (m.type === 'log') { if (m.stream === 'stderr') console.error(tag, m.line); else console.log(tag, m.line); return; }
+      if (m.type === 'ready') return;
+      if (m.id && m.id !== subId) return;
+      if (m.type === 'result') { fin(() => resolve(m.result)); }
+      else if (m.type === 'error') { fin(() => reject(new Error(m.error || 'fc worker error'))); }
+    }
+    worker.addEventListener('message', onMsg);
+    worker.onerror = () => fin(() => reject(new Error('fc worker crash')));
+    arm();
+    worker.postMessage({ id: subId, task, payload });
+  });
+
+  // Run jobs across the pool, one job per worker at a time (classic pool-map).
+  // Returns the first error seen (null if all ok).
+  const _fcPoolMap = async (workers, jobs, onResult) => {
+    let idx = 0; let firstErr = null;
+    const runWorker = async (w) => {
+      while (true) {
+        const myIdx = idx++;
+        if (myIdx >= jobs.length) return;
+        const job = jobs[myIdx];
+        try { onResult(job, await _fcWorkerCall(w, job.task, job.payload)); }
+        catch (e) { if (!firstErr) firstErr = e; }
+      }
+    };
+    await Promise.all(workers.map((w) => runWorker(w)));
+    return firstErr;
+  };
+
+  // QUALITY-SPLIT craft scheduler: solve each (item,variant) BASE once (wave 1),
+  // then fan every per-quality TAIL across the pool (wave 2) reusing the base's
+  // nodes+cum. Base-once avoids the re-solve waste of sharding whole items by
+  // quality; the tail wave fills all cores (~1200%). Returns true on success;
+  // false on ANY error/incompleteness so the caller falls back to runFcPhase
+  // (the per-item sharded path) — a bug here can never corrupt results, only
+  // cost a re-solve. Persists per item via /local-result (idempotent upsert).
+  const runFcPhaseQualitySplit = async (fcPayload, onFcProgress) => {
+    const pool = _getStatsWorkers(_statsWorkerCount());
+    if (!pool || !pool.length) return false;
+    try {
+      await _prewarmWorker(pool[0], 'q0');
+      if (pool.length > 1) await Promise.all(pool.slice(1).map((w, i) => _prewarmWorker(w, 'q' + (i + 1))));
+    } catch (_) { return false; }
+    let units;
+    try {
+      units = await _fcWorkerCall(pool[0], 'fc-enum', {
+        only_refs: fcPayload.only_refs || null,
+        selected_ids: fcPayload.selected_ids || null, expand: true });
+    } catch (e) { console.error(tag, 'fc-enum failed:', e); return false; }
+    if (!Array.isArray(units) || !units.length) return false;
+    const total = units.reduce((a, u) => a + (u.is_item ? (u.variant === 'fine' ? 5 : 6) : 1), 0);
+    let done = 0;
+    const emit = () => { try { onFcProgress && onFcProgress(done, total); } catch (_) { /* ignore */ } };
+    const perItem = {};
+    const _pi = (ref, recipe) => perItem[ref] || (perItem[ref] = { recipe_name: recipe, details: {}, gk: new Set() });
+    const _put = (ref, variant, quality, detail) => {
+      const d = _pi(ref).details; (d[variant] || (d[variant] = {}))[quality] = detail; done++; emit();
+    };
+    // Wave 1: bases.
+    const baseJobs = units.map((u) => ({ task: 'fc-base', unit: u, payload: {
+      output_ref: u.ref, variant: u.variant,
+      session_data: fcPayload.session_data, ui_config: fcPayload.ui_config,
+      gather_reuse: fcPayload.gather_reuse || null, fast: !!fcPayload.fast } }));
+    const bases = new Map();
+    let err = await _fcPoolMap(pool, baseJobs, (job, res) => {
+      const u = job.unit; bases.set(u.ref + '::' + u.variant, res || {});
+      const pi = _pi(u.ref, u.recipe_name);
+      (res && res.gather_scope_keys || []).forEach((k) => pi.gk.add(k));
+      if (res && res.emit_base && res.detail != null) _put(u.ref, u.variant, 'Normal', res.detail);
+    });
+    if (err) { console.error(tag, 'fc base wave error:', err); return false; }
+    // Wave 2: per-quality tails off each base's nodes+cum.
+    const tailJobs = [];
+    for (const u of units) {
+      if (!u.is_item) continue;
+      const base = bases.get(u.ref + '::' + u.variant);
+      if (!base || !base.nodes) return false;
+      for (const q of (u.tail_qualities || [])) {
+        tailJobs.push({ task: 'fc-quality', unit: u, quality: q, payload: {
+          output_ref: u.ref, variant: u.variant, quality: q,
+          nodes: base.nodes, cum: base.cum,
+          session_data: fcPayload.session_data, ui_config: fcPayload.ui_config,
+          gather_reuse: fcPayload.gather_reuse || null, fast: !!fcPayload.fast } });
+      }
+    }
+    err = await _fcPoolMap(pool, tailJobs, (job, res) => {
+      if (res && res.detail != null) _put(job.unit.ref, job.unit.variant, job.quality, res.detail);
+    });
+    if (err) { console.error(tag, 'fc tail wave error:', err); return false; }
+    // Persist per item (idempotent upsert). _recipe_name from the enum unit.
+    for (const ref of Object.keys(perItem)) {
+      const pi = perItem[ref];
+      if (!Object.keys(pi.details).length) continue;
+      try {
+        await _postJsonWithRetry('/api/fastest-craft/local-result', {
+          session_uuid: fcPayload.session_uuid,
+          items: [{ output_ref: ref, recipe_name: pi.recipe_name, details: pi.details }],
+          gather_scope_keys: Array.from(pi.gk) });
+      } catch (e) { console.error(tag, 'fc quality-split persist failed ' + ref + ':', e); }
+    }
+    try { relayLines.push('[fc-qsplit] units=' + units.length + ' cells=' + done + '/' + total + ' across ' + pool.length + ' worker(s)'); } catch (_) { /* noop */ }
+    if (done < total) { console.warn(tag, 'fc quality-split incomplete ' + done + '/' + total + ' -> fallback'); return false; }
+    return true;
+  };
+
+  // OVERLAP PIPELINE: gathers fan ACROSS ALL CORES (one sharded stats-report
+  // pass, every activity spread over the pool — same as the fast two-phase
+  // path), and crafts overlap the gather tail: each worker, the instant it
+  // finishes its gather shard, starts pulling craft work, and a craft is
+  // released as soon as the material it pulls is FULLY solved. Per-slug
+  // completion is detected by polling /gather-progress (persisted row count)
+  // against /plan's slug_counts, so a craft pins a slug only once its MIN steps
+  // is final — never a too-high partial. A full-gather barrier marks every
+  // remaining slug satisfied when the pass ends, so the scheduler can never
+  // deadlock. Returns true on full success; false on ANY error/incompleteness
+  // -> two-phase fallback (identical server state). octx = {rp, runId, session,
+  // slugCounts}.
+  const runFcPipelineOverlap = async (fcPayload, candidateKeys, octx, onFcProgress, onTiProgress) => {
+    const pool = _getStatsWorkers(_statsWorkerCount());
+    if (!pool || !pool.length) return false;
+    const expected = octx.slugCounts || {};
+    if (!Object.keys(expected).length) { console.warn(tag, 'overlap: no slug_counts -> two-phase'); return false; }
+    try {
+      await _prewarmWorker(pool[0], 'o0');
+      if (pool.length > 1) await Promise.all(pool.slice(1).map((w, i) => _prewarmWorker(w, 'o' + (i + 1))));
+    } catch (_) { return false; }
+
+    // Work units (each carries its per-ref gather_keys closure).
+    let units;
+    try {
+      units = await _fcWorkerCall(pool[0], 'fc-enum', {
+        only_refs: fcPayload.only_refs || null,
+        selected_ids: fcPayload.selected_ids || null, expand: true });
+    } catch (e) { console.error(tag, 'fc-enum (overlap) failed:', e); return false; }
+    if (!Array.isArray(units) || !units.length) return false;
+    if (!units.every((u) => Array.isArray(u.gather_keys))) {
+      console.warn(tag, 'overlap: units lack gather_keys (stale bundle) -> two-phase'); return false;
+    }
+
+    // canonical target_items::group::slug::NONE::NONE -> reuse key group_lower::slug
+    const _reuseKey = (k) => { const p = String(k).split('::'); return (p[1] || '').toLowerCase() + '::' + (p[2] || ''); };
+
+    // craft bookkeeping
+    const perItem = {};
+    const _pi = (ref, recipe) => perItem[ref] || (perItem[ref] = { recipe_name: recipe, details: {}, gk: new Set() });
+    const craftTotal = units.reduce((a, u) => a + (u.is_item ? (u.variant === 'fine' ? 5 : 6) : 1), 0);
+    let _craftDone = 0;
+    const _emitCraft = () => { try { onFcProgress && onFcProgress(_craftDone, craftTotal); } catch (_) { /* ignore */ } };
+    const _put = (ref, variant, quality, detail) => {
+      const d = _pi(ref).details; (d[variant] || (d[variant] = {}))[quality] = detail; _craftDone++; _emitCraft();
+    };
+    let _tiAbs = 0;
+    const _setTi = (abs) => { if (abs > _tiAbs) { _tiAbs = abs; try { onTiProgress && onTiProgress(_tiAbs); } catch (_) { /* ignore */ } } };
+
+    const satisfied = new Set();   // reuse keys whose slug is fully solved
+    const baseState = new Map();
+    const baseBlock = new Map();
+    for (const u of units) {
+      const id = u.ref + '::' + u.variant;
+      baseState.set(id, 'todo');
+      const blk = new Set();
+      for (const k of (u.gather_keys || [])) { const rk = _reuseKey(k); if (expected[rk] !== undefined) blk.add(rk); }
+      baseBlock.set(id, blk);
+    }
+    const bases = new Map();
+
+    // gather_reuse pin cache, refreshed when new slugs finalize.
+    let gatherReuse = fcPayload.gather_reuse ? Object.assign({}, fcPayload.gather_reuse) : {};
+    let reuseDirty = true;
+    const refreshReuse = async () => {
+      if (!reuseDirty) return;
+      try {
+        const r = await fetch('/api/fastest-craft/gather-reuse').then((x) => (x.ok ? x.json() : null));
+        if (r && r.ok && r.gather_reuse) { gatherReuse = r.gather_reuse; reuseDirty = false; }
+      } catch (_) { /* keep stale cache */ }
+    };
+
+    // scheduler signals
+    let anyErr = false;
+    let waiters = [];
+    const signal = () => { const ws = waiters; waiters = []; ws.forEach((w) => w()); };
+    const waitTick = () => new Promise((res) => { waiters.push(res); });
+    const markSatisfied = (rk) => { if (!satisfied.has(rk)) { satisfied.add(rk); reuseDirty = true; return true; } return false; };
+
+    // ---- GATHER PASS: one sharded stats-report pass across ALL workers ----
+    const _slugs = Array.from(new Set(candidateKeys.map((k) => { const p = String(k).split('::'); return (p[2] || '').replace(/_\(fine\)$/, ''); }).filter(Boolean)));
+    const _groups = Array.from(new Set(candidateKeys.map((k) => String(k).split('::')[1]).filter(Boolean)));
+    if (!_slugs.length || !_groups.length) return false;
+    const _gParams = Object.assign({}, octx.rp, {
+      categories: ['target_items'],
+      target_categories: _groups, target_item_groups: _groups, target_item_slugs: _slugs,
+      target_item_slug: null, include_fine: true, run_id: octx.runId, fc_gather_tag: true,
+    });
+    let _gAssign = null;
+    try { const _gpl = await planStatsAssignment(pool[0], pool.length, _gParams, []); _gAssign = (_gpl && _gpl.assignment) ? _gpl.assignment : null; } catch (_) { _gAssign = null; }
+    const _shardDone = new Array(pool.length).fill(0);
+    const runGatherShard = (worker, k) => new Promise((resolve) => {
+      const subId = baseId + '_ovs' + k;
+      const WD = 180000; let settled = false; let wd = null;
+      const fin = (err) => { if (settled) return; settled = true; clearTimeout(wd); worker.removeEventListener('message', onMsg); if (err) anyErr = true; resolve(); };
+      const arm = () => { clearTimeout(wd); wd = setTimeout(() => { try { worker.terminate(); } catch (_) { /* ignore */ } fin('timeout'); }, WD); };
+      function onMsg(ev) {
+        arm(); const m = ev.data || {};
+        if (m.type === 'log') { if (m.stream === 'stderr') console.error(tag, m.line); else console.log(tag, m.line); return; }
+        if (m.type === 'ready') return;
+        if (m.id && m.id !== subId) return;
+        if (m.type === 'progress') { _shardDone[k] = m.done || 0; _setTi(_shardDone.reduce((a, b) => a + b, 0)); return; }
+        if (m.type === 'result') { fin(null); }
+        else if (m.type === 'error') { console.error(tag, 'overlap gather shard ' + k + ':', m.error); fin(m.error || 'error'); }
+      }
+      worker.addEventListener('message', onMsg);
+      worker.onerror = () => fin('crash');
+      arm();
+      worker.postMessage({ id: subId, task: 'stats-report', shard_index: k, shard_count: pool.length, max_jobs: 0, run_params: _gParams, session: octx.session, assignment: _gAssign, completed: [] });
+    });
+
+    // ---- CRAFT dispatch + ready-queue ----
+    const tailQueue = [];
+    const runBaseJob = async (worker, u) => {
+      await refreshReuse();
+      return (await _fcWorkerCall(worker, 'fc-base', {
+        output_ref: u.ref, variant: u.variant, session_data: fcPayload.session_data,
+        ui_config: fcPayload.ui_config, gather_reuse: gatherReuse, fast: !!fcPayload.fast })) || {};
+    };
+    const runTailJob = async (worker, job) => (await _fcWorkerCall(worker, 'fc-quality', {
+      output_ref: job.u.ref, variant: job.u.variant, quality: job.quality,
+      nodes: job.base.nodes, cum: job.base.cum, session_data: fcPayload.session_data,
+      ui_config: fcPayload.ui_config, gather_reuse: gatherReuse, fast: !!fcPayload.fast })) || {};
+    const baseReady = (u) => {
+      const id = u.ref + '::' + u.variant;
+      if (baseState.get(id) !== 'todo') return false;
+      for (const k of baseBlock.get(id)) if (!satisfied.has(k)) return false;
+      return true;
+    };
+    const nextReadyBase = () => { for (const u of units) if (baseReady(u)) return u; return null; };
+    const allBasesDone = () => { for (const s of baseState.values()) if (s !== 'done') return false; return true; };
+
+    let gatherPassDone = false;
+    const expectedKeys = Object.keys(expected);
+
+    const craftLoop = async (worker) => {
+      while (true) {
+        if (anyErr) return;
+        if (tailQueue.length) {
+          const job = tailQueue.shift();
+          let res; try { res = await runTailJob(worker, job); } catch (e) { console.error(tag, 'overlap tail:', e); anyErr = true; signal(); return; }
+          if (res && res.detail != null) _put(job.u.ref, job.u.variant, job.quality, res.detail);
+          signal(); continue;
+        }
+        const u = nextReadyBase();
+        if (u) {
+          const id = u.ref + '::' + u.variant;
+          baseState.set(id, 'running');
+          let res; try { res = await runBaseJob(worker, u); } catch (e) { console.error(tag, 'overlap base:', e); anyErr = true; signal(); return; }
+          baseState.set(id, 'done'); bases.set(id, res);
+          const pi = _pi(u.ref, u.recipe_name);
+          (res.gather_scope_keys || []).forEach((k) => pi.gk.add(k));
+          if (res.emit_base && res.detail != null) _put(u.ref, u.variant, 'Normal', res.detail);
+          if (u.is_item) { if (!res.nodes) { anyErr = true; signal(); return; } for (const q of (u.tail_qualities || [])) tailQueue.push({ u, quality: q, base: res }); }
+          signal(); continue;
+        }
+        if (allBasesDone() && !tailQueue.length) return;
+        // Barrier: once the gather pass ends, every remaining slug is as solved
+        // as it will get -> finalize all so any still-blocked craft can run.
+        if (gatherPassDone) { let g = 0; for (const rk of expectedKeys) if (markSatisfied(rk)) g += 1; if (g) { signal(); continue; } }
+        await waitTick();
+      }
+    };
+
+    // ---- POLL /gather-progress -> finalize slugs early (before the barrier) ----
+    const pollLoop = async () => {
+      while (!gatherPassDone && !anyErr) {
+        await new Promise((r) => setTimeout(r, 400));
+        try {
+          const r = await fetch('/api/fastest-craft/gather-progress').then((x) => (x.ok ? x.json() : null));
+          if (r && r.ok && r.counts) {
+            let gained = 0;
+            for (const rk of expectedKeys) if (!satisfied.has(rk) && (r.counts[rk] || 0) >= expected[rk]) { if (markSatisfied(rk)) gained += 1; }
+            if (gained) signal();
+          }
+        } catch (_) { /* poll best-effort */ }
+      }
+    };
+    const poll = pollLoop();
+
+    // each worker: run its gather shard, then join the craft pull-loop.
+    let shardsLeft = pool.length;
+    const workerJob = async (worker, k) => {
+      await runGatherShard(worker, k);
+      shardsLeft -= 1;
+      if (shardsLeft === 0) gatherPassDone = true;
+      signal();
+      await craftLoop(worker);
+    };
+    try { await Promise.all(pool.map((w, k) => workerJob(w, k))); }
+    catch (e) { console.error(tag, 'overlap scheduler threw:', e); anyErr = true; }
+    gatherPassDone = true; signal();
+    try { await poll; } catch (_) { /* ignore */ }
+    if (anyErr) return false;
+    if (_craftDone < craftTotal) { console.warn(tag, 'overlap incomplete ' + _craftDone + '/' + craftTotal + ' -> fallback'); return false; }
+
+    // snap the gather (TI) portion to its full expected total.
+    { let _tot = 0; for (const rk of expectedKeys) _tot += expected[rk]; _setTi(_tot); }
+
+    // persist crafts per item (idempotent upsert), same shape as quality-split.
+    for (const ref of Object.keys(perItem)) {
+      const pi = perItem[ref];
+      if (!Object.keys(pi.details).length) continue;
+      try {
+        await _postJsonWithRetry('/api/fastest-craft/local-result', {
+          session_uuid: fcPayload.session_uuid,
+          items: [{ output_ref: ref, recipe_name: pi.recipe_name, details: pi.details }],
+          gather_scope_keys: Array.from(pi.gk) });
+      } catch (e) { console.error(tag, 'overlap persist failed ' + ref + ':', e); }
+    }
+    try { relayLines.push('[fc-overlap] units=' + units.length + ' gather-slugs=' + _slugs.length + ' shards=' + pool.length + ' cells=' + _craftDone + '/' + craftTotal); } catch (_) { /* noop */ }
+    return true;
+  };
+
   const runFcPhase = async (fcPayload, onFcProgress, onTiGenerated) => {
     const N = _statsWorkerCount();          // same sizing/caps as the normal reports
     const fcWorkers = _getStatsWorkers(N);
@@ -922,19 +1272,206 @@ export function runStatsReportLocal(payload, onProgress) {
       } catch (e) { console.error(tag, 'fastest_craft /plan failed, solving all:', e); }
       const _tiMissing = (_plan && _plan.target_items_missing) || 0;
       const _fcTotPlanned = _plan ? (_plan.fc_todo_cells || 0) : null;
+      // Thread the goals report's SELECTED pet / consumable options onto
+      // fcPayload.ui_config so FC solves exactly what every other panel on the
+      // report does. The report's pet/consumable + Consumable Options choices
+      // live in run_params (rp), NOT in the session's global ui_config — so
+      // overlay them here. _fc_settings reads optimize_pets/optimize_consumables/
+      // use_pet_ability off ui_config and optimize_tree_exact's _build_gear_pools
+      // reads the five consumable sub-options straight off the same ui_config.
+      const _fcUi = Object.assign({}, sess.ui_config || {}, {
+        optimize_pets: !!rp.include_pets,
+        optimize_consumables: !!rp.include_consumables,
+        use_pet_ability: rp.use_pet_ability !== false,
+      });
+      if (rp.include_fine_consumables !== undefined)
+        _fcUi.include_fine_consumables = rp.include_fine_consumables !== false;
+      if (rp.consumable_min_owned_enabled !== undefined)
+        _fcUi.consumable_min_owned_enabled = !!rp.consumable_min_owned_enabled;
+      if (rp.consumable_min_owned !== undefined)
+        _fcUi.consumable_min_owned = rp.consumable_min_owned;
+      if (rp.consumable_min_owned_operator !== undefined)
+        _fcUi.consumable_min_owned_operator = rp.consumable_min_owned_operator;
+      if (rp.consumable_use_hidden !== undefined)
+        _fcUi.consumable_use_hidden = !!rp.consumable_use_hidden;
       const fcPayload = {
         session_uuid: _sessUuid,
         selected_ids: _selIds,
         session_data: sess.character_config || {},
-        ui_config: sess.ui_config || {},
+        ui_config: _fcUi,
       };
       // Solve ONLY the todo cells when the plan succeeded; fresh cells are
       // already in storage and shown by the final /results refresh.
       if (_plan && Array.isArray(_plan.todo_refs)) fcPayload.only_refs = _plan.todo_refs;
+      // Honest cumulative bar: regular + FC-todo cells + target-items-missing.
+      // Declared BEFORE the gather phase so its progress drives the bar too.
+      let _fcDone = 0, _fcTot = _fcTotPlanned || 0, _tiDone = 0;
+      const _emitFc = () => {
+        try { if (onProgress) onProgress(_regDone + _fcDone + _tiDone, _regTotal + _fcTot + _tiMissing); } catch (_) { /* ignore */ }
+      };
+      // Paint the counter IMMEDIATELY (0/58) the instant /plan returns, so the
+      // user never sees a silent "Starting…". Before this, the first progress
+      // emit was AFTER the first gather batch (~22s), so the bar sat on
+      // "Starting…" that whole time even though /plan itself is ~185ms.
+      _emitFc();
+      // GATHERS FIRST (streamed): the FC-needed gathers used to be solved inside
+      // /plan, which blocked ~50s with no progress. Now /plan returns instantly
+      // and we solve the gathers HERE, ONE KEY AT A TIME, BEFORE the craft phase
+      // — so the bar climbs through the gather solve (a single key still solves
+      // all of that item's drop activities, so a multi-activity item like wood
+      // scrap can take a while, but the bar moves after each key instead of
+      // waiting for a batch of 4). The craft phase then pins the just-solved
+      // gathers via /gather-reuse. Best-effort: a key error just leaves that
+      // gather for FC's own solve (unchanged fallback).
+      const _candKeys = (_plan && Array.isArray(_plan.candidate_keys)) ? _plan.candidate_keys : [];
+      // ===== OVERLAP PIPELINE (preferred) =====
+      // Try the dependency-aware gather->craft pipeline first: one pool, no
+      // wall — each craft is released the moment ITS gathers finish, so crafts
+      // run through the slow gather tail instead of idling behind it. On ANY
+      // failure/incompleteness _ranOverlap stays false and the proven
+      // two-phase path below runs instead (a clean re-solve, same server
+      // state). Gathers now fan ACROSS ALL CORES (sharded pass) AND crafts
+      // overlap the gather tail (released per-slug as each material fully
+      // solves). Kill-switch: window._FC_OVERLAP = false.
+      let _fcResult = null;
+      let _ranOverlap = false;
+      if (_candKeys.length && (typeof window === 'undefined' || window._FC_OVERLAP !== false)) {
+        try {
+          _ranOverlap = await runFcPipelineOverlap(
+            fcPayload, _candKeys,
+            { rp, runId, session: payload.session, slugCounts: (_plan && _plan.slug_counts) || {} },
+            (cd, ct) => { _fcDone = cd || 0; if (_fcTotPlanned === null) _fcTot = ct || 0; _emitFc(); },
+            (tiAbs) => { _tiDone = Math.min(tiAbs || 0, _tiMissing); _emitFc(); });
+        } catch (e) { console.error(tag, 'fc overlap threw; two-phase fallback:', e); _ranOverlap = false; }
+      }
+      if (_ranOverlap) {
+        _fcResult = { items: [], gather_scope_keys: [] };
+        console.log(tag, 'fastest_craft: overlap pipeline ran');
+      }
+      if (!_ranOverlap) {
+      // FALLBACK (proven path): solve gathers one key at a time on the SERVER
+      // endpoint. Single-core (one Python process), but always correct. Used
+      // when the parallel pool pass below is unavailable or errors.
+      const _runGatherServerLoop = async () => {
+        for (let i = 0; i < _candKeys.length; i += 1) {
+          const _batch = _candKeys.slice(i, i + 1);
+          const _bt0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+          try {
+            const _gp = await _postJsonWithRetry('/api/fastest-craft/generate-gathers', { keys: _batch });
+            const _gj = await _gp.json();
+            const _n = (_gj && _gj.generated) || 0;
+            if (_n) { _tiDone = Math.min(_tiDone + _n, _tiMissing); _emitFc(); }
+            const _ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - _bt0);
+            try { relayLines.push('[fc-gather] ' + _batch.join(',') + ' -> +' + _n + ' in ' + _ms + 'ms'); } catch (_) { /* noop */ }
+          } catch (e) { console.error(tag, 'fastest_craft gather key failed (FC will self-solve):', e); }
+        }
+      };
+      // PARALLEL gather pool: solve the FC-needed gathers as a scoped
+      // target_items pass across the SAME Pyodide worker pool the crafts use —
+      // true multi-core (Web Workers each have their own Python, no shared GIL),
+      // so the gather phase finally uses all cores instead of one. Reuses the
+      // proven stats-report worker task + /local-scope persistence;
+      // build_target_items_jobs already narrows to target_item_slugs. On ANY
+      // error it returns false and we fall back to the server loop, so a bug
+      // here can never leave a gather unsolved (crafts also self-solve as a
+      // final backstop).
+      const _runGatherPool = async () => {
+        const _slugs = Array.from(new Set(_candKeys.map((k) => {
+          const p = String(k).split('::'); return (p[2] || '').replace(/_\(fine\)$/, '');
+        }).filter(Boolean)));
+        // Candidate GROUPS (parts[1]): 'log','other','plank', etc. Needed to
+        // actually scope the solve — see _gParams below.
+        const _candGroups = Array.from(new Set(_candKeys.map((k) => String(k).split('::')[1]).filter(Boolean)));
+        if (!_slugs.length || !_candGroups.length) return false;
+        const _pool = _getStatsWorkers(_statsWorkerCount());
+        if (!_pool || !_pool.length) return false;
+        try {
+          await _prewarmWorker(_pool[0], 'g0');
+          if (_pool.length > 1) await Promise.all(_pool.slice(1).map((w, i) => _prewarmWorker(w, 'g' + (i + 1))));
+        } catch (_) { return false; }
+        const _gParams = Object.assign({}, rp, {
+          categories: ['target_items'],
+          // SCOPE to exactly the candidate gathers (else the pass solves the
+          // WHOLE target-items catalog — the 72-weird-items bug):
+          //  • target_categories  -> driver drops every non-candidate GROUP.
+          //  • target_item_groups -> marks those groups "governed" so the
+          //                          narrowing block runs (it is a no-op unless
+          //                          BOTH groups AND slugs are set).
+          //  • target_item_slugs  -> keep only these item leaves within them
+          //                          (base slugs; the narrowing strips _(fine)
+          //                          and matches base, include_fine adds fine).
+          target_categories: _candGroups,
+          target_item_groups: _candGroups,
+          target_item_slugs: _slugs,
+          target_item_slug: null,
+          include_fine: true, run_id: runId, fc_gather_tag: true,
+        });
+        // LPT-balance the gather shards (same planner the normal passes use):
+        // compute an authoritative assignment on one worker and broadcast it,
+        // so a slow item (e.g. trash's many activities) is spread across workers
+        // instead of piling on one shard while the rest idle (the 900->100%
+        // ramp-down). null => crc32 fallback split (also gap-free), so a planner
+        // failure degrades to the old behaviour, never to a wrong result.
+        let _gAssign = null;
+        try {
+          const _gpl = await planStatsAssignment(_pool[0], _pool.length, _gParams, []);
+          _gAssign = (_gpl && _gpl.assignment) ? _gpl.assignment : null;
+        } catch (_) { _gAssign = null; }
+        const _shardDone = new Array(_pool.length).fill(0);
+        let _anyErr = false;
+        const _runShardOnce = (worker, k) => new Promise((resolve) => {
+          const subId = baseId + '_fcgath_s' + k;
+          const WD = 180000; let settled = false; let wd = null;
+          const fin = (err) => {
+            if (settled) return; settled = true; clearTimeout(wd);
+            worker.removeEventListener('message', onMsg);
+            if (err) _anyErr = true;
+            resolve();
+          };
+          const arm = () => { clearTimeout(wd); wd = setTimeout(() => { try { worker.terminate(); } catch (_) { /* ignore */ } fin('timeout'); }, WD); };
+          function onMsg(ev) {
+            arm();
+            const m = ev.data || {};
+            if (m.type === 'log') { if (m.stream === 'stderr') console.error(tag, m.line); else console.log(tag, m.line); return; }
+            if (m.type === 'ready') return;
+            if (m.id && m.id !== subId) return;
+            if (m.type === 'progress') { _shardDone[k] = m.done || 0; _tiDone = Math.min(_shardDone.reduce((a, b) => a + b, 0), _tiMissing); _emitFc(); return; }
+            if (m.type === 'result') { fin(null); }
+            else if (m.type === 'error') { console.error(tag, 'fc gather shard ' + k + ':', m.error); fin(m.error || 'error'); }
+          }
+          worker.addEventListener('message', onMsg);
+          worker.onerror = () => { console.error(tag, 'fc gather shard ' + k + ' crashed'); fin('crash'); };
+          arm();
+          worker.postMessage({
+            id: subId, task: 'stats-report',
+            shard_index: k, shard_count: _pool.length, max_jobs: 0,
+            run_params: _gParams, session: payload.session,
+            assignment: _gAssign, completed: [],
+          });
+        });
+        const _gt0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        await Promise.all(_pool.map((w, k) => _runShardOnce(w, k)));
+        const _gms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - _gt0);
+        try { relayLines.push('[fc-gather-pool] ' + _slugs.length + ' item(s) across ' + _pool.length + ' worker(s) in ' + _gms + 'ms err=' + _anyErr); } catch (_) { /* noop */ }
+        return !_anyErr;
+      };
+      if (_candKeys.length) {
+        let _pooled = false;
+        try { _pooled = await _runGatherPool(); }
+        catch (e) { console.error(tag, 'fc gather pool threw; server fallback:', e); _pooled = false; }
+        if (!_pooled) {
+          console.log(tag, 'fastest_craft gathers: pool unavailable/errored -> server loop');
+          await _runGatherServerLoop();
+        } else {
+          console.log(tag, 'fastest_craft gathers: solved across the worker pool');
+        }
+        _emitFc();
+      }
       // fc-preopt A: fetch the native target-items gather-steps map so FC pins
       // its gather leaves to the SAME number the Fastest Target Items report
-      // shows (the two gather formulas otherwise diverge). Best-effort — on
-      // failure FC falls back to its own gather solve, unchanged.
+      // shows (the two gather formulas otherwise diverge). Now populated by the
+      // gather phase above. Best-effort — on failure FC falls back to its own
+      // gather solve, unchanged.
       try {
         const _gr = await fetch('/api/fastest-craft/gather-reuse').then(r => (r.ok ? r.json() : null));
         if (_gr && _gr.ok && _gr.gather_reuse && Object.keys(_gr.gather_reuse).length) {
@@ -945,21 +1482,28 @@ export function runStatsReportLocal(payload, onProgress) {
         ? ('plan todo=' + (_plan.todo_refs || []).length + ' fresh=' + (_plan.fresh_refs || []).length
            + ' denom=' + _plan.denominator + ' (fc=' + (_plan.fc_todo_cells || 0) + ' + ti=' + _tiMissing + ')')
         : 'no plan — solving all (chips=' + (_selIds.length || 'all') + ')'));
-      // Honest cumulative bar: regular + FC-todo cells + target-items-missing.
-      // _tiDone climbs from the generation POST responses (clamped to the
-      // budget), then snaps to full once generation completes.
-      let _fcDone = 0, _fcTot = _fcTotPlanned || 0, _tiDone = 0;
-      const _emitFc = () => {
-        try { if (onProgress) onProgress(_regDone + _fcDone + _tiDone, _regTotal + _fcTot + _tiMissing); } catch (_) { /* ignore */ }
-      };
-      let _fcResult = null;
+      // Try the base-once + tails-fanned quality split first (fills all cores,
+      // no base re-solve waste). On ANY failure/incompleteness fall back to the
+      // proven per-item sharded runFcPhase — the quality split persists per item
+      // idempotently, so a fallback re-solve just overwrites with the same rows.
+      let _qsOk = false;
       try {
-        _fcResult = await runFcPhase(fcPayload,
-          (fcDone, fcTotal) => { _fcDone = fcDone || 0; if (_fcTotPlanned === null) _fcTot = fcTotal || 0; _emitFc(); },
-          (generated) => { _tiDone = Math.min(_tiDone + (generated || 0), _tiMissing); _emitFc(); });
-      } catch (e) {
-        console.error(tag, 'fastest_craft phase threw:', e);
+        _qsOk = await runFcPhaseQualitySplit(fcPayload,
+          (fcDone, fcTotal) => { _fcDone = fcDone || 0; if (_fcTotPlanned === null) _fcTot = fcTotal || 0; _emitFc(); });
+      } catch (e) { console.error(tag, 'fc quality-split threw; falling back:', e); _qsOk = false; }
+      if (_qsOk) {
+        _fcResult = { items: [], gather_scope_keys: [] };  // already persisted per item
+        console.log(tag, 'fastest_craft: quality-split scheduler ran');
+      } else {
+        try {
+          _fcResult = await runFcPhase(fcPayload,
+            (fcDone, fcTotal) => { _fcDone = fcDone || 0; if (_fcTotPlanned === null) _fcTot = fcTotal || 0; _emitFc(); },
+            (generated) => { _tiDone = Math.min(_tiDone + (generated || 0), _tiMissing); _emitFc(); });
+        } catch (e) {
+          console.error(tag, 'fastest_craft phase threw:', e);
+        }
       }
+      }  // end two-phase fallback (!_ranOverlap)
       const _fcItems = (_fcResult && _fcResult.items) || [];
       // Drive end-of-run generation from the plan's static ALL-routes candidate
       // set when available, so every reused target item is copy-forwarded into

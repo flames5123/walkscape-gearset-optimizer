@@ -1,0 +1,21 @@
+{
+  "id": "crown_of_cinders",
+  "name": "Crown of Cinders",
+  "keywords": [
+    "desert"
+  ],
+  "faction": "wrentmark",
+  "subFactions": [],
+  "activityList": [
+    "mine_silver_ore",
+    "mine_gold_ore",
+    "mine_crystal_coal",
+    "mine_adamant_ore",
+    "mine_violite_ore",
+    "emergency_desert_escape"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/crown_of_cinders.png"
+}

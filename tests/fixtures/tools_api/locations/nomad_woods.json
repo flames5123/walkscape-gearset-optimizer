@@ -1,0 +1,20 @@
+{
+  "id": "nomad_woods",
+  "name": "Nomad Woods",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "cut_birch_trees",
+    "cut_spruce_trees",
+    "cut_oak_trees",
+    "bear_hunting",
+    "squirrel_hunting"
+  ],
+  "serviceList": [],
+  "buildingList": [
+    "woodcutters_cabin"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/forest_white.png"
+}

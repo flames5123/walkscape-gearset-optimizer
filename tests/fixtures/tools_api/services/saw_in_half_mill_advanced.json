@@ -1,0 +1,191 @@
+{
+  "id": "saw_in_half_mill_advanced",
+  "name": "Saw-in-half mill (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "sawmill"
+  ],
+  "relatedSkills": [
+    "carpentry"
+  ],
+  "requirements": [
+    {
+      "type": "gameData",
+      "name": "requirements.singulars.factionReputations.halflingRebelsReputation",
+      "opposite": false,
+      "requirement": {
+        "gameDataId": "halflingRebelsReputation",
+        "data": "{\"double\":\"5.0\"}"
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "id": "f12673dc-8785-41b9-9ca4-1876921432c5",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleRewards.whileMainSkill.text",
+      "text": "<stat s=\"doubleRewards\"/> while <supp k=\"skill\"/>",
+      "statText": "Double rewards",
+      "skillText": "",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "gameData",
+          "name": "requirements.singulars.factionReputations.halflingRebelsReputation",
+          "opposite": false,
+          "requirement": {
+            "gameDataId": "halflingRebelsReputation",
+            "data": "{\"double\":\"5.0\"}"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_rewards",
+          "name": "Double rewards",
+          "type": "doubleRewards",
+          "isPercent": true,
+          "value": 0.01,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "9434a909-07f2-4640-9b91-029baf457120",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleAction.whileMainSkill.text",
+      "text": "<stat s=\"doubleAction\"/> while <supp k=\"skill\"/>",
+      "statText": "Double action",
+      "skillText": "",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "gameData",
+          "name": "requirements.singulars.factionReputations.halflingRebelsReputation",
+          "opposite": false,
+          "requirement": {
+            "gameDataId": "halflingRebelsReputation",
+            "data": "{\"double\":\"10.0\"}"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_action",
+          "name": "Double action",
+          "type": "doubleAction",
+          "isPercent": true,
+          "value": 0.01,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "332fca13-8a80-480f-9cae-cb669a56c6d3",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleRewards.whileMainSkill.text",
+      "text": "<stat s=\"doubleRewards\"/> while <supp k=\"skill\"/>",
+      "statText": "Double rewards",
+      "skillText": "",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "gameData",
+          "name": "requirements.singulars.factionReputations.halflingRebelsReputation",
+          "opposite": false,
+          "requirement": {
+            "gameDataId": "halflingRebelsReputation",
+            "data": "{\"double\":\"20.0\"}"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_rewards",
+          "name": "Double rewards",
+          "type": "doubleRewards",
+          "isPercent": true,
+          "value": 0.02,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "280d4c6e-4a99-4daf-bf17-a6094f12a3c4",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleAction.whileMainSkill.text",
+      "text": "<stat s=\"doubleAction\"/> while <supp k=\"skill\"/>",
+      "statText": "Double action",
+      "skillText": "",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "gameData",
+          "name": "requirements.singulars.factionReputations.halflingRebelsReputation",
+          "opposite": false,
+          "requirement": {
+            "gameDataId": "halflingRebelsReputation",
+            "data": "{\"double\":\"30.0\"}"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_action",
+          "name": "Double action",
+          "type": "doubleAction",
+          "isPercent": true,
+          "value": 0.02,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "42cfde5b-5cf9-4858-a55b-bb3c61889083",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleRewards.whileMainSkill.text",
+      "text": "<stat s=\"doubleRewards\"/> while <supp k=\"skill\"/>",
+      "statText": "Double rewards",
+      "skillText": "",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "gameData",
+          "name": "requirements.singulars.factionReputations.halflingRebelsReputation",
+          "opposite": false,
+          "requirement": {
+            "gameDataId": "halflingRebelsReputation",
+            "data": "{\"double\":\"45.0\"}"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_rewards",
+          "name": "Double rewards",
+          "type": "doubleRewards",
+          "isPercent": true,
+          "value": 0.03,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/sawmill_halfling.png"
+}

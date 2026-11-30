@@ -111,9 +111,14 @@ class GenericActivityInfo:
         steps_with_flat = steps_with_pct + flat
         steps_per_single_action = max(math.ceil(steps_with_flat), 10)
 
-        expected_paid_actions = 1.0 / (1 + da)
+        # DA and DR each cap at 100% (1.0) — excess is wasted (game rule, like
+        # the WE max cap). The double_action_pct/double_rewards_pct display
+        # below keeps the raw total; only the step/reward effect saturates.
+        capped_da = min(da, 1.0)
+        capped_dr = min(dr, 1.0)
+        expected_paid_actions = 1.0 / (1 + capped_da)
         expected_steps_per_action = expected_paid_actions * steps_per_single_action
-        rewards_per_completion = (1 + dr) * (1 + da)
+        rewards_per_completion = (1 + capped_dr) * (1 + capped_da)
         steps_per_reward_roll = steps_per_single_action / rewards_per_completion
 
         primary_xp_per_action = (self.base_xp * (1.0 + bonus_xp_pct)) + bonus_xp_add

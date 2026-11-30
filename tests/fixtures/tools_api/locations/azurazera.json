@@ -1,0 +1,28 @@
+{
+  "id": "azurazera",
+  "name": "Azurazera",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "lake_fishing",
+    "soup_kitchen_volunteering",
+    "cleaning_the_holy_fountain",
+    "bird_feeding"
+  ],
+  "serviceList": [
+    "alight_kitchen_basic",
+    "wardrobe",
+    "basic_loom"
+  ],
+  "buildingList": [
+    "cold_storage_of_commitment",
+    "temple_of_azurazera",
+    "polar_pruning",
+    "tundra_trends"
+  ],
+  "jobBoards": [
+    "azurazera_job_board"
+  ],
+  "icon": "assets/icons/locations/castle_white.png"
+}

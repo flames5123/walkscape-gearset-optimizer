@@ -1,0 +1,16 @@
+{
+  "id": "tendon_wet_fields",
+  "name": "Tendon Wet Fields",
+  "keywords": [],
+  "faction": "wallisia",
+  "subFactions": [],
+  "activityList": [
+    "flooded_field_scavenging",
+    "flooded_river_fishing_rod",
+    "box_trapping"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/marsh_green.png"
+}

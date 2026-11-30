@@ -1,0 +1,80 @@
+{
+  "id": "heatstroke_metalworks_advanced",
+  "name": "Heatstroke Metalworks (Advanced)",
+  "tier": "advanced",
+  "serviceType": "crafting",
+  "keywords": [
+    "forge"
+  ],
+  "relatedSkills": [
+    "smithing"
+  ],
+  "requirements": [],
+  "attributes": [
+    {
+      "id": "3f212e16-a240-4070-b899-172a9a2a8918",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.workEfficiency.whileMainSkill.text",
+      "text": "<stat s=\"workEfficiency\"/> while <supp k=\"skill\"/>",
+      "statText": "Work efficiency",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "work_efficiency",
+          "name": "Work efficiency",
+          "type": "workEfficiency",
+          "isPercent": true,
+          "value": 0.1,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    },
+    {
+      "id": "e22384f4-f198-4c2b-abeb-73cd9190c535",
+      "customIcon": "",
+      "customTextLocalizationKey": "",
+      "customText": "",
+      "textLocalizationKey": "attributes.singulars.skilling.doubleRewards.whileMainSkill.text",
+      "text": "<stat s=\"doubleRewards\"/> while <supp k=\"skill\"/>",
+      "statText": "Double action",
+      "skillText": "Smithing",
+      "tables": null,
+      "requirements": [
+        {
+          "type": "mainSkill",
+          "name": "",
+          "opposite": false,
+          "requirement": {
+            "skill": "smithing"
+          }
+        }
+      ],
+      "stats": [
+        {
+          "stat": "double_action",
+          "name": "Double action",
+          "type": "doubleAction",
+          "isPercent": true,
+          "value": 0.02,
+          "isNegative": false,
+          "isMultiplicative": true
+        }
+      ]
+    }
+  ],
+  "icon": "assets/icons/services/heatstroke_metalworks.png"
+}

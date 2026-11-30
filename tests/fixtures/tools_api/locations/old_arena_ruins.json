@@ -1,0 +1,18 @@
+{
+  "id": "old_arena_ruins",
+  "name": "Old Arena Ruins",
+  "keywords": [],
+  "faction": "grand_duchy_of_trellin_erdwise",
+  "subFactions": [
+    "erdwise"
+  ],
+  "activityList": [
+    "magnet_fishing",
+    "kayaking",
+    "lizard_hunting"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/arena_green.png"
+}

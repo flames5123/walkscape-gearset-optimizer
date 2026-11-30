@@ -1677,13 +1677,14 @@ function initializeModals() {
 
     // Global crafting tree opener — reusable from anywhere
     window._openCraftingTreeGlobal = function (itemId, opts) {
-        // opts (optional): { quality, quantity, useFine } — a one-shot preset
-        // ported from a Fastest Craft row / Job Board item so the tree opens at
-        // that quality, quantity + fine mode.
-        const _preset = (opts && (opts.quality || opts.quantity != null || opts.useFine != null))
+        // opts (optional): { quality, quantity, useFine, useBanked } — a
+        // one-shot preset ported from a Fastest Craft row / Job Board item so
+        // the tree opens at that quality, quantity, fine mode + banked toggle.
+        const _preset = (opts && (opts.quality || opts.quantity != null || opts.useFine != null || opts.useBanked != null))
             ? { target_quality: opts.quality || undefined,
                 target_quantity: (opts.quantity != null ? opts.quantity : undefined),
-                use_fine: (opts.useFine != null ? !!opts.useFine : undefined) }
+                use_fine: (opts.useFine != null ? !!opts.useFine : undefined),
+                use_owned_quantities: (opts.useBanked != null ? !!opts.useBanked : undefined) }
             : null;
         _ctImportWithRetry().then(({ default: CraftingTreeView }) => {
             let $container = $('#crafting-tree-container');

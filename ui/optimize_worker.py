@@ -1933,18 +1933,6 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
         if isinstance(base, CraftedItem):
             crafted_base_by_name[base.name] = base
 
-    # Map: base item name → {quality rank: owned qty}
-    owned_qty_by_base_rank = {}
-    for owned_item_obj, qty in character.items.items():
-        if qty <= 0:
-            continue
-        for oq_name, oq_attr in quality_attr_for_name.items():
-            if f'({oq_name})' in getattr(owned_item_obj, 'name', ''):
-                obase_name = owned_item_obj.name.replace(f' ({oq_name})', '').strip()
-                by_rank = owned_qty_by_base_rank.setdefault(obase_name, {})
-                orank = quality_rank.get(oq_attr, -1)
-                by_rank[orank] = by_rank.get(orank, 0) + qty
-
     # Map: id(base CraftedItem) → best owned quality rank (0-5)
     owned_crafted_best_rank = {}
     for owned_item, qty in character.items.items():
@@ -2415,9 +2403,18 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                     if base is not None:
                         candidate_rank = quality_rank.get(q_attr, -1)
                         # Build the set of ranks the user actually owns for this base item
-                        _owned_by_rank = owned_qty_by_base_rank.get(base_name, {})
-                        owned_ranks_for_base = set(_owned_by_rank)
-                        owned_qty_this_quality = _owned_by_rank.get(candidate_rank, 0)
+                        owned_ranks_for_base = set()
+                        owned_qty_this_quality = 0
+                        for owned_item_obj, qty in character.items.items():
+                            if qty <= 0:
+                                continue
+                            for oq_name, oq_attr in quality_attr_for_name.items():
+                                if f'({oq_name})' in getattr(owned_item_obj, 'name', ''):
+                                    obase_name = owned_item_obj.name.replace(f' ({oq_name})', '').strip()
+                                    if obase_name == base_name:
+                                        owned_ranks_for_base.add(quality_rank.get(oq_attr, -1))
+                                        if quality_rank.get(oq_attr, -1) == candidate_rank:
+                                            owned_qty_this_quality += qty
                         # Skip if user owns this exact quality.
                         # RING EXCEPTION: if the other ring slot has this exact item and the
                         # user owns < 2, suggest acquiring a second copy as an upgrade.
@@ -2633,7 +2630,16 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                         base = crafted_base_by_name.get(base_name)
                         if base is not None:
                             candidate_rank = quality_rank.get(q_attr, -1)
-                            if candidate_rank in owned_qty_by_base_rank.get(base_name, {}):
+                            owned_ranks_for_base = set()
+                            for owned_item_obj, qty in character.items.items():
+                                if qty <= 0:
+                                    continue
+                                for oq_name, oq_attr in quality_attr_for_name.items():
+                                    if f'({oq_name})' in getattr(owned_item_obj, 'name', ''):
+                                        obase_name = owned_item_obj.name.replace(f' ({oq_name})', '').strip()
+                                        if obase_name == base_name:
+                                            owned_ranks_for_base.add(quality_rank.get(oq_attr, -1))
+                            if candidate_rank in owned_ranks_for_base:
                                 is_owned = True
                         break
             
@@ -6363,6 +6369,27 @@ def main():
                 # Consumables in the global settings panel). Same logic
                 # as the activity tree-node path — off by default,
                 # locked items force INCLUDE on regardless.
+                # Equipped pet (column-2) "Use ability" pin — frog-ability bug
+                # ceaf6af8. The standalone recipe/activity paths resolve the
+                # equipped pet with its ability stats merged (line ~5590 /
+                # ~4762), but the crafting_tree_node branch never did, so an
+                # equipped Golden Frog with "Use ability" checked (Lucky Day =
+                # +20 artisan quality_outcome) was never pinned onto a recipe
+                # node — the displayed QO stayed +256 (passive only) while the
+                # real equipped gear is +276. Pin it here, before the
+                # _ct_locked_pet read below, so the ability is applied to this
+                # quality-bearing recipe node. Skill-gated so an artisan-only
+                # ability only pins on artisan (crafting/cooking/...) nodes.
+                _ct_ability_pet = _resolve_equipped_pet_ability_lock(
+                    request.get('equipped_pet'), character_config,
+                    skill=getattr(recipe, 'skill', None))
+                if _ct_ability_pet is not None:
+                    _ct_existing_lock = locked_items.get('pet')
+                    if (_ct_existing_lock is None
+                            or getattr(_ct_existing_lock, 'name', None) == _ct_ability_pet.name):
+                        locked_items['pet'] = _ct_ability_pet
+                        print(f"[ct-worker] Use-ability checked (recipe node): pinning "
+                              f"{_ct_ability_pet.name} with merged ability stats")
                 _ct_locked_consumable = locked_items.get('consumable')
                 _ct_locked_pet = locked_items.get('pet')
                 _ct_include_consumables = optimize_consumables_flag or bool(_ct_locked_consumable)
@@ -7103,6 +7130,22 @@ def main():
                 # consumable / pet items also force INCLUDE on so the
                 # optimizer respects the pin even when the global
                 # toggle is off.
+                # Equipped pet (column-2) "Use ability" pin — frog-ability bug
+                # ceaf6af8 (activity-node counterpart of the recipe fix above).
+                # A globally-scoped equipped-pet ability (e.g. Pixie's
+                # find_collectibles) applies to activity nodes too, so resolve +
+                # pin it here before the _ct_locked_pet read. Skill-gated, so an
+                # artisan-only ability does nothing on a gathering node.
+                _ct_ability_pet = _resolve_equipped_pet_ability_lock(
+                    request.get('equipped_pet'), character_config,
+                    skill=getattr(activity, 'primary_skill', None))
+                if _ct_ability_pet is not None:
+                    _ct_existing_lock = locked_items.get('pet')
+                    if (_ct_existing_lock is None
+                            or getattr(_ct_existing_lock, 'name', None) == _ct_ability_pet.name):
+                        locked_items['pet'] = _ct_ability_pet
+                        print(f"[ct-worker] Use-ability checked (activity node): pinning "
+                              f"{_ct_ability_pet.name} with merged ability stats")
                 _ct_locked_consumable = locked_items.get('consumable')
                 _ct_locked_pet = locked_items.get('pet')
                 _ct_include_consumables = optimize_consumables_flag or bool(_ct_locked_consumable)

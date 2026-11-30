@@ -1,0 +1,21 @@
+{
+  "id": "coldington",
+  "name": "Coldington",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "firewood_making",
+    "hut_jumping",
+    "branch_trimming"
+  ],
+  "serviceList": [
+    "basic_kitchen",
+    "wardrobe"
+  ],
+  "buildingList": [
+    "not_a_shop"
+  ],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/city_white.png"
+}

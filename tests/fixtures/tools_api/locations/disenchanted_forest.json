@@ -1,0 +1,22 @@
+{
+  "id": "disenchanted_forest",
+  "name": "Disenchanted Forest",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [
+    "herberts_guiding_grounds"
+  ],
+  "activityList": [
+    "cut_pine_trees",
+    "cut_birch_trees",
+    "forest_foraging"
+  ],
+  "serviceList": [],
+  "buildingList": [
+    "helpful_herberts_hut"
+  ],
+  "jobBoards": [
+    "herberts_job_board"
+  ],
+  "icon": "assets/icons/locations/forest_white.png"
+}

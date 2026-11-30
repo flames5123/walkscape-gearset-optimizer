@@ -1,0 +1,17 @@
+{
+  "id": "casbrant_fields",
+  "name": "Casbrant Fields",
+  "keywords": [],
+  "faction": "jarvonia",
+  "subFactions": [],
+  "activityList": [
+    "plains_foraging",
+    "cut_spruce_trees",
+    "classic_skiing",
+    "rabbit_tracking"
+  ],
+  "serviceList": [],
+  "buildingList": [],
+  "jobBoards": [],
+  "icon": "assets/icons/locations/plains_white.png"
+}

@@ -1,0 +1,4331 @@
+{
+  "target": "Item.IRON_SICKLE",
+  "description": "Iron Sickle crafted from scratch",
+  "nodes": [
+    {
+      "node_id": "node_8ec22bff6967",
+      "item_id": "Item.IRON_SICKLE",
+      "item_name": "Iron sickle",
+      "icon_path": "/assets/icons/items/equipment/iron_sickle.svg",
+      "parent_id": null,
+      "depth": 0,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Craft an iron sickle",
+          "label": "Craft an iron sickle (Crafting Lv.20)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/crafting.svg"
+        },
+        {
+          "type": "shop",
+          "source_id": "Tool Market Stall",
+          "label": "Tool Market Stall (Granfiddich) \u2014 150 coins",
+          "location": "Granfiddich",
+          "region": "Grand Duchy of Trellin-Erdwise",
+          "price": 150,
+          "currency": "coins",
+          "currency_icon": "/assets/icons/items/coins.svg",
+          "stock": 1,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/coins.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": null,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Craft an iron sickle",
+      "available_services": [
+        {
+          "id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "id": "BASIC_WORKSHOP_FRUSENHOLM",
+          "label": "Basic Workshop (Frusenholm)",
+          "icon": "/assets/icons/services/basic_workshop.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "BASIC_WORKSHOP_HALFLING_CAMPGROUNDS",
+          "label": "Basic Workshop (Halfling Campgrounds)",
+          "icon": "/assets/icons/services/basic_workshop.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "BASIC_WORKSHOP_SALSFIRTH",
+          "label": "Basic Workshop (Salsfirth)",
+          "icon": "/assets/icons/services/basic_workshop.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "CURSED_WORKSHOP_WRAITHWATER",
+          "label": "Cursed Workshop (Wraithwater)",
+          "icon": "/assets/icons/services/cursed_workshop_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "TIDAL_WORKSHOP_VASTALUME",
+          "label": "Tidal Workshop (Vastalume)",
+          "icon": "/assets/icons/services/tidal_workshop_(advanced).svg",
+          "is_spoiler": false
+        }
+      ]
+    },
+    {
+      "node_id": "node_8014973cee24",
+      "item_id": "Material.IRON_BAR",
+      "item_name": "Iron bar",
+      "icon_path": "/assets/icons/items/materials/iron_bar.svg",
+      "parent_id": "node_8ec22bff6967",
+      "depth": 1,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Smelt an iron bar",
+          "label": "Smelt an iron bar (Smithing Lv.20)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/smithing.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Create an iron bar (Scrap)",
+          "label": "Create an iron bar (Scrap) (Smithing Lv.20)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/smithing.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "chest_source": "best",
+          "label": "Crafting chest \u2014 Best (auto)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_activity_id": "Apprentice for Loif",
+          "chest_source": "activity",
+          "label": "Crafting chest from Apprentice for Loif",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_activity_id": "Ice sculpting",
+          "chest_source": "activity",
+          "label": "Crafting chest from Ice sculpting",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_activity_id": "Tinkering",
+          "chest_source": "activity",
+          "label": "Crafting chest from Tinkering",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_activity_id": "Underwater basket weaving",
+          "chest_source": "activity",
+          "label": "Crafting chest from Underwater basket weaving",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a simple bowstring",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a simple bowstring (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Make a basic hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Make a basic hatchet (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Make a basic pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Make a basic pickaxe (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Make a basic sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Make a basic sickle (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Spin flax into twine",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Spin flax into twine (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a copper hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a copper hatchet (Crafting Lv.2)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a copper pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a copper pickaxe (Crafting Lv.2)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a copper sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a copper sickle (Crafting Lv.2)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Weave a basic fishing net",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Weave a basic fishing net (Crafting Lv.2)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a basic fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a basic fishing rod (Crafting Lv.4)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bag of rocks",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bag of rocks (Crafting Lv.5)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze hatchet (Crafting Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze pickaxe (Crafting Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a pine fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a pine fishing rod (Crafting Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Upcycle trash",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Upcycle trash (Crafting Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze wrench",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze wrench (Crafting Lv.11)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze hammer",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze hammer (Crafting Lv.12)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze pan",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze pan (Crafting Lv.12)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze saw",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze saw (Crafting Lv.12)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a wanderlust walking stick",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a wanderlust walking stick (Crafting Lv.12)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze chisel",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze chisel (Crafting Lv.14)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Weave a large fishing net",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Weave a large fishing net (Crafting Lv.15)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a silver sewing needle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a silver sewing needle (Crafting Lv.18)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an iron hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an iron hatchet (Crafting Lv.20)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an iron pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an iron pickaxe (Crafting Lv.20)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an iron sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an iron sickle (Crafting Lv.20)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a fishing spear",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a fishing spear (Crafting Lv.25)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a kelp drift net",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a kelp drift net (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a steel hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a steel hatchet (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a steel pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a steel pickaxe (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a steel sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a steel sickle (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an oak fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an oak fishing rod (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft gem tipped pliers",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft gem tipped pliers (Crafting Lv.33)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a lobster pot",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a lobster pot (Crafting Lv.35)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a jellyfishing net",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a jellyfishing net (Crafting Lv.37)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft kelp twine",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft kelp twine (Crafting Lv.37)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft reinforced bellows",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft reinforced bellows (Crafting Lv.37)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a jade tipped steel pan",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a jade tipped steel pan (Crafting Lv.38)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a tarsilium hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a tarsilium hatchet (Crafting Lv.40)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a tarsilium pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a tarsilium pickaxe (Crafting Lv.40)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a willow fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a willow fishing rod (Crafting Lv.40)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a golden sewing needle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a golden sewing needle (Crafting Lv.41)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a tarsilium hammer",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a tarsilium hammer (Crafting Lv.42)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a tarsilium saw",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a tarsilium saw (Crafting Lv.42)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a topaz tipped chisel",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a topaz tipped chisel (Crafting Lv.44)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a coral fishing spear",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a coral fishing spear (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium hatchet (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium pickaxe (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium sickle (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft hydrilium",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft hydrilium (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium wrench",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium wrench (Crafting Lv.46)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft golden cutting mat",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft golden cutting mat (Crafting Lv.46)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a farganite hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a farganite hatchet (Crafting Lv.50)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a farganite pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a farganite pickaxe (Crafting Lv.50)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft bright camo face paint",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft bright camo face paint (Crafting Lv.51)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium log splitter",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium log splitter (Crafting Lv.52)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium magnet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium magnet (Crafting Lv.54)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a mangrove basket",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a mangrove basket (Crafting Lv.55)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral fishing cagespear",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral fishing cagespear (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral fishing rod (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral hatchet (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral pickaxe (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral sickle (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a strong bowstring",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a strong bowstring (Crafting Lv.55)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral chisel",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral chisel (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral hammer",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral hammer (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral pan",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral pan (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral saw",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral saw (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral sewing needle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral sewing needle (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral wrench",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral wrench (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an adamant hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an adamant hatchet (Crafting Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an adamant pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an adamant pickaxe (Crafting Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft ironweed twine",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft ironweed twine (Crafting Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a violite hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a violite hatchet (Crafting Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a violite pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a violite pickaxe (Crafting Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a violite sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a violite sickle (Crafting Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Smelt an iron bar",
+      "available_services": [
+        {
+          "id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "id": "BASIC_FORGE_BILGEMONT_PORT",
+          "label": "Basic Forge (Bilgemont Port)",
+          "icon": "/assets/icons/services/basic_forge.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "BASIC_FORGE_GRANFIDDICH",
+          "label": "Basic Forge (Granfiddich)",
+          "icon": "/assets/icons/services/basic_forge.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "BASIC_FORGE_KALLAHEIM",
+          "label": "Basic Forge (Kallaheim)",
+          "icon": "/assets/icons/services/basic_forge.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "CURSED_FORGE_WRAITHWATER",
+          "label": "Cursed Forge (Wraithwater)",
+          "icon": "/assets/icons/services/cursed_forge_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "FROZEN_FORGE_WINTER_WAVES_GLACIER",
+          "label": "Frozen Forge (Winter Waves Glacier)",
+          "icon": "/assets/icons/services/frozen_forge_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "HEATSTROKE_METALWORKS_MYRIADIAN_ARC",
+          "label": "Heatstroke Metalworks (Myriadian Arc)",
+          "icon": "/assets/icons/services/heatstroke_metalworks_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "UNDERWATER_FORGE_VASTALUME",
+          "label": "Underwater Forge (Vastalume)",
+          "icon": "/assets/icons/services/underwater_forge_(basic).svg",
+          "is_spoiler": false
+        }
+      ]
+    },
+    {
+      "node_id": "node_b59113caeb0f",
+      "item_id": "Material.IRON_ORE",
+      "item_name": "Iron ore",
+      "icon_path": "/assets/icons/items/materials/iron_ore.svg",
+      "parent_id": "node_8014973cee24",
+      "depth": 2,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Gold panning",
+          "label": "Gold panning (Norsack Plains)",
+          "location": "Norsack Plains",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/mining/gold_panning.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Magnet fishing",
+          "label": "Magnet fishing (Old Arena Ruins)",
+          "location": "Old Arena Ruins",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/fishing/magnet_fishing.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Mine iron ore",
+          "label": "Mine iron ore (Frostbite Mountain)",
+          "location": "Frostbite Mountain",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/mining/mine_iron_ore.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Mountain climbing",
+          "label": "Mountain climbing (Frostbite Mountain)",
+          "location": "Frostbite Mountain",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/agility/mountain_climbing.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "chest_source": "best",
+          "label": "Smithing chest \u2014 Best (auto)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "chest_source": "best",
+          "label": "Mining chest \u2014 Best (auto)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Cave diving",
+          "chest_source": "activity",
+          "label": "Mining chest from Cave diving",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Explore bog bottom",
+          "chest_source": "activity",
+          "label": "Mining chest from Explore bog bottom",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Explore underwater cave",
+          "chest_source": "activity",
+          "label": "Mining chest from Explore underwater cave",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Fossil mining",
+          "chest_source": "activity",
+          "label": "Mining chest from Fossil mining",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Gold panning",
+          "chest_source": "activity",
+          "label": "Mining chest from Gold panning",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine adamant ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine adamant ore",
+          "region": "wrentmark",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine coal",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine coal",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine copper ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine copper ore",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine crystal coal",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine crystal coal",
+          "region": "wrentmark",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine ectoplasm rocks",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine ectoplasm rocks",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine farganite ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine farganite ore",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine gold ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine gold ore",
+          "region": "wrentmark",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine iron ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine iron ore",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine silver ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine silver ore",
+          "region": "wrentmark",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine tarsilium ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine tarsilium ore",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine tarsilium ore (Underwater)",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine tarsilium ore (Underwater)",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine tin ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine tin ore",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine violite ore",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine violite ore",
+          "region": "wrentmark",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Mine volcanic rock",
+          "chest_source": "activity",
+          "label": "Mining chest from Mine volcanic rock",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Spelunking",
+          "chest_source": "activity",
+          "label": "Mining chest from Spelunking",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Stone quarrying",
+          "chest_source": "activity",
+          "label": "Mining chest from Stone quarrying",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Surface copper mining",
+          "chest_source": "activity",
+          "label": "Mining chest from Surface copper mining",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Surface salt mining",
+          "chest_source": "activity",
+          "label": "Mining chest from Surface salt mining",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Surface tin mining",
+          "chest_source": "activity",
+          "label": "Mining chest from Surface tin mining",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "MINING_CHEST",
+          "parent_activity_id": "Underwater aqueduct digging",
+          "chest_source": "activity",
+          "label": "Mining chest from Underwater aqueduct digging",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_activity_id": "Brig repair",
+          "chest_source": "activity",
+          "label": "Smithing chest from Brig repair",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_activity_id": "Flame stoking",
+          "chest_source": "activity",
+          "label": "Smithing chest from Flame stoking",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_activity_id": "Horseshoe making",
+          "chest_source": "activity",
+          "label": "Smithing chest from Horseshoe making",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_activity_id": "Hull repair",
+          "chest_source": "activity",
+          "label": "Smithing chest from Hull repair",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a copper bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a copper bar (Smithing Lv.1)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Create a copper bar (Scrap)",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Create a copper bar (Scrap) (Smithing Lv.1)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a copper shield",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a copper shield (Smithing Lv.3)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a silver bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a silver bar (Smithing Lv.5)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a copper sword",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a copper sword (Smithing Lv.6)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a bronze bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a bronze bar (Smithing Lv.10)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Create a bronze bar (Scrap)",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Create a bronze bar (Scrap) (Smithing Lv.10)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a bronze shield",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a bronze shield (Smithing Lv.13)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a gold bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a gold bar (Smithing Lv.15)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a bronze sword",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a bronze sword (Smithing Lv.16)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt an iron bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt an iron bar (Smithing Lv.20)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Create an iron bar (Scrap)",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Create an iron bar (Scrap) (Smithing Lv.20)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith an iron shield",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith an iron shield (Smithing Lv.23)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith an iron sword",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith an iron sword (Smithing Lv.26)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a steel bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a steel bar (Smithing Lv.30)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Create a steel bar (Scrap)",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Create a steel bar (Scrap) (Smithing Lv.30)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a steel shield",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a steel shield (Smithing Lv.33)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a steel sword",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a steel sword (Smithing Lv.36)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a tarsilium bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a tarsilium bar (Smithing Lv.40)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Create a tarsilium bar (Scrap)",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Create a tarsilium bar (Scrap) (Smithing Lv.40)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith tarsilium-toed boots",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith tarsilium-toed boots (Smithing Lv.41)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a tarsilium shield",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a tarsilium shield (Smithing Lv.43)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Craft tinted woodworking glasses",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Craft tinted woodworking glasses (Smithing Lv.44)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a hydrilium bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a hydrilium bar (Smithing Lv.45)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a hydrilium diving helm",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a hydrilium diving helm (Smithing Lv.45)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a tarsilium sword",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a tarsilium sword (Smithing Lv.46)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith hydrilium diving leggings",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith hydrilium diving leggings (Smithing Lv.46)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a hydrilium diving torso",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a hydrilium diving torso (Smithing Lv.47)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a farganite bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a farganite bar (Smithing Lv.50)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a farganite shield",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a farganite shield (Smithing Lv.53)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt into ectoplasm",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt into ectoplasm (Smithing Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a farganite sword",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a farganite sword (Smithing Lv.56)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smith a gem shield",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smith a gem shield (Smithing Lv.59)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt an adamant bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt an adamant bar (Smithing Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "SMITHING_CHEST",
+          "parent_recipe_id": "Smelt a violite bar",
+          "chest_source": "recipe",
+          "label": "Smithing chest from Smelt a violite bar (Smithing Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 2,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": true,
+      "underlying_source_type": "activity",
+      "underlying_source_id": "Gold panning"
+    },
+    {
+      "node_id": "node_f1224549191c",
+      "item_id": "Material.SPRUCE_PLANK",
+      "item_name": "Spruce plank",
+      "icon_path": "/assets/icons/items/materials/spruce_plank.svg",
+      "parent_id": "node_8ec22bff6967",
+      "depth": 1,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Cut a spruce plank",
+          "label": "Cut a spruce plank (Carpentry Lv.20)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/carpentry.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Create a spruce plank (Scrap)",
+          "label": "Create a spruce plank (Scrap) (Carpentry Lv.20)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/carpentry.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Box trapping",
+          "label": "Box trapping (Tendon Wet Fields)",
+          "location": "Tendon Wet Fields",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/hunting/box_trapping.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "chest_source": "best",
+          "label": "Crafting chest \u2014 Best (auto)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "chest_source": "best",
+          "label": "Carpentry chest \u2014 Best (auto)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_activity_id": "Brig repair",
+          "chest_source": "activity",
+          "label": "Carpentry chest from Brig repair",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_activity_id": "Hull repair",
+          "chest_source": "activity",
+          "label": "Carpentry chest from Hull repair",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_activity_id": "Ice sculpting",
+          "chest_source": "activity",
+          "label": "Carpentry chest from Ice sculpting",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_activity_id": "Repair the bank",
+          "chest_source": "activity",
+          "label": "Carpentry chest from Repair the bank",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_activity_id": "Sandcastle building",
+          "chest_source": "activity",
+          "label": "Carpentry chest from Sandcastle building",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_activity_id": "Underwater aqueduct construction",
+          "chest_source": "activity",
+          "label": "Carpentry chest from Underwater aqueduct construction",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_activity_id": "Wood carving",
+          "chest_source": "activity",
+          "label": "Carpentry chest from Wood carving",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Craft a birch hunting bow",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Craft a birch hunting bow (Carpentry Lv.1)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a birch plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a birch plank (Carpentry Lv.1)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Make a wooden shield",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Make a wooden shield (Carpentry Lv.1)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Make a wooden sword",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Make a wooden sword (Carpentry Lv.1)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Create a birch plank (Scrap)",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Create a birch plank (Scrap) (Carpentry Lv.1)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Fletch copper arrows",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Fletch copper arrows (Carpentry Lv.2)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a pine plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a pine plank (Carpentry Lv.10)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Create a pine plank (Scrap)",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Create a pine plank (Scrap) (Carpentry Lv.10)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Fletch bronze arrows",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Fletch bronze arrows (Carpentry Lv.12)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Woodwork a pine toolbox",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Woodwork a pine toolbox (Carpentry Lv.12)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a spruce plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a spruce plank (Carpentry Lv.20)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Create a spruce plank (Scrap)",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Create a spruce plank (Scrap) (Carpentry Lv.20)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Craft comfy fishing chair",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Craft comfy fishing chair (Carpentry Lv.22)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Fletch iron arrows",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Fletch iron arrows (Carpentry Lv.22)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Craft an oak hunting bow",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Craft an oak hunting bow (Carpentry Lv.25)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut an oak plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut an oak plank (Carpentry Lv.25)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Create an oak plank (Scrap)",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Create an oak plank (Scrap) (Carpentry Lv.25)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a maple plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a maple plank (Carpentry Lv.30)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Create a maple plank (Scrap)",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Create a maple plank (Scrap) (Carpentry Lv.30)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Fletch steel arrows",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Fletch steel arrows (Carpentry Lv.32)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Craft a boxtrap",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Craft a boxtrap (Carpentry Lv.35)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Craft triple rod rest",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Craft triple rod rest (Carpentry Lv.38)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a teak plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a teak plank (Carpentry Lv.40)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a willow plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a willow plank (Carpentry Lv.40)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Create a teak plank (Scrap)",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Create a teak plank (Scrap) (Carpentry Lv.40)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Create a willow plank (Scrap)",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Create a willow plank (Scrap) (Carpentry Lv.40)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Fletch tarsilium arrows",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Fletch tarsilium arrows (Carpentry Lv.42)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Craft a bamboo hunting bow",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Craft a bamboo hunting bow (Carpentry Lv.45)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a bamboo plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a bamboo plank (Carpentry Lv.45)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a coral plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a coral plank (Carpentry Lv.45)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Woodwork a bamboo toolbox",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Woodwork a bamboo toolbox (Carpentry Lv.47)",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a mangrove plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a mangrove plank (Carpentry Lv.50)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Fletch farganite arrows",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Fletch farganite arrows (Carpentry Lv.52)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Craft a spectral hunting bow",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Craft a spectral hunting bow (Carpentry Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut into ectoplasm",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut into ectoplasm (Carpentry Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CARPENTRY_CHEST",
+          "parent_recipe_id": "Cut a yew plank",
+          "chest_source": "recipe",
+          "label": "Carpentry chest from Cut a yew plank (Carpentry Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_activity_id": "Apprentice for Loif",
+          "chest_source": "activity",
+          "label": "Crafting chest from Apprentice for Loif",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_activity_id": "Ice sculpting",
+          "chest_source": "activity",
+          "label": "Crafting chest from Ice sculpting",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_activity_id": "Tinkering",
+          "chest_source": "activity",
+          "label": "Crafting chest from Tinkering",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_activity_id": "Underwater basket weaving",
+          "chest_source": "activity",
+          "label": "Crafting chest from Underwater basket weaving",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a simple bowstring",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a simple bowstring (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Make a basic hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Make a basic hatchet (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Make a basic pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Make a basic pickaxe (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Make a basic sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Make a basic sickle (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Spin flax into twine",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Spin flax into twine (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a copper hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a copper hatchet (Crafting Lv.2)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a copper pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a copper pickaxe (Crafting Lv.2)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a copper sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a copper sickle (Crafting Lv.2)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Weave a basic fishing net",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Weave a basic fishing net (Crafting Lv.2)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a basic fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a basic fishing rod (Crafting Lv.4)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bag of rocks",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bag of rocks (Crafting Lv.5)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze hatchet (Crafting Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze pickaxe (Crafting Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a pine fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a pine fishing rod (Crafting Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Upcycle trash",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Upcycle trash (Crafting Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze wrench",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze wrench (Crafting Lv.11)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze hammer",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze hammer (Crafting Lv.12)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze pan",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze pan (Crafting Lv.12)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze saw",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze saw (Crafting Lv.12)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a wanderlust walking stick",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a wanderlust walking stick (Crafting Lv.12)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a bronze chisel",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a bronze chisel (Crafting Lv.14)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Weave a large fishing net",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Weave a large fishing net (Crafting Lv.15)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a silver sewing needle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a silver sewing needle (Crafting Lv.18)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an iron hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an iron hatchet (Crafting Lv.20)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an iron pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an iron pickaxe (Crafting Lv.20)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an iron sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an iron sickle (Crafting Lv.20)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a fishing spear",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a fishing spear (Crafting Lv.25)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a kelp drift net",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a kelp drift net (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a steel hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a steel hatchet (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a steel pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a steel pickaxe (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a steel sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a steel sickle (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an oak fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an oak fishing rod (Crafting Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft gem tipped pliers",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft gem tipped pliers (Crafting Lv.33)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a lobster pot",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a lobster pot (Crafting Lv.35)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a jellyfishing net",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a jellyfishing net (Crafting Lv.37)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft kelp twine",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft kelp twine (Crafting Lv.37)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft reinforced bellows",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft reinforced bellows (Crafting Lv.37)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a jade tipped steel pan",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a jade tipped steel pan (Crafting Lv.38)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a tarsilium hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a tarsilium hatchet (Crafting Lv.40)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a tarsilium pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a tarsilium pickaxe (Crafting Lv.40)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a willow fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a willow fishing rod (Crafting Lv.40)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a golden sewing needle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a golden sewing needle (Crafting Lv.41)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a tarsilium hammer",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a tarsilium hammer (Crafting Lv.42)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a tarsilium saw",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a tarsilium saw (Crafting Lv.42)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a topaz tipped chisel",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a topaz tipped chisel (Crafting Lv.44)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a coral fishing spear",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a coral fishing spear (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium hatchet (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium pickaxe (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium sickle (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft hydrilium",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft hydrilium (Crafting Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium wrench",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium wrench (Crafting Lv.46)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft golden cutting mat",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft golden cutting mat (Crafting Lv.46)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a farganite hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a farganite hatchet (Crafting Lv.50)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a farganite pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a farganite pickaxe (Crafting Lv.50)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft bright camo face paint",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft bright camo face paint (Crafting Lv.51)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium log splitter",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium log splitter (Crafting Lv.52)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a hydrilium magnet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a hydrilium magnet (Crafting Lv.54)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a mangrove basket",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a mangrove basket (Crafting Lv.55)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral fishing cagespear",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral fishing cagespear (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral fishing rod",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral fishing rod (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral hatchet (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral pickaxe (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral sickle (Crafting Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a strong bowstring",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a strong bowstring (Crafting Lv.55)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral chisel",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral chisel (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral hammer",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral hammer (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral pan",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral pan (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral saw",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral saw (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral sewing needle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral sewing needle (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a spectral wrench",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a spectral wrench (Crafting Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an adamant hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an adamant hatchet (Crafting Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft an adamant pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft an adamant pickaxe (Crafting Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft ironweed twine",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft ironweed twine (Crafting Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a violite hatchet",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a violite hatchet (Crafting Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a violite pickaxe",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a violite pickaxe (Crafting Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "CRAFTING_CHEST",
+          "parent_recipe_id": "Craft a violite sickle",
+          "chest_source": "recipe",
+          "label": "Crafting chest from Craft a violite sickle (Crafting Lv.70)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": 1,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Cut a spruce plank",
+      "available_services": [
+        {
+          "id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "id": "BASIC_SAWMILL_EVERHAVEN",
+          "label": "Basic Sawmill (Everhaven)",
+          "icon": "/assets/icons/services/basic_sawmill.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "BASIC_SAWMILL_KALLAHEIM",
+          "label": "Basic Sawmill (Kallaheim)",
+          "icon": "/assets/icons/services/basic_sawmill.svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "CURSED_SAWMILL_WRAITHWATER",
+          "label": "Cursed Sawmill (Wraithwater)",
+          "icon": "/assets/icons/services/cursed_sawmill_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "SAWMILL_OF_BARBANTOK_BARBANTOK",
+          "label": "Sawmill of Barbantok (Barbantok)",
+          "icon": "/assets/icons/services/sawmill_of_barbantok_(basic).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "SAW_IN_HALF_MILL_HALFLING_CAMPGROUNDS",
+          "label": "Saw-in-half mill (Halfling Campgrounds)",
+          "icon": "/assets/icons/services/saw-in-half_mill_(advanced).svg",
+          "is_spoiler": false
+        },
+        {
+          "id": "UNDERWATER_SAWMILL_VASTALUME",
+          "label": "Underwater Sawmill (Vastalume)",
+          "icon": "/assets/icons/services/underwater_sawmill_(basic).svg",
+          "is_spoiler": false
+        }
+      ]
+    },
+    {
+      "node_id": "node_c7070c98d5b5",
+      "item_id": "Material.SPRUCE_LOGS",
+      "item_name": "Spruce logs",
+      "icon_path": "/assets/icons/items/materials/spruce_logs.svg",
+      "parent_id": "node_f1224549191c",
+      "depth": 2,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Cut spruce trees",
+          "label": "Cut spruce trees (Casbrant Fields)",
+          "location": "Casbrant Fields",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/woodcutting/cut_spruce_trees.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Cut spruce trees",
+          "label": "Cut spruce trees (Noiseless Pass)",
+          "location": "Noiseless Pass",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/woodcutting/cut_spruce_trees.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Cut spruce trees",
+          "label": "Cut spruce trees (Nomad Woods)",
+          "location": "Nomad Woods",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/woodcutting/cut_spruce_trees.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "chest_source": "best",
+          "label": "Woodcutting chest \u2014 Best (auto)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Branch trimming",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Branch trimming",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Coral cutting",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Coral cutting",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut bamboo",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut bamboo",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut birch trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut birch trees",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut ectoplasm trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut ectoplasm trees",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut mangrove trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut mangrove trees",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut maple trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut maple trees",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut oak trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut oak trees",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut pine trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut pine trees",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut spruce trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut spruce trees",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut teak trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut teak trees",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut willow trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut willow trees",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Cut yew trees",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Cut yew trees",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Firewood making",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Firewood making",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Kelp foraging",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Kelp foraging",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "WOODCUTTING_CHEST",
+          "parent_activity_id": "Venture into the hideout",
+          "chest_source": "activity",
+          "label": "Woodcutting chest from Venture into the hideout",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 2,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": true,
+      "underlying_source_type": "activity",
+      "underlying_source_id": "Cut spruce trees"
+    },
+    {
+      "node_id": "node_5442455da932",
+      "item_id": "Material.TWINE",
+      "item_name": "Twine",
+      "icon_path": "/assets/icons/items/materials/twine.svg",
+      "parent_id": "node_8ec22bff6967",
+      "depth": 1,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "recipe",
+          "source_id": "Spin flax into twine",
+          "label": "Spin flax into twine (Crafting Lv.1)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/text/skill_icons/crafting.svg"
+        },
+        {
+          "type": "shop",
+          "source_id": "Helpful Herbert's Hut",
+          "label": "Helpful Herbert's Hut (Disenchanted Forest) \u2014 0 coins",
+          "location": "Disenchanted Forest",
+          "region": "Jarvonia",
+          "price": 0,
+          "currency": "coins",
+          "currency_icon": "/assets/icons/items/coins.svg",
+          "stock": 3,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/coins.svg"
+        },
+        {
+          "type": "shop",
+          "source_id": "Kallaheim's Frosty Finds",
+          "label": "Kallaheim's Frosty Finds (Kallaheim) \u2014 7 coins",
+          "location": "Kallaheim",
+          "region": "Jarvonia",
+          "price": 7,
+          "currency": "coins",
+          "currency_icon": "/assets/icons/items/coins.svg",
+          "stock": 10,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/coins.svg"
+        },
+        {
+          "type": "shop",
+          "source_id": "Frosthook Emporium",
+          "label": "Frosthook Emporium (Port Skildar) \u2014 4 coins",
+          "location": "Port Skildar",
+          "region": "Jarvonia",
+          "price": 4,
+          "currency": "coins",
+          "currency_icon": "/assets/icons/items/coins.svg",
+          "stock": 20,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/coins.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 1,
+      "banked_quantity": 0,
+      "material_group_index": 2,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": false,
+      "underlying_source_type": "recipe",
+      "underlying_source_id": "Spin flax into twine",
+      "available_services": [
+        {
+          "id": "__none__",
+          "label": "No service",
+          "icon": ""
+        }
+      ]
+    },
+    {
+      "node_id": "node_964d0f8edabf",
+      "item_id": "Material.FLAX",
+      "item_name": "Flax",
+      "icon_path": "/assets/icons/items/materials/flax.svg",
+      "parent_id": "node_5442455da932",
+      "depth": 2,
+      "source_type": "best",
+      "source_id": "__best__",
+      "parent_activity_id": null,
+      "chest_source": "activity",
+      "parent_recipe_id": null,
+      "available_sources": [
+        {
+          "type": "best",
+          "source_id": "__best__",
+          "label": "Best (auto)",
+          "icon": "/assets/icons/attributes/work_efficiency.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Butterfly catching",
+          "label": "Butterfly catching (Warrenfield)",
+          "location": "Warrenfield",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/foraging/butterfly_catching.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Kayaking",
+          "label": "Kayaking (Old Arena Ruins)",
+          "location": "Old Arena Ruins",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/agility/kayaking.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Plains foraging",
+          "label": "Plains foraging (Casbrant Fields)",
+          "location": "Casbrant Fields",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/foraging/plains_foraging.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Plains foraging",
+          "label": "Plains foraging (Norsack Plains)",
+          "location": "Norsack Plains",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/foraging/plains_foraging.svg"
+        },
+        {
+          "type": "activity",
+          "source_id": "Ridge scrambling",
+          "label": "Ridge scrambling (Black Eye Peak)",
+          "location": "Black Eye Peak",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/activities/agility/ridge_scrambling.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "chest_source": "best",
+          "label": "Tailoring chest \u2014 Best (auto)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "chest_source": "best",
+          "label": "Foraging chest \u2014 Best (auto)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Butterfly catching",
+          "chest_source": "activity",
+          "label": "Foraging chest from Butterfly catching",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Cave diving",
+          "chest_source": "activity",
+          "label": "Foraging chest from Cave diving",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Cliff foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Cliff foraging",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Dragonfly catching",
+          "chest_source": "activity",
+          "label": "Foraging chest from Dragonfly catching",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Erdwise dumpster diving",
+          "chest_source": "activity",
+          "label": "Foraging chest from Erdwise dumpster diving",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Flooded field scavenging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Flooded field scavenging",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Forest foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Forest foraging",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Glacier foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Glacier foraging",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Graveyard foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Graveyard foraging",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Kelp foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Kelp foraging",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Litter looting",
+          "chest_source": "activity",
+          "label": "Foraging chest from Litter looting",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Magnet fishing",
+          "chest_source": "activity",
+          "label": "Foraging chest from Magnet fishing",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Merfolk farm foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Merfolk farm foraging",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Plains foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Plains foraging",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Seashell searching",
+          "chest_source": "activity",
+          "label": "Foraging chest from Seashell searching",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Spring cave foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Spring cave foraging",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Summer cave foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Summer cave foraging",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Swamp foraging",
+          "chest_source": "activity",
+          "label": "Foraging chest from Swamp foraging",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Treasure hunt",
+          "chest_source": "activity",
+          "label": "Foraging chest from Treasure hunt",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Trellin dumpster diving",
+          "chest_source": "activity",
+          "label": "Foraging chest from Trellin dumpster diving",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Venture into the woods",
+          "chest_source": "activity",
+          "label": "Foraging chest from Venture into the woods",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "FORAGING_CHEST",
+          "parent_activity_id": "Wreck diving",
+          "chest_source": "activity",
+          "label": "Foraging chest from Wreck diving",
+          "region": "syrenthia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "RUSTY_CHEST",
+          "parent_activity_id": "Cut birch trees",
+          "chest_source": "activity",
+          "label": "Rusty chest from Cut birch trees",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "RUSTY_CHEST",
+          "parent_activity_id": "Forest foraging",
+          "chest_source": "activity",
+          "label": "Rusty chest from Forest foraging",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "RUSTY_CHEST",
+          "parent_activity_id": "Sandcastle building",
+          "chest_source": "activity",
+          "label": "Rusty chest from Sandcastle building",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "RUSTY_CHEST",
+          "parent_activity_id": "Sea fishing (Net)",
+          "chest_source": "activity",
+          "label": "Rusty chest from Sea fishing (Net)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "RUSTY_CHEST",
+          "parent_activity_id": "Surface copper mining",
+          "chest_source": "activity",
+          "label": "Rusty chest from Surface copper mining",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "RUSTY_CHEST",
+          "parent_activity_id": "Surface salt mining",
+          "chest_source": "activity",
+          "label": "Rusty chest from Surface salt mining",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_activity_id": "Large sail repair",
+          "chest_source": "activity",
+          "label": "Tailoring chest from Large sail repair",
+          "region": "gdte",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_activity_id": "Small sail repair",
+          "chest_source": "activity",
+          "label": "Tailoring chest from Small sail repair",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make linen cloth",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make linen cloth (Tailoring Lv.1)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make a basic leather",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make a basic leather (Tailoring Lv.5)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make tatty handwraps",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make tatty handwraps (Tailoring Lv.6)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make tatty skirt",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make tatty skirt (Tailoring Lv.8)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make a tatty garb",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make a tatty garb (Tailoring Lv.10)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make grassknot mitts",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make grassknot mitts (Tailoring Lv.13)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make grassknot chaps",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make grassknot chaps (Tailoring Lv.15)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make a grassknot tunic",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make a grassknot tunic (Tailoring Lv.17)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make apprentice handwear",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make apprentice handwear (Tailoring Lv.18)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make apprentice breeches",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make apprentice breeches (Tailoring Lv.20)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make an apprentice vest",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make an apprentice vest (Tailoring Lv.22)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make spikescale mitts",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make spikescale mitts (Tailoring Lv.23)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make spikescale chaps",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make spikescale chaps (Tailoring Lv.25)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Tailor a kelp diving mask",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Tailor a kelp diving mask (Tailoring Lv.25)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Tailor kelp diving pants",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Tailor kelp diving pants (Tailoring Lv.26)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make a spikescale tunic",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make a spikescale tunic (Tailoring Lv.27)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Tailor a kelp diving shirt",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Tailor a kelp diving shirt (Tailoring Lv.27)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make shadowquill bracers",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make shadowquill bracers (Tailoring Lv.28)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make shadowquill shorts",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make shadowquill shorts (Tailoring Lv.30)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Craft extra crafty pants",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Craft extra crafty pants (Tailoring Lv.31)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make a shadowquill plastron",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make a shadowquill plastron (Tailoring Lv.32)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make rootweave mitts",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make rootweave mitts (Tailoring Lv.33)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make rootweave chaps",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make rootweave chaps (Tailoring Lv.35)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make a rootweave tunic",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make a rootweave tunic (Tailoring Lv.37)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make journeyman handwear",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make journeyman handwear (Tailoring Lv.38)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make journeyman breeches",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make journeyman breeches (Tailoring Lv.40)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make a journeyman vest",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make a journeyman vest (Tailoring Lv.42)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make aerofibril bracers",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make aerofibril bracers (Tailoring Lv.43)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make aerofibril shorts",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make aerofibril shorts (Tailoring Lv.45)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make an aerofibril plastron",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make an aerofibril plastron (Tailoring Lv.47)",
+          "region": "jarvonia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make an elderhide leather",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make an elderhide leather (Tailoring Lv.50)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make elderhide mitts",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make elderhide mitts (Tailoring Lv.52)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make elderhide chaps",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make elderhide chaps (Tailoring Lv.53)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make an elderhide tunic",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make an elderhide tunic (Tailoring Lv.54)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Weave into ectoplasm",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Weave into ectoplasm (Tailoring Lv.55)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make spectral handwear",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make spectral handwear (Tailoring Lv.56)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make spectral breeches",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make spectral breeches (Tailoring Lv.57)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make a spectral vest",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make a spectral vest (Tailoring Lv.58)",
+          "region": null,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Make tough linen",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Make tough linen (Tailoring Lv.60)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "chest",
+          "source_id": "TAILORING_CHEST",
+          "parent_recipe_id": "Craft an iron chef's hat",
+          "chest_source": "recipe",
+          "label": "Tailoring chest from Craft an iron chef's hat (Tailoring Lv.61)",
+          "region": "wallisia",
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/containers/treasure_chest.svg"
+        },
+        {
+          "type": "shop",
+          "source_id": "Kallaheim's Frosty Finds",
+          "label": "Kallaheim's Frosty Finds (Kallaheim) \u2014 15 coins",
+          "location": "Kallaheim",
+          "region": "Jarvonia",
+          "price": 15,
+          "currency": "coins",
+          "currency_icon": "/assets/icons/items/coins.svg",
+          "stock": 10,
+          "is_spoiler": false,
+          "icon": "/assets/icons/items/coins.svg"
+        },
+        {
+          "type": "bank",
+          "source_id": null,
+          "label": "Bank (already owned)",
+          "icon": "/assets/icons/items/coins.svg"
+        }
+      ],
+      "base_requirement_amount": 2,
+      "banked_quantity": 0,
+      "material_group_index": 0,
+      "material_alternatives": [],
+      "material_group_alternatives": [],
+      "selected_material_group_index": 0,
+      "gear_config": {
+        "mode": "auto",
+        "gearset_id": null,
+        "optimization_targets": [],
+        "optimized_export": null,
+        "optimized_stats": null
+      },
+      "selected_service_id": null,
+      "selected_location_id": null,
+      "selected_pet_id": null,
+      "selected_pet_level": null,
+      "selected_consumable_id": null,
+      "selected_target_item_id": null,
+      "alternatives": [],
+      "metrics": null,
+      "collapsed": true,
+      "underlying_source_type": "activity",
+      "underlying_source_id": "Butterfly catching"
+    }
+  ]
+}

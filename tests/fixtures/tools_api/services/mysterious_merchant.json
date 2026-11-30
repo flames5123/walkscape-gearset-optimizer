@@ -1,0 +1,11 @@
+{
+  "id": "mysterious_merchant",
+  "name": "Mysterious Merchant",
+  "tier": "basic",
+  "serviceType": "mysteriousMerchant",
+  "keywords": [],
+  "relatedSkills": [],
+  "requirements": [],
+  "attributes": [],
+  "icon": "assets/icons/services/mysterious_merchant.png"
+}
