@@ -229,6 +229,8 @@ def _reset_stale_memo():
     # run_id, so cross-run collisions are impossible even if a clear is missed).
     _CHEST_SOLVE_CACHE.clear()
     _TI_SOLVE_CACHE.clear()
+    import optimize_activity_gearsets
+    optimize_activity_gearsets._DROP_RATE_PLANS.clear()
 
 
 def _scoped_owned_bitmap(snapshot, skill, loc, quality_mode, req_kw, conn):

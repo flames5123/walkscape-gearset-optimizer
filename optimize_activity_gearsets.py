@@ -1063,6 +1063,29 @@ def _compute_well_rounded_blend(base_spr, drop_rates, total_stats, metrics, norm
         ratio = max(1e-6, min(1.0, ratio))
         ratios.append(ratio)
     return _geometric_mean(ratios)
+_DROP_RATE_PLANS = []
+
+
+def _drop_rate_plan(activity, location, target_item, character):
+    """The DropRatePlan for activity.get_expected_drop_rate(verbose=True)
+    with total stats that already include collectibles."""
+    for key, plan in _DROP_RATE_PLANS:
+        if (key[0] is activity and key[1] is location and key[2] is character
+                and key[3] is INPUT_ITEM and key[4] == target_item and type(key[4]) is type(target_item)):
+            return plan
+    from util.drop_rate_plan import DropRatePlan
+    # 2026-05-26 (jwbail): total_stats already has collectibles merged
+    # in via aggregate_gearset_stats(include_collectibles=True). Tell
+    # get_expected_drop_rate to skip its internal collectible re-add to
+    # avoid double-counting WE/DA/DR/FMF/CF/etc. Without this, the
+    # stored stats_report coins/1k disagrees with column-3 display by
+    # ~0.45 on activities with many fine drops.
+    plan = DropRatePlan(activity, location=location, target_item=target_item, character=character,
+                        input_item=INPUT_ITEM, include_collectibles_from_character=False)
+    if len(_DROP_RATE_PLANS) >= 8:
+        del _DROP_RATE_PLANS[0]
+    _DROP_RATE_PLANS.append(((activity, location, character, INPUT_ITEM, target_item), plan))
+    return plan
 
 
 def calculate_gearset_metrics(gearset_dict: dict, activity, character, final: bool = False, consumable=None,
@@ -1173,21 +1196,7 @@ def calculate_gearset_metrics(gearset_dict: dict, activity, character, final: bo
     _gxr_target = TARGET_ITEM
     if isinstance(_gxr_target, str) and _gxr_target.startswith('cat:'):
         _gxr_target = None
-    drop_rates, metrics = activity.get_expected_drop_rate(
-        total_stats, 
-        location=location, 
-        target_item=_gxr_target,
-        verbose=True,
-        character=character,
-        input_item=INPUT_ITEM,
-        # 2026-05-26 (jwbail): total_stats already has collectibles merged
-        # in via aggregate_gearset_stats(include_collectibles=True). Tell
-        # get_expected_drop_rate to skip its internal collectible re-add to
-        # avoid double-counting WE/DA/DR/FMF/CF/etc. Without this, the
-        # stored stats_report coins/1k disagrees with column-3 display by
-        # ~0.45 on activities with many fine drops.
-        include_collectibles_from_character=False,
-    )
+    drop_rates, metrics = _drop_rate_plan(activity, location, _gxr_target, character)(total_stats)
 
     # 2026-05-21: inject synthetic coin targets ('cat:coins',
     # 'cat:coins_no_chests') into drop_rates so SORTING_PRIORITY
