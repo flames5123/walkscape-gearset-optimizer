@@ -1669,6 +1669,26 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
     # Sort by name then UUID for deterministic optimizer results regardless of inventory order
     all_items.sort(key=lambda i: (getattr(i, 'name', ''), getattr(i, 'uuid', '')))
     
+    greedy_item_stats = resolved_item_stats(
+        [
+            *all_items,
+            *locked.values(),
+            *(PET_ITEMS or ()),
+            *(CONSUMABLE_ITEMS or ()),
+            *([FORCED_PET] if FORCED_PET is not None else ()),
+            *([consumable] if consumable is not None else ()),
+        ],
+        skill, location, character, activity=activity,
+    )
+    greedy_by_slot = {}
+    greedy_tools = []
+    for _it in all_items:
+        _sl = getattr(_it, 'slot', None)
+        if _sl in ('tools', 'tool'):
+            greedy_tools.append(_it)
+        elif _sl is not None:
+            greedy_by_slot.setdefault(_sl, []).append(_it)
+    
     # Debug: log items available per slot after pruning
     _debug_slots = {}
     for item in all_items:
@@ -1745,10 +1765,7 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
         best_free_item = None  # Best item regardless of keywords
         best_free_metrics = None
         
-        for item in all_items:
-            if not hasattr(item, 'slot') or item.slot != item_slot:
-                continue
-            
+        for item in greedy_by_slot.get(item_slot, ()):
             # Test this item in the slot
             test_gearset = gearset.copy()
             test_gearset[slot] = item
@@ -1757,7 +1774,8 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
             if not is_gearset_valid(test_gearset, character, activity=None, check_requirements=False):
                 continue
             
-            metrics, _ = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable)
+            metrics, _ = calculate_gearset_metrics(
+                test_gearset, activity, character, consumable=consumable, item_stats=greedy_item_stats)
             
             # Check which needed keywords this item has
             item_keywords = {kw for kw in needed_keywords if item_satisfies_required_keyword(item, kw, activity)}
@@ -1822,10 +1840,7 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
         best_free_tool = None
         best_free_metrics = None
         
-        for item in all_items:
-            if not hasattr(item, 'slot') or item.slot not in ('tools', 'tool'):
-                continue
-            
+        for item in greedy_tools:
             # Test this tool
             test_gearset = gearset.copy()
             test_gearset[slot] = item
@@ -1834,7 +1849,8 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
             if not is_gearset_valid(test_gearset, character, activity=None, check_requirements=False):
                 continue
             
-            metrics, _ = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable)
+            metrics, _ = calculate_gearset_metrics(
+                test_gearset, activity, character, consumable=consumable, item_stats=greedy_item_stats)
             
             # Check which needed keywords this item has
             item_keywords = {kw for kw in needed_keywords if item_satisfies_required_keyword(item, kw, activity)}
@@ -1851,7 +1867,8 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
                     _prev_txps = _prev_entry[1].get('total_xp_per_step', 0) if _prev_entry else 'N/A'
                     print(f"  DEBUG GREEDY {slot}: {item.name} SPR={_spr:.4f} prev_best_SPR={_prev_spr} is_new_best={_is_new_best_kw}")
                     print(f"    total_xp_per_step={_txps:.6f} prev_best={_prev_txps}")
-                    _stats_debug = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable)[1]
+                    _stats_debug = calculate_gearset_metrics(
+                        test_gearset, activity, character, consumable=consumable, item_stats=greedy_item_stats)[1]
                     print(f"    WE={_stats_debug.get('work_efficiency',0):.4f} DA={_stats_debug.get('double_action',0):.4f} DR={_stats_debug.get('double_rewards',0):.4f} BXP_add={_stats_debug.get('bonus_xp_add',0):.2f}")
                 for kw in item_keywords:
                     if kw not in best_per_keyword_tool or Sorting.is_better(metrics, best_per_keyword_tool[kw][1], SORTING_PRIORITY):
@@ -1865,7 +1882,8 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
                 _would_be_new_free = best_free_metrics is None or Sorting.is_better(metrics, best_free_metrics, SORTING_PRIORITY)
                 print(f"  DEBUG GREEDY TOOL-KW {slot}: {item.name} kw={item.keywords} item_keywords_matched={item_keywords}")
                 print(f"    SPR={_spr:.4f} total_xp_per_step={_txps:.6f} beats_best_free={_would_be_new_free} (cur_best_free_SPR={_best_free_spr})")
-                _stats_debug = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable)[1]
+                _stats_debug = calculate_gearset_metrics(
+                    test_gearset, activity, character, consumable=consumable, item_stats=greedy_item_stats)[1]
                 print(f"    WE={_stats_debug.get('work_efficiency',0):.4f} DA={_stats_debug.get('double_action',0):.4f} DR={_stats_debug.get('double_rewards',0):.4f} FMF={_stats_debug.get('fine_material_finding',0):.4f} CF={_stats_debug.get('chest_finding',0):.4f}")
             
             # Always track best overall tool
@@ -1891,10 +1909,14 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
                 # optimization paths. More inventory is never worse for the
                 # player even though it is unscored, so this only ever swaps
                 # on an exact objective tie.
-                _cand_inv = (item.get_stats_for_skill(
-                    skill, location=location, character=character) or {}).get('inventory_space', 0) or 0
-                _best_inv = (best_free_tool.get_stats_for_skill(
-                    skill, location=location, character=character) or {}).get('inventory_space', 0) or 0
+                _cs = greedy_item_stats.get(id(item))
+                if _cs is None:
+                    _cs = item.get_stats_for_skill(skill, location=location, character=character) or {}
+                _bs = greedy_item_stats.get(id(best_free_tool))
+                if _bs is None:
+                    _bs = best_free_tool.get_stats_for_skill(skill, location=location, character=character) or {}
+                _cand_inv = _cs.get('inventory_space', 0) or 0
+                _best_inv = _bs.get('inventory_space', 0) or 0
                 if _cand_inv > _best_inv:
                     best_free_metrics = metrics
                     best_free_tool = item
@@ -1953,7 +1975,8 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
             test_gearset = dict(gearset)
             test_gearset[slot] = item
             
-            metrics, _ = calculate_gearset_metrics(test_gearset, activity, character, consumable=item)
+            metrics, _ = calculate_gearset_metrics(
+                test_gearset, activity, character, consumable=item, item_stats=greedy_item_stats)
             
             if best_metrics is None or Sorting.is_better(metrics, best_metrics, SORTING_PRIORITY):
                 best_metrics = metrics
@@ -1962,7 +1985,8 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
         # Also test without consumable — prefer None when metrics are equal
         test_gearset = dict(gearset)
         test_gearset[slot] = None
-        metrics, _ = calculate_gearset_metrics(test_gearset, activity, character, consumable=None)
+        metrics, _ = calculate_gearset_metrics(
+            test_gearset, activity, character, consumable=None, item_stats=greedy_item_stats)
         
         if best_metrics is None or Sorting.is_better(metrics, best_metrics, SORTING_PRIORITY):
             best_item = None
@@ -2013,7 +2037,8 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
             test_gearset = dict(gearset)
             test_gearset[slot] = item
             
-            metrics, total_stats = calculate_gearset_metrics(test_gearset, activity, character)
+            metrics, total_stats = calculate_gearset_metrics(
+                test_gearset, activity, character, item_stats=greedy_item_stats)
             
             if best_metrics is None or Sorting.is_better(metrics, best_metrics, SORTING_PRIORITY):
                 best_metrics = metrics
@@ -2038,7 +2063,8 @@ def get_greedy_initial_solution(activity, character, consumable=None) -> dict:
         if not _pet_keyword_credits:
             test_gearset = dict(gearset)
             test_gearset[slot] = None
-            metrics, _ = calculate_gearset_metrics(test_gearset, activity, character)
+            metrics, _ = calculate_gearset_metrics(
+                test_gearset, activity, character, item_stats=greedy_item_stats)
 
             if best_metrics is None or Sorting.is_better(metrics, best_metrics, SORTING_PRIORITY):
                 best_item = None
@@ -2471,7 +2497,7 @@ def local_search_refine(initial_gearset: dict, activity, character, max_iteratio
                 
                 # Calculate metrics
                 try:
-                    test_metrics, test_stats = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable)
+                    test_metrics, test_stats = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable, item_stats=swap_item_stats)
                     
                     if _debug_this_swap:
                         print(f"    DEBUG: Metrics calculated. SPR: new={test_metrics.get('steps_per_reward_roll', 'N/A'):.4f} cur={current_metrics.get('steps_per_reward_roll', 'N/A'):.4f}")
@@ -2821,7 +2847,7 @@ def local_search_refine(initial_gearset: dict, activity, character, max_iteratio
                             
                             # Calculate metrics
                             try:
-                                test_metrics, test_stats = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable)
+                                test_metrics, test_stats = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable, item_stats=swap_item_stats)
                                 
                                 if is_debug_combo:
                                     print(f"      Metrics calculated successfully")
@@ -3429,7 +3455,7 @@ def local_search_refine(initial_gearset: dict, activity, character, max_iteratio
                 continue
             
             try:
-                test_metrics, test_total_stats = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable)
+                test_metrics, test_total_stats = calculate_gearset_metrics(test_gearset, activity, character, consumable=consumable, item_stats=swap_item_stats)
             except Exception:
                 continue
             
@@ -3489,7 +3515,7 @@ def local_search_refine(initial_gearset: dict, activity, character, max_iteratio
                                 _effective_stat_count(test_gearset, slot))
                 if current_stat_key is None:
                     _cur_metrics, _cur_total_stats = calculate_gearset_metrics(
-                        current_gearset, activity, character, consumable=consumable)
+                        current_gearset, activity, character, consumable=consumable, item_stats=swap_item_stats)
                     current_stat_key = (metric_neutral_utility(_cur_total_stats, we_cap=getattr(activity, 'max_efficiency', None)),
                                         _effective_stat_count(current_gearset, slot))
 
