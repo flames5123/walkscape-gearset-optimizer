@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Tuple, Union
 from util.walkscape_constants import *
 from util.stats_mixin import StatsMixin
 from util.collectibles_utils import calculate_collectible_stats, collectibles_are_static
+from util import shadow
 
 # Import validation functions at module level for performance
 from util.optimization_utils import (
@@ -956,6 +957,205 @@ def encode_gearset(gearset_dict: Dict[str, object]) -> str:
 # ============================================================================
 # GEARSET VALIDATION
 # ============================================================================
+
+_TOOL_SLOTS = tuple(f'tool{i}' for i in range(6))
+_TOOL_SLOT_SET = frozenset(_TOOL_SLOTS)
+
+
+class GearsetValidator:
+    """is_gearset_valid(gearset_dict, character, check_requirements=False)
+    from facts gathered once per item. Holds its items so that no other
+    object can take one of their ids."""
+
+    def __init__(self, character):
+        self.character = character
+        self._facts = {}
+        self._tool_sets = {}
+        validate_uuid_uniqueness([], character)
+
+    def _item_facts(self, item):
+        facts = self._facts.get(id(item))
+        if facts is None:
+            has_uuid = hasattr(item, 'uuid')
+            uuid = item.uuid if has_uuid else None
+            slot = item.slot if hasattr(item, 'slot') else None
+            kind = slot if slot in ('tools', 'ring') else None
+            owned = self.character._uuid_cache.get(uuid, 0) if has_uuid else 0
+            tool_keywords = None
+            if hasattr(item, 'keywords'):
+                tool_keywords = []
+                for keyword in item.keywords:
+                    keyword_lower = keyword.lower()
+                    if keyword_lower in EXCLUDED_TOOL_KEYWORDS:
+                        continue
+                    group = -1
+                    for i, banned in enumerate(BANNED_KEYWORD_GROUPS):
+                        if keyword_lower in banned:
+                            group = i
+                            break
+                    tool_keywords.append((keyword_lower, group))
+            facts = self._facts[id(item)] = (item, has_uuid, uuid, kind, owned, tool_keywords)
+        return facts
+
+    def __call__(self, gearset_dict) -> bool:
+        all_facts = self._facts
+        last = {}
+        counts = {}
+        rings = {}
+        uuid_items = 0
+        for item in gearset_dict.values():
+            if item is None:
+                continue
+            facts = all_facts.get(id(item)) or self._item_facts(item)
+            if not facts[1]:
+                continue
+            uuid = facts[2]
+            uuid_items += 1
+            counts[uuid] = counts.get(uuid, 0) + 1
+            last[uuid] = facts
+            if facts[3] == 'ring':
+                rings[id(item)] = rings.get(id(item), 0) + 1
+        if uuid_items == len(counts):
+            for facts in last.values():
+                if facts[3] == 'ring' and 1 > facts[4]:
+                    return False
+        else:
+            for uuid, count_used in counts.items():
+                facts = last[uuid]
+                if facts[3] == 'ring':
+                    if count_used > facts[4]:
+                        return False
+                elif count_used > 1:
+                    return False
+            for item_id, count_used in rings.items():
+                if count_used > 1 and count_used > max(self.character.items.get(all_facts[item_id][0], 0), 1):
+                    return False
+
+        seen_keywords = set()
+        used_groups = set()
+        for i in range(6):
+            tool = gearset_dict.get(_TOOL_SLOTS[i])
+            if tool is None:
+                continue
+            tool_keywords = (all_facts.get(id(tool)) or self._item_facts(tool))[5]
+            if tool_keywords is None:
+                continue
+            tool_groups = set()
+            for keyword_lower, group in tool_keywords:
+                if group >= 0:
+                    if group in used_groups and group not in tool_groups:
+                        return False
+                    tool_groups.add(group)
+                if keyword_lower in seen_keywords:
+                    return False
+                seen_keywords.add(keyword_lower)
+            used_groups.update(tool_groups)
+        return True
+
+    def swaps_from(self, gearset_dict):
+        """check(slot1, item1, slot2, item2, candidate), equal to calling
+        this validator on candidate: gearset_dict with one or two slots
+        changed (slot2 None for one). Only valid while gearset_dict is
+        unchanged."""
+        if not self(gearset_dict):
+            return lambda slot1, item1, slot2, item2, candidate: self(candidate)
+        check = _SwapCheck(self, gearset_dict)
+        if shadow.ENABLED:
+            def shadowed(slot1, item1, slot2, item2, candidate):
+                result = check(slot1, item1, slot2, item2, candidate)
+                shadow.same("swap validity", result, lambda: self(candidate))
+                return result
+            return shadowed
+        return check
+
+    def _tool_facts(self, facts):
+        found = self._tool_sets.get(id(facts[0]))
+        if found is None:
+            keywords = [keyword for keyword, _ in facts[5]]
+            keyword_set = frozenset(keywords)
+            groups = frozenset(group for _, group in facts[5] if group >= 0)
+            found = self._tool_sets[id(facts[0])] = (len(keyword_set) != len(keywords), keyword_set, groups)
+        return found
+
+
+class _SwapCheck:
+    """A base gearset known to be valid stays valid with new items in one or
+    two slots when no new item shares a uuid with any other item, no new
+    ring is unowned, and no new tool clashes with itself or another tool.
+    Anything sharing a uuid is checked in full."""
+
+    def __init__(self, validator, base):
+        self.validator = validator
+        self.slot_uuids = {}
+        self.uuid_counts = {}
+        self.tools = {}
+        self.tool_conflicts = {}
+        for slot, item in base.items():
+            if item is None:
+                continue
+            facts = validator._item_facts(item)
+            if facts[1]:
+                self.slot_uuids[slot] = facts[2]
+                self.uuid_counts[facts[2]] = self.uuid_counts.get(facts[2], 0) + 1
+        for slot in _TOOL_SLOTS:
+            tool = base.get(slot)
+            if tool is None:
+                continue
+            facts = validator._item_facts(tool)
+            if facts[5] is not None:
+                self.tools[slot] = validator._tool_facts(facts)
+
+    def _conflicting_tools(self, facts):
+        found = self.tool_conflicts.get(id(facts[0]))
+        if found is None:
+            unary_bad, keywords, groups = self.validator._tool_facts(facts)
+            found = self.tool_conflicts[id(facts[0])] = (unary_bad, frozenset(
+                slot for slot, (_, other_keywords, other_groups) in self.tools.items()
+                if keywords & other_keywords or groups & other_groups
+            ))
+        return found
+
+    def __call__(self, slot1, item1, slot2, item2, candidate):
+        validator = self.validator
+        facts_by_id = validator._facts
+        slot_uuids = self.slot_uuids
+        uuid_counts = self.uuid_counts
+        facts1 = facts2 = None
+        if item1 is not None:
+            facts1 = facts_by_id.get(id(item1)) or validator._item_facts(item1)
+            if facts1[1]:
+                uuid = facts1[2]
+                if uuid_counts.get(uuid, 0) - (slot_uuids.get(slot1) == uuid) - (slot_uuids.get(slot2) == uuid) > 0:
+                    return validator(candidate)
+                if facts1[3] == 'ring' and facts1[4] < 1:
+                    return False
+        if item2 is not None:
+            facts2 = facts_by_id.get(id(item2)) or validator._item_facts(item2)
+            if facts2[1]:
+                uuid = facts2[2]
+                if uuid_counts.get(uuid, 0) - (slot_uuids.get(slot1) == uuid) - (slot_uuids.get(slot2) == uuid) > 0:
+                    return validator(candidate)
+                if facts1 is not None and facts1[1] and facts1[2] == uuid:
+                    return validator(candidate)
+                if facts2[3] == 'ring' and facts2[4] < 1:
+                    return False
+        tool1 = facts1 is not None and facts1[5] is not None and slot1 in _TOOL_SLOT_SET
+        tool2 = facts2 is not None and facts2[5] is not None and slot2 in _TOOL_SLOT_SET
+        for is_tool, facts in ((tool1, facts1), (tool2, facts2)):
+            if is_tool:
+                unary_bad, conflicts = self._conflicting_tools(facts)
+                if unary_bad:
+                    return False
+                for slot in conflicts:
+                    if slot != slot1 and slot != slot2:
+                        return False
+        if tool1 and tool2:
+            _, keywords1, groups1 = validator._tool_facts(facts1)
+            _, keywords2, groups2 = validator._tool_facts(facts2)
+            if keywords1 & keywords2 or groups1 & groups2:
+                return False
+        return True
+
 
 def is_gearset_valid(
     gearset_dict: dict,
