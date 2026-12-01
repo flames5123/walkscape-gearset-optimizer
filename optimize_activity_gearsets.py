@@ -544,11 +544,23 @@ def _work_efficiency_saturated(activity, character, all_items, skill, location) 
 # ============================================================================
 
 def _scoring_target_names():
-    """Names _compute_spr_for_target will look up, or None if they can't be determined."""
+    """Names _compute_spr_for_target will look up, or None if they can't be
+    determined. The set is shared and must not be modified."""
     try:
-        return {name for _, name, _ in _effective_targets_for_scoring()}
+        return _scoring_targets()[1]
     except Exception:
         return None
+
+
+# Map category values to internal target names
+_CATEGORY_TARGET_NAMES = {
+    'cat:normal_items': 'raw_rewards',
+    'cat:chests': 'primary_chest',
+    'cat:collectibles': 'collectible',
+    'cat:fine': 'fine_item',
+    'cat:gems': 'raw_rewards',       # Gems from activity — optimize for general rewards
+    'cat:gems_fine': 'fine_item',     # Fine gems — optimize for fine material finding
+}
 
 
 def get_target_name(target) -> str:
@@ -557,18 +569,9 @@ def get_target_name(target) -> str:
     Maps category values (cat:*) to the internal target names used by the scoring logic.
     """
     if isinstance(target, str):
-        # Map category values to internal target names
-        CATEGORY_MAP = {
-            'cat:normal_items': 'raw_rewards',
-            'cat:chests': 'primary_chest',
-            'cat:collectibles': 'collectible',
-            'cat:fine': 'fine_item',
-            'cat:gems': 'raw_rewards',       # Gems from activity — optimize for general rewards
-            'cat:gems_fine': 'fine_item',     # Fine gems — optimize for fine material finding
-        }
         # Direct category mapping
-        if target in CATEGORY_MAP:
-            mapped = CATEGORY_MAP[target]
+        if target in _CATEGORY_TARGET_NAMES:
+            mapped = _CATEGORY_TARGET_NAMES[target]
             return mapped if mapped else target
         # Item finding categories — keep the raw target so
         # _compute_spr_for_target can read the ItemFindingCategory.<CAT>
@@ -731,7 +734,53 @@ def _compute_spr_for_target(target, base_spr, drop_rates, total_stats, target_dr
 # ----------------------------------------------------------------------------
 
 
+_TARGET_TRACE_FLAGS = {}
+
+
+def _target_trace_flags(item):
+    """(names silver sun stone, names rootweave mitts, names silver or sun stone)
+    for the pair sweep's targeted debug trace."""
+    if not item or not hasattr(item, 'name'):
+        return (False, False, False)
+    name = item.name
+    flags = _TARGET_TRACE_FLAGS.get(name)
+    if flags is None:
+        lower = name.lower()
+        flags = _TARGET_TRACE_FLAGS[name] = (
+            'silver sun stone' in lower,
+            'rootweave mitts' in lower,
+            'silver' in lower or 'sun stone' in lower,
+        )
+    return flags
+
+
+# (SORTING_PRIORITY, TARGET_ITEM, len(SORTING_PRIORITY), targets, target names).
+# Both globals are reassigned per run, never mutated in place, and
+# SortingEntry is frozen.
+_TARGETS_MEMO = (None, None, -1, (), set())
+
+
+def _scoring_targets():
+    global _TARGETS_MEMO
+    memo = _TARGETS_MEMO
+    if memo[0] is SORTING_PRIORITY and memo[1] is TARGET_ITEM and memo[2] == len(SORTING_PRIORITY):
+        return memo[3], memo[4]
+    targets = tuple(_iter_effective_targets())
+    names = {name for _, name, _ in targets}
+    _TARGETS_MEMO = (SORTING_PRIORITY, TARGET_ITEM, len(SORTING_PRIORITY), targets, names)
+    return targets, names
+
+
 def _effective_targets_for_scoring():
+    """The (raw_target, target_name, composite_key) tuples of
+    _iter_effective_targets, kept while the scoring configuration is unchanged."""
+    try:
+        return _scoring_targets()[0]
+    except Exception:
+        return _iter_effective_targets()
+
+
+def _iter_effective_targets():
     """Collect every unique target that scoring needs to evaluate.
     
     Sources (in order):
@@ -2906,14 +2955,10 @@ def local_search_refine(initial_gearset: dict, activity, character, max_iteratio
                                 # TARGETED DEBUG: log the silver_sun_stone_ring + rootweave_mitts
                                 # pair specifically so we can see why it is not accepted. This
                                 # hits at most a handful of times per run since the pair is rare.
-                                _n1_lower = new_item1.name.lower() if new_item1 and hasattr(new_item1, 'name') else ''
-                                _n2_lower = new_item2.name.lower() if new_item2 and hasattr(new_item2, 'name') else ''
-                                _c1_lower = current_item1.name.lower() if current_item1 and hasattr(current_item1, 'name') else ''
-                                _c2_lower = current_item2.name.lower() if current_item2 and hasattr(current_item2, 'name') else ''
+                                _sss1, _rm1, _sil1 = _target_trace_flags(new_item1)
+                                _sss2, _rm2, _sil2 = _target_trace_flags(new_item2)
                                 _trace_involves_target = (
-                                    'silver sun stone' in _n1_lower or 'silver sun stone' in _n2_lower
-                                    or ('rootweave mitts' in _n1_lower and ('silver' in _n2_lower or 'sun stone' in _n2_lower))
-                                    or ('rootweave mitts' in _n2_lower and ('silver' in _n1_lower or 'sun stone' in _n1_lower))
+                                    _sss1 or _sss2 or (_rm1 and _sil2) or (_rm2 and _sil1)
                                 )
                                 if _trace_involves_target:
                                     print(f"  [TARGET-TRACE] {slot1}: {current_item1.name if current_item1 else 'None'} → {new_item1.name}, "
