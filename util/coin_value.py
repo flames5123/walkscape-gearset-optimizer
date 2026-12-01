@@ -58,7 +58,7 @@ CHEST_COIN_VALUES = {
 # DROP COIN VALUE LOOKUP
 # ============================================================================
 
-def get_drop_coin_value(drop) -> float:
+def _coin_value_uncached(drop) -> float:
     """Return the coin sell value for a single DropEntry.
 
     Resolves from drop.item_ref directly (avoids the item_object loader and
@@ -103,7 +103,7 @@ def get_drop_coin_value(drop) -> float:
     return 0.0
 
 
-def get_drop_fine_coin_value(drop) -> float:
+def _fine_coin_value_uncached(drop) -> float:
     """Return the coin sell value of the Fine variant of a drop, or 0."""
     if not drop.item_ref:
         return 0.0
@@ -121,6 +121,33 @@ def get_drop_fine_coin_value(drop) -> float:
     except Exception:
         pass
     return 0.0
+
+
+# Values depend only on item_ref, which names static game data.
+_COIN_VALUES = {}
+_FINE_COIN_VALUES = {}
+
+
+def by_item_ref(cache, compute, drop) -> float:
+    """compute(drop), kept in cache by the drop's item_ref."""
+    ref = getattr(drop, 'item_ref', None)
+    if not isinstance(ref, str):
+        return compute(drop)
+    value = cache.get(ref)
+    if value is None:
+        value = cache[ref] = compute(drop)
+    return value
+
+
+def get_drop_coin_value(drop) -> float:
+    """Return the coin sell value for a single DropEntry, or 0 when the drop
+    isn't sellable (e.g. Collectibles) or the ref can't be resolved."""
+    return by_item_ref(_COIN_VALUES, _coin_value_uncached, drop)
+
+
+def get_drop_fine_coin_value(drop) -> float:
+    """Return the coin sell value of the Fine variant of a drop, or 0."""
+    return by_item_ref(_FINE_COIN_VALUES, _fine_coin_value_uncached, drop)
 
 
 def is_chest_drop(drop) -> bool:
@@ -185,6 +212,64 @@ def _collect_activity_drops_with_equipment(activity, stats, collectible_stats=No
     return drops
 
 
+# Rollups read only each drop's name and item_ref, and an item-finding
+# expansion yields the same names and refs whatever its chance, so the
+# distinct drops depend only on the activity and which item-finding stats
+# are present.
+_ROLLUP_DROPS = {}
+
+
+def _item_finding_names(stats_dict):
+    if not stats_dict:
+        return ()
+    return tuple(name for name in stats_dict if name.startswith('ItemFindingCategory.'))
+
+
+def rollup_drops(activity, stats, collectible_stats=None, consumable_stats=None):
+    """Return a dict whose 'drops' entry holds the activity's drops (with
+    item-finding expansions) once per item name, first occurrence first,
+    without 'Nothing'. Callers may cache values derived from 'drops' in it."""
+    main = activity.drop_table
+    secondary = activity.secondary_drop_table
+    key = (id(activity), _item_finding_names(stats),
+           _item_finding_names(collectible_stats), _item_finding_names(consumable_stats))
+    entry = _ROLLUP_DROPS.get(key)
+    if (entry is not None and entry[0] is activity and entry[1] is main
+            and entry[2] is secondary and entry[3] == (len(main), len(secondary))):
+        return entry[4]
+    distinct = []
+    seen_names = set()
+    for drop in _collect_activity_drops_with_equipment(
+            activity, stats, collectible_stats, consumable_stats):
+        item_name = drop.item_name
+        if item_name == 'Nothing' or item_name in seen_names:
+            continue
+        seen_names.add(item_name)
+        distinct.append(drop)
+    derived = {'drops': tuple(distinct)}
+    if len(_ROLLUP_DROPS) >= 256:
+        _ROLLUP_DROPS.clear()
+    _ROLLUP_DROPS[key] = (activity, main, secondary, (len(main), len(secondary)), derived)
+    return derived
+
+
+def valued_drops(name, value, fine_value, activity, stats, collectible_stats, consumable_stats):
+    """(item name, fine item name, value, fine value, is chest) for each of
+    rollup_drops' drops worth anything by value or fine_value, kept with
+    them under name."""
+    derived = rollup_drops(activity, stats, collectible_stats, consumable_stats)
+    rows = derived.get(name)
+    if rows is None:
+        rows = []
+        for drop in derived['drops']:
+            base = value(drop)
+            fine = fine_value(drop)
+            if base > 0 or fine > 0:
+                rows.append((drop.item_name, f"{drop.item_name} (Fine)", base, fine, is_chest_drop(drop)))
+        rows = derived[name] = tuple(rows)
+    return rows
+
+
 def compute_coin_targets_for_activity(activity, drop_rates, stats=None,
                                       collectible_stats=None,
                                       consumable_stats=None):
@@ -207,17 +292,13 @@ def compute_coin_targets_for_activity(activity, drop_rates, stats=None,
     if not drop_rates:
         return {COIN_TARGET: float('inf'), COIN_NO_CHESTS_TARGET: float('inf')}
 
-    all_drops = _collect_activity_drops_with_equipment(
-        activity, stats or {}, collectible_stats, consumable_stats,
-    )
-
     coins_per_step = 0.0
     coins_per_step_no_chests = 0.0
 
-    # Dedupe by item_name. all_drops can contain the same item multiple
-    # times (e.g. an item in main drop_table that also appears via an IF
-    # category expansion in _collect_activity_drops_with_equipment). The
-    # corresponding drop_rates[name] entry is ALREADY the combined
+    # Dedupe by item_name. The activity's drops can contain the same item
+    # multiple times (e.g. an item in main drop_table that also appears via
+    # an IF category expansion in _collect_activity_drops_with_equipment).
+    # The corresponding drop_rates[name] entry is ALREADY the combined
     # harmonic-mean rate across all sources (see Activity.get_expected_
     # drop_rate's `(existing * steps_per_item) / (existing + steps_per_item)`
     # merge). Iterating each occurrence and adding its `1/steps × coin_value`
@@ -226,32 +307,25 @@ def compute_coin_targets_for_activity(activity, drop_rates, stats=None,
     # behavior — collapse to one entry per name. User-reported 2026-05-25:
     # 257.15 coins/1k steps in stats report vs 216.28 in column-3 drops
     # (~19% over) for an activity with multi-source drops.
-    seen_names = set()
-    for drop in all_drops:
-        if drop.item_name == 'Nothing':
-            continue
-        if drop.item_name in seen_names:
-            continue
-        seen_names.add(drop.item_name)
-
+    inf = float('inf')
+    for item_name, fine_key, coin_value, fine_coin_value, is_chest in valued_drops(
+            'coins', get_drop_coin_value, get_drop_fine_coin_value,
+            activity, stats or {}, collectible_stats, consumable_stats):
         # Base (non-fine) contribution.
-        steps = drop_rates.get(drop.item_name)
-        if steps and steps > 0 and steps != float('inf'):
-            items_per_step = 1.0 / steps
-            coin_value = get_drop_coin_value(drop)
-            if coin_value > 0:
+        if coin_value > 0:
+            steps = drop_rates.get(item_name)
+            if steps and steps > 0 and steps != inf:
+                items_per_step = 1.0 / steps
                 contrib = items_per_step * coin_value
                 coins_per_step += contrib
-                if not is_chest_drop(drop):
+                if not is_chest:
                     coins_per_step_no_chests += contrib
 
         # Fine-variant contribution, if the scorer produced a fine entry.
-        fine_key = f"{drop.item_name} (Fine)"
-        fine_steps = drop_rates.get(fine_key)
-        if fine_steps and fine_steps > 0 and fine_steps != float('inf'):
-            fine_items_per_step = 1.0 / fine_steps
-            fine_coin_value = get_drop_fine_coin_value(drop)
-            if fine_coin_value > 0:
+        if fine_coin_value > 0:
+            fine_steps = drop_rates.get(fine_key)
+            if fine_steps and fine_steps > 0 and fine_steps != inf:
+                fine_items_per_step = 1.0 / fine_steps
                 contrib = fine_items_per_step * fine_coin_value
                 coins_per_step += contrib
                 # Fine materials are never chests, so always count in no_chests too.
