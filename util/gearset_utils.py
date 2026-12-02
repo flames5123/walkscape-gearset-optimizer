@@ -489,6 +489,16 @@ class _ItemStatsTable(dict):
             keywords = {k.lower() for k in item.keywords} if hasattr(item, 'keywords') else ()
             self.set_members[id(item)] = (identity, bool(keywords), tuple(gated_names.intersection(keywords)))
 
+    def has_keywords(self, item):
+        """Whether item has keywords, or None when the table lacks it."""
+        member = self.set_members.get(id(item))
+        return None if member is None else member[1]
+
+    def set_names(self, item):
+        """The gated sets item counts towards, or None when the table lacks it."""
+        member = self.set_members.get(id(item))
+        return None if member is None else member[2]
+
     def set_piece_stats(self, item, items, skill, location, character, activity, keys):
         gated = self.set_gated.get(id(item))
         if gated is None:
