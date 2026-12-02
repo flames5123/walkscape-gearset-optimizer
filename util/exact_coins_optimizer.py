@@ -83,25 +83,12 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
 
         # Discover ItemFindingCategory.* axes that actually appear on owned gear
         # for this skill/location (named find axes are always candidates).
-        if_axes = set()
-        try:
-            for it in character.items:
-                if not hasattr(it, "get_stats_for_skill"):
-                    continue
-                try:
-                    st = it.get_stats_for_skill(skill=skill, location=location, character=character)
-                except Exception:
-                    continue
-                for k in st:
-                    if k.startswith("ItemFindingCategory."):
-                        if_axes.add(k)
-        except Exception:
-            pass
+        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location)
 
         C0 = coins_step({})
         self._C0 = C0
         k = {}
-        for ax in list(_NAMED_FIND_AXES) + sorted(if_axes):
+        for ax in list(_NAMED_FIND_AXES) + list(if_axes_sorted):
             v = coins_step({ax: _PROBE})
             kv = (v - C0) / _PROBE
             if kv > 1e-12:            # keep only coin-positive, monotone axes
@@ -214,7 +201,8 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
 
 
 def exact_coins_optimize(activity, character, skill=None, location=None, base_stats=None,
-                         pets=None, consumables=None, input_item=None, include_chests=True):
+                         pets=None, consumables=None, input_item=None, include_chests=True,
+                         pool_cache=None):
     """Return {slot: Item|None} maximizing coins/step, or None to fall back."""
     opt = ExactCoinsOptimizer(include_chests=include_chests)
     opt.NODE_BUDGET = _EXACT_NODE_BUDGET
@@ -224,6 +212,6 @@ def exact_coins_optimize(activity, character, skill=None, location=None, base_st
     opt._MITM_VALIDATE = _MITM_VALIDATE
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
-                          input_item=input_item)
+                          input_item=input_item, pool_cache=pool_cache)
     globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
     return result

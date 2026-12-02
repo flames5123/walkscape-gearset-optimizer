@@ -95,23 +95,17 @@ class ExactTargetRateOptimizer(ExactCoinsOptimizer):
         # step/dr engine axis (catches skill-specific chest finding,
         # ItemFindingCategory.*, and anything else). Probing an irrelevant key
         # yields a zero marginal and is dropped, so over-inclusion is safe and
-        # nothing that moves the target rate is ever missed.
-        cand_axes = set(_TARGET_FIND_AXES)
-        try:
-            pools = list(getattr(character, "items", []) or [])
-            pools += list(getattr(character, "collectibles", []) or [])
-            for it in pools:
-                if not hasattr(it, "get_stats_for_skill"):
-                    continue
-                try:
-                    st = it.get_stats_for_skill(skill=skill, location=location, character=character)
-                except Exception:
-                    continue
-                for key in st:
-                    if key not in _ENGINE_STAT_KEYS:
-                        cand_axes.add(key)
-        except Exception:
-            pass
+        # nothing that moves the target rate is ever missed. An activity that
+        # declares _exact_find_axes reads only those.
+        _fixed_axes = getattr(activity, "_exact_find_axes", None)
+        if _fixed_axes is not None:
+            cand_axes = set(_fixed_axes)
+        else:
+            cand_axes = set(_TARGET_FIND_AXES)
+            _all_keys, _ = self._pool_cache.stat_keys(skill, location)
+            for key in _all_keys:
+                if key not in _ENGINE_STAT_KEYS:
+                    cand_axes.add(key)
 
         C0 = target_step({})
         self._C0 = C0
@@ -176,25 +170,12 @@ class ExactCurrencyValueOptimizer(ExactCoinsOptimizer):
         # Discover ItemFindingCategory.* axes present on owned gear for this
         # skill/location (the named superset is always probed). An irrelevant
         # axis yields a zero marginal and is dropped, so over-inclusion is safe.
-        if_axes = set()
-        try:
-            for it in getattr(character, "items", []) or []:
-                if not hasattr(it, "get_stats_for_skill"):
-                    continue
-                try:
-                    st = it.get_stats_for_skill(skill=skill, location=location, character=character)
-                except Exception:
-                    continue
-                for key in st:
-                    if key.startswith("ItemFindingCategory."):
-                        if_axes.add(key)
-        except Exception:
-            pass
+        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location)
 
         C0 = currency_step({})
         self._C0 = C0
         k = {}
-        for ax in list(_TARGET_FIND_AXES) + sorted(if_axes):
+        for ax in list(_TARGET_FIND_AXES) + list(if_axes_sorted):
             v = currency_step({ax: _PROBE})
             kv = (v - C0) / _PROBE
             if kv > 1e-12:            # keep only value-positive, monotone axes
@@ -209,7 +190,7 @@ class ExactCurrencyValueOptimizer(ExactCoinsOptimizer):
 
 def exact_currency_optimize(activity, character, currency_target, skill=None,
                             location=None, base_stats=None, pets=None,
-                            consumables=None, input_item=None):
+                            consumables=None, input_item=None, pool_cache=None):
     """Return {slot: Item|None} maximizing currency (AGT / Sea Shells) value per
     step, or None to fall back to greedy. `currency_target` is the cat:
     synthetic ('cat:if:adventurers_guild_tokens' | 'cat:sea_shells')."""
@@ -221,7 +202,7 @@ def exact_currency_optimize(activity, character, currency_target, skill=None,
     opt._MITM_VALIDATE = _MITM_VALIDATE
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
-                          input_item=input_item)
+                          input_item=input_item, pool_cache=pool_cache)
     globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
     return result
 
@@ -269,21 +250,10 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         # (handled multiplicatively below), plus any ItemFindingCategory.* stat
         # actually present on owned gear. Irrelevant axes probe to ~0 and drop.
         cand_axes = set(a for a in _TARGET_FIND_AXES if a != "fine_material_finding")
-        try:
-            pools = list(getattr(character, "items", []) or [])
-            pools += list(getattr(character, "collectibles", []) or [])
-            for it in pools:
-                if not hasattr(it, "get_stats_for_skill"):
-                    continue
-                try:
-                    st = it.get_stats_for_skill(skill=skill, location=location, character=character)
-                except Exception:
-                    continue
-                for key in st:
-                    if key != "fine_material_finding" and key not in _ENGINE_STAT_KEYS:
-                        cand_axes.add(key)
-        except Exception:
-            pass
+        _all_keys, _ = self._pool_cache.stat_keys(skill, location)
+        for key in _all_keys:
+            if key != "fine_material_finding" and key not in _ENGINE_STAT_KEYS:
+                cand_axes.add(key)
 
         k = {}
         for ax in sorted(cand_axes):
@@ -405,7 +375,8 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
 
 def exact_fine_rate_optimize(activity, character, target_items, skill=None,
                              location=None, base_stats=None, pets=None,
-                             consumables=None, input_item=None, fast=False):
+                             consumables=None, input_item=None, fast=False,
+                             pool_cache=None):
     """Return {slot: Item|None} maximizing a FINE item's rate/step, or None.
 
     MITM enabled: the _combine_best override models the (1+k_fmf*F) fine factor
@@ -423,7 +394,7 @@ def exact_fine_rate_optimize(activity, character, target_items, skill=None,
     opt.GREEDY_SEED_ONLY = bool(fast)
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
-                          input_item=input_item)
+                          input_item=input_item, pool_cache=pool_cache)
     globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
     return result
 
@@ -463,7 +434,7 @@ class ExactFindingRateOptimizer(ExactCoinsOptimizer):
 
 def exact_finding_rate_optimize(activity, character, target, skill=None,
                                 location=None, base_stats=None, pets=None,
-                                consumables=None, input_item=None):
+                                consumables=None, input_item=None, pool_cache=None):
     """Return {slot: Item|None} maximizing a cat:if:<CAT> item-finding rate/step,
     or None. `target` is the 'cat:if:<cat>' synthetic (same 3rd-positional shape
     as the other exact entries); the ItemFindingCategory stat key is derived
@@ -482,7 +453,7 @@ def exact_finding_rate_optimize(activity, character, target, skill=None,
     opt._MITM_VALIDATE = _MITM_VALIDATE
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
-                          input_item=input_item)
+                          input_item=input_item, pool_cache=pool_cache)
     globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
     return result
 
@@ -490,7 +461,7 @@ def exact_finding_rate_optimize(activity, character, target, skill=None,
 def exact_target_rate_optimize(activity, character, target_items, skill=None,
                                location=None, base_stats=None, pets=None,
                                consumables=None, input_item=None, frontier_cache=None,
-                               fast=False):
+                               fast=False, pool_cache=None):
     """Return {slot: Item|None} maximizing (target-item rate)/step, or None to
     fall back. `target_items` = one item name or a list (combined new-items)."""
     opt = ExactTargetRateOptimizer(target_items)
@@ -502,14 +473,15 @@ def exact_target_rate_optimize(activity, character, target_items, skill=None,
     opt.GREEDY_SEED_ONLY = bool(fast)
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
-                          input_item=input_item, frontier_cache=frontier_cache)
+                          input_item=input_item, frontier_cache=frontier_cache,
+                          pool_cache=pool_cache)
     globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
     return result
 
 
 def estimate_target_rate_weight(activity, character, target_items, skill=None,
                                 location=None, pets=None, consumables=None,
-                                input_item=None):
+                                input_item=None, pool_cache=None):
     """Fast (~prep+prune only) estimate of a solve's cost for shard balancing.
 
     Returns C(T_pruned, tool_slots) -- the tool bundle-count upper bound -- by
@@ -521,7 +493,8 @@ def estimate_target_rate_weight(activity, character, target_items, skill=None,
         opt = ExactTargetRateOptimizer(target_items)
         opt._ESTIMATE_ONLY = True
         opt.optimize(activity, character, skill=skill, location=location,
-                     pets=pets, consumables=consumables, input_item=input_item)
+                     pets=pets, consumables=consumables, input_item=input_item,
+                     pool_cache=pool_cache)
         return max(1, int(getattr(opt, "last_estimate_weight", 1) or 1))
     except Exception:
         return 1

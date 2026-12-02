@@ -580,6 +580,7 @@ def _sr_lpt_assignment(jobs, shard_count):
     except Exception:
         _EST = None
     _cost_memo = {}
+    _pool_cache = srw._get_exact_pool_cache(character) if hasattr(srw, "_get_exact_pool_cache") else None
     def _unit_cost(j):
         cat = getattr(j, "category", None)
         if cat in ("chests", "chests_recipes"):
@@ -604,7 +605,7 @@ def _sr_lpt_assignment(jobs, shard_count):
             loc = None
         loc = None if isinstance(loc, str) else loc
         try:
-            w = _EST(act, character, target, skill=skill, location=loc)
+            w = _EST(act, character, target, skill=skill, location=loc, pool_cache=_pool_cache)
         except Exception:
             w = 1
         _cost_memo[mk] = w

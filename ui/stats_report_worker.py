@@ -176,6 +176,21 @@ _DUMB_UPGRADE_CACHE = {}
 _RECIPE_REFINE_CACHE = {}
 _RECIPE_POOL_STATS_CACHE = {}
 
+# Per-character inventory, keywords and item stats for exact solves, shared by a
+# run's jobs. Cleared per run; entries check the character's identity.
+_EXACT_POOL_CACHE = {}
+
+
+def _get_exact_pool_cache(character):
+    cid = id(character)
+    entry = _EXACT_POOL_CACHE.get(cid)
+    if entry is not None and entry[0] is character:
+        return entry[1]
+    from util.exact_gearset_optimizer import ExactPoolCache
+    cache = ExactPoolCache(character)
+    _EXACT_POOL_CACHE[cid] = (character, cache)
+    return cache
+
 
 def _get_dumb_upgrade_cache(character):
     cid = id(character)
@@ -254,6 +269,7 @@ def _reset_stale_memo():
     _DUMB_UPGRADE_CACHE.clear()
     _RECIPE_REFINE_CACHE.clear()
     _RECIPE_POOL_STATS_CACHE.clear()
+    _EXACT_POOL_CACHE.clear()
 
 
 def _scoped_owned_bitmap(snapshot, skill, loc, quality_mode, req_kw, conn):
@@ -3075,7 +3091,8 @@ def run_optimizer_for_job(job: ReportJob, character,
                                 location=getattr(_oag, 'SELECTED_LOCATION', None),
                                 pets=getattr(_oag, 'PET_ITEMS', None),
                                 consumables=getattr(_oag, 'CONSUMABLE_ITEMS', None),
-                                input_item=getattr(_oag, 'INPUT_ITEM', None))
+                                input_item=getattr(_oag, 'INPUT_ITEM', None),
+                                pool_cache=_get_exact_pool_cache(character))
                             if _ck is not None and _solve_cache is not None and _ex_gear:
                                 try:
                                     import util.exact_target_rate_optimizer as _exmod0
@@ -3091,7 +3108,8 @@ def run_optimizer_for_job(job: ReportJob, character,
                         location=getattr(_oag, 'SELECTED_LOCATION', None),
                         pets=getattr(_oag, 'PET_ITEMS', None),
                         consumables=getattr(_oag, 'CONSUMABLE_ITEMS', None),
-                        input_item=getattr(_oag, 'INPUT_ITEM', None))
+                        input_item=getattr(_oag, 'INPUT_ITEM', None),
+                        pool_cache=_get_exact_pool_cache(character))
             except Exception as _exc:
                 import traceback
                 print(f"[EXACT_XP] ERROR {getattr(activity, 'name', '?')}: {_exc}")
@@ -3681,6 +3699,7 @@ class _RecipeExactAdapter:
     buffs are injected via the optimizer's base_stats; gear is scoped at the
     service's location (passed as `location`)."""
     _BASE_CHEST_RATE = 0.004
+    _exact_find_axes = ("chest_finding",)
 
     def __init__(self, recipe, chest_name, skill, location):
         self.recipe = recipe
@@ -3778,7 +3797,8 @@ def _exact_recipe_chest_solve(recipe, service, character, chest_name, location):
     # Run-scoped (cleared per run) so character identity never collides.
     return _EX(adapter, character, chest_name, skill=skill, location=location,
                base_stats=base_stats or None, pets=_pets, consumables=_cons,
-               frontier_cache=_RECIPE_FRONTIER_CACHE)
+               frontier_cache=_RECIPE_FRONTIER_CACHE,
+               pool_cache=_get_exact_pool_cache(character))
 
 
 def _recipe_solve(recipe, service, character, chest_name):

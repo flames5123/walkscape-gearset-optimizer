@@ -155,6 +155,134 @@ def _unrolled_vec_add(nax):
     return fn
 
 
+class ExactPoolCache:
+    """Reusable per-character inventory, keyword/token, and (skill, location)
+    item-stat cache shared across exact solves in one run (e.g. a goals report).
+    Never holds set-piece-dependent stats (exact make()/prepare() evaluate items
+    with no set_piece_counts)."""
+
+    def __init__(self, character):
+        self.character = character
+        self._excluded_kw = frozenset(
+            str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())
+        )
+        from util.optimization_utils import filter_items_by_quality
+
+        by_slot = defaultdict(list)
+        owned_qty = {}
+        for it, qty in character.items.items():
+            if not qty or not hasattr(it, "get_stats_for_skill"):
+                continue
+            slot = getattr(it, "slot", None)
+            if slot is None:
+                continue
+            if hasattr(it, "is_unlocked"):
+                try:
+                    if not it.is_unlocked(character, ignore_gear_requirements=True):
+                        continue
+                except Exception:
+                    pass
+            owned_qty[_item_id(it)] = qty
+            by_slot[slot].append(it)
+
+        # Keep only the highest quality per base item for single-occupancy slots
+        # (gear / tools). Lower qualities are strictly dominated and only bloat
+        # the pool — and after the quality-aware _item_id change they're distinct
+        # candidates, so without this the tool pool could fill slots with several
+        # qualities of the SAME base tool (Normal+Good+Great+Perfect Wanderlust
+        # walking stick). filter_items_by_quality keeps the top 2 for rings (dual
+        # ring slots), preserving the excellent+good ring-pairing fix.
+        for sl in list(by_slot.keys()):
+            by_slot[sl] = filter_items_by_quality(by_slot[sl], keep_highest_only=True)
+
+        self.by_slot = dict(by_slot)
+        self.owned_qty = owned_qty
+        self._kw_tok_cache = {}
+        self._item_stats_by_ctx = {}  # (skill, loc_key) -> (location, {id(it): stats})
+        self._coll_stats_by_ctx = {}  # (skill, loc_key) -> (location, tuple(coll_stats))
+        self._axes_by_ctx = {}        # (skill, loc_key) -> (location, all_keys, if_axes)
+
+    def item_kws_tokens(self, it):
+        iid = id(it)
+        hit = self._kw_tok_cache.get(iid)
+        if hit is None:
+            kws = tuple(str(k).lower() for k in (getattr(it, "keywords", []) or ()))
+            toks = frozenset(kw for kw in kws if kw not in self._excluded_kw)
+            hit = (kws, toks)
+            self._kw_tok_cache[iid] = hit
+        return hit
+
+    def _ctx_key(self, skill, location):
+        loc_key = location if (location is None or isinstance(location, str)) else id(location)
+        return (str(skill).lower(), loc_key)
+
+    def item_stats_map(self, skill, location):
+        """Return a mutable per-(skill, location) {id(item): stats} dict,
+        populated lazily on demand so solves only resolve items they inspect."""
+        key = self._ctx_key(skill, location)
+        entry = self._item_stats_by_ctx.get(key)
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1]
+        mp = {}
+        self._item_stats_by_ctx[key] = (location, mp)
+        return mp
+
+    def collectible_stats(self, skill, location):
+        key = self._ctx_key(skill, location)
+        entry = self._coll_stats_by_ctx.get(key)
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1]
+        coll_stats = []
+        for col in (getattr(self.character, "collectibles", None) or ()):
+            if not hasattr(col, "get_stats_for_skill"):
+                continue
+            try:
+                coll_stats.append(col.get_stats_for_skill(skill, location=location))
+            except Exception:
+                continue
+        res = tuple(coll_stats)
+        self._coll_stats_by_ctx[key] = (location, res)
+        return res
+
+    def stat_keys(self, skill, location):
+        """Return (all_keys, if_axes): every stat key, and the sorted
+        ItemFindingCategory keys, of every item and collectible the character
+        has, candidate or not."""
+        key = self._ctx_key(skill, location)
+        entry = self._axes_by_ctx.get(key)
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1], entry[2]
+        item_stats = self.item_stats_map(skill, location)
+        character = self.character
+        all_keys = set()
+        if_axes = set()
+        for it in character.items:
+            if not hasattr(it, "get_stats_for_skill"):
+                continue
+            st = item_stats.get(id(it))
+            if st is None:
+                try:
+                    st = it.get_stats_for_skill(skill=skill, location=location, character=character)
+                except Exception:
+                    continue
+                item_stats[id(it)] = st
+            for k in st:
+                all_keys.add(k)
+                if k.startswith("ItemFindingCategory."):
+                    if_axes.add(k)
+        for col in (getattr(character, "collectibles", None) or ()):
+            if not hasattr(col, "get_stats_for_skill"):
+                continue
+            try:
+                all_keys.update(col.get_stats_for_skill(skill=skill, location=location, character=character))
+            except Exception:
+                continue
+        fk = frozenset(all_keys)
+        fa = tuple(sorted(if_axes))
+        self._axes_by_ctx[key] = (location, fk, fa)
+        return fk, fa
+
+
 class ExactGearsetOptimizer:
     # ── axis model (XP-standard defaults; a numerator subclass may extend) ──
     AXES = ("A_xp", "P_xp", "W", "S_add", "S_pct", "B")
@@ -1292,14 +1420,9 @@ class ExactGearsetOptimizer:
         base = {a: 0.0 for a in self.AXES}
         for ax, val in self._vec(base_stats or {}).items():
             base[ax] = base.get(ax, 0.) + val
-        for _col in (getattr(character, "collectibles", None) or []):
-            if not hasattr(_col, "get_stats_for_skill"):
-                continue
-            try:
-                for ax, val in self._vec(_col.get_stats_for_skill(skill, location=location)).items():
-                    base[ax] = base.get(ax, 0.) + val
-            except Exception:
-                pass
+        for cst in self._pool_cache.collectible_stats(skill, location):
+            for ax, val in self._vec(cst).items():
+                base[ax] = base.get(ax, 0.) + val
         if input_item is not None and hasattr(input_item, "get_stats_for_skill"):
             try:
                 for ax, val in self._vec(input_item.get_stats_for_skill(
@@ -1568,13 +1691,15 @@ class ExactGearsetOptimizer:
     # ── public entry ─────────────────────────────────────────────────────────
     def optimize(self, activity, character, skill=None, location=None, base_stats=None,
                  pets=None, consumables=None, input_item=None, frontier_cache=None,
-                 tool_frontier_cache=None, mitm_cache=None):
+                 tool_frontier_cache=None, mitm_cache=None, pool_cache=None):
         """Return {slot: Item|None} for controlled slots, or None to fall back."""
         self.last_run_budget_exhausted = False
         self._frontier_cache = frontier_cache
         self._tool_frontier_cache = tool_frontier_cache
         self._mitm_cache = mitm_cache
         try:
+            self._pool_cache = (pool_cache if pool_cache is not None and pool_cache.character is character
+                                else ExactPoolCache(character))
             return self._run(activity, character, skill, location, base_stats or {},
                              pets, consumables, input_item)
         except Exception:
@@ -1692,39 +1817,8 @@ class ExactGearsetOptimizer:
                 if _load is not None:
                     return self._reconstruct_gearset(_load, _rs, _rm, _rp, _nt)
 
-        def _tool_tokens(kws_lower):
-            return frozenset(kw for kw in kws_lower if kw not in _excluded_kw)
-
-        by_slot = defaultdict(list)
-        owned_qty = {}
-        for it, qty in character.items.items():
-            if not qty or not hasattr(it, "get_stats_for_skill") or not hasattr(it, "slot"):
-                continue
-            if getattr(it, "slot", None) is None:
-                continue
-            if hasattr(it, "is_unlocked"):
-                try:
-                    if not it.is_unlocked(character, ignore_gear_requirements=True):
-                        continue
-                except Exception:
-                    pass
-            owned_qty[_item_id(it)] = qty
-            by_slot[it.slot].append(it)
-
-        # Keep only the highest quality per base item for single-occupancy slots
-        # (gear / tools). Lower qualities are strictly dominated and only bloat
-        # the pool — and after the quality-aware _item_id change they're distinct
-        # candidates, so without this the tool pool could fill slots with several
-        # qualities of the SAME base tool (Normal+Good+Great+Perfect Wanderlust
-        # walking stick). filter_items_by_quality keeps the top 2 for rings (dual
-        # ring slots), preserving the excellent+good ring-pairing fix.
-        from util.optimization_utils import (
-            filter_items_by_quality,
-            filter_items_failing_keyword_level_requirements,
-        )
-        for _sl in list(by_slot.keys()):
-            by_slot[_sl] = filter_items_by_quality(by_slot[_sl], keep_highest_only=True)
-
+        _pc = self._pool_cache
+        owned_qty = _pc.owned_qty
         # Drop candidates that can never satisfy the activity's tool
         # keyword-level requirement (e.g. a Mining-40 Tarsilium pickaxe for
         # "Mine adamant ore", which requires a pickaxe that itself requires
@@ -1733,19 +1827,28 @@ class ExactGearsetOptimizer:
         # picks it whenever it out-scores a valid pickaxe and the report shows
         # an impossible gearset. Tool-keyword uniqueness guarantees only one
         # such tool is ever worn, so removing the under-level ones is exact.
-        for _sl in list(by_slot.keys()):
-            by_slot[_sl] = filter_items_failing_keyword_level_requirements(
-                by_slot[_sl], activity)
+        if (getattr(activity, "requirements", {}) or {}).get("keyword_level_requirements"):
+            from util.optimization_utils import filter_items_failing_keyword_level_requirements
+            by_slot = {
+                _sl: filter_items_failing_keyword_level_requirements(_lst, activity)
+                for _sl, _lst in _pc.by_slot.items()
+            }
+        else:
+            by_slot = _pc.by_slot
+        _ctx_item_stats = _pc.item_stats_map(skill, location)
 
         refs_single = {}; refs_meta = {}; refs_pool = {}
 
         def make(data_items):
             out = []
             for it in data_items:
-                try:
-                    stats = it.get_stats_for_skill(skill=skill, location=location, character=character)
-                except Exception:
-                    continue
+                stats = _ctx_item_stats.get(id(it))
+                if stats is None:
+                    try:
+                        stats = it.get_stats_for_skill(skill=skill, location=location, character=character)
+                    except Exception:
+                        continue
+                    _ctx_item_stats[id(it)] = stats
                 v = self._vec(stats)
                 tb = 0.0
                 for _sk, _sv in stats.items():
@@ -1755,9 +1858,8 @@ class ExactGearsetOptimizer:
                         tb += abs(float(_sv))
                     except (TypeError, ValueError):
                         pass
-                kws = [str(k).lower() for k in (getattr(it, "keywords", []) or [])]
-                keep = [k for k in kws if k in reqs]
-                toks = _tool_tokens(kws)
+                kws, toks = _pc.item_kws_tokens(it)
+                keep = [k for k in kws if k in reqs] if reqs else []
                 if not self._rel(v) and not keep:
                     continue
                 iid = _item_id(it); refs_single[iid] = it

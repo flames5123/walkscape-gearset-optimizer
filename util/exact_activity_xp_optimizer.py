@@ -149,7 +149,7 @@ class ExactXpOptimizer(ExactGearsetOptimizer):
 
 
 def exact_xp_optimize(activity, character, skill=None, location=None, base_stats=None,
-                      pets=None, consumables=None, input_item=None):
+                      pets=None, consumables=None, input_item=None, pool_cache=None):
     """Return {slot: Item|None} for controlled slots, or None to fall back."""
     opt = ExactXpOptimizer()
     opt.NODE_BUDGET = _EXACT_NODE_BUDGET
@@ -166,7 +166,7 @@ def exact_xp_optimize(activity, character, skill=None, location=None, base_stats
     opt._MITM_VALIDATE = _MITM_VALIDATE
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
-                          input_item=input_item)
+                          input_item=input_item, pool_cache=pool_cache)
     globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
     globals()["last_run_diag"] = getattr(opt, "last_run_diag", None)
     return result
