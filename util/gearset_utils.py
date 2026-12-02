@@ -1072,20 +1072,20 @@ class GearsetValidator:
         return True
 
     def swaps_from(self, gearset_dict):
-        """check(slot1, item1, slot2, item2, candidate), equal to calling
+        """check(slot1, item1, slot2, item2, candidate=None), equal to calling
         this validator on candidate: gearset_dict with one or two slots
         changed (slot2 None for one). Only valid while gearset_dict is
         unchanged."""
         if not self(gearset_dict):
-            return lambda slot1, item1, slot2, item2, candidate: self(candidate)
-        check = _SwapCheck(self, gearset_dict)
-        if shadow.ENABLED:
-            def shadowed(slot1, item1, slot2, item2, candidate):
-                result = check(slot1, item1, slot2, item2, candidate)
-                shadow.same("swap validity", result, lambda: self(candidate))
-                return result
-            return shadowed
-        return check
+            def _fallback(slot1, item1, slot2, item2, candidate=None):
+                if candidate is None:
+                    candidate = gearset_dict.copy()
+                    candidate[slot1] = item1
+                    if slot2 is not None:
+                        candidate[slot2] = item2
+                return self(candidate)
+            return _fallback
+        return (_ShadowedSwapCheck if shadow.ENABLED else _SwapCheck)(self, gearset_dict)
 
     def _tool_facts(self, facts):
         found = self._tool_sets.get(id(facts[0]))
@@ -1097,6 +1097,9 @@ class GearsetValidator:
         return found
 
 
+_NO_ITEM = (None, None, False, 0, None, False)
+
+
 class _SwapCheck:
     """A base gearset known to be valid stays valid with new items in one or
     two slots when no new item shares a uuid with any other item, no new
@@ -1105,17 +1108,21 @@ class _SwapCheck:
 
     def __init__(self, validator, base):
         self.validator = validator
+        self.base = base
         self.slot_uuids = {}
         self.uuid_counts = {}
+        self.ring_uuids = set()
         self.tools = {}
         self.tool_conflicts = {}
         for slot, item in base.items():
             if item is None:
                 continue
-            facts = validator._item_facts(item)
-            if facts[1]:
-                self.slot_uuids[slot] = facts[2]
-                self.uuid_counts[facts[2]] = self.uuid_counts.get(facts[2], 0) + 1
+            _, has_uuid, uuid, kind, _, _ = validator._item_facts(item)
+            if has_uuid:
+                self.slot_uuids[slot] = uuid
+                self.uuid_counts[uuid] = self.uuid_counts.get(uuid, 0) + 1
+                if kind == 'ring':
+                    self.ring_uuids.add(uuid)
         for slot in _TOOL_SLOTS:
             tool = base.get(slot)
             if tool is None:
@@ -1134,46 +1141,93 @@ class _SwapCheck:
             ))
         return found
 
-    def __call__(self, slot1, item1, slot2, item2, candidate):
+    def _materialize(self, slot1, item1, slot2, item2, candidate):
+        if candidate is not None:
+            return candidate
+        candidate = self.base.copy()
+        candidate[slot1] = item1
+        if slot2 is not None:
+            candidate[slot2] = item2
+        return candidate
+
+    def prepare_pair_item(self, slot, item, other_slot):
+        """`item` checked against the slots other than `slot` and
+        `other_slot`: None when that already makes it invalid, otherwise
+        (item, uuid, is_ring, owned, tool_facts, needs_full) for
+        pair_valid_prepared."""
+        if item is None:
+            return _NO_ITEM
         validator = self.validator
-        facts_by_id = validator._facts
-        slot_uuids = self.slot_uuids
-        uuid_counts = self.uuid_counts
-        facts1 = facts2 = None
-        if item1 is not None:
-            facts1 = facts_by_id.get(id(item1)) or validator._item_facts(item1)
-            if facts1[1]:
-                uuid = facts1[2]
-                if uuid_counts.get(uuid, 0) - (slot_uuids.get(slot1) == uuid) - (slot_uuids.get(slot2) == uuid) > 0:
-                    return validator(candidate)
-                if facts1[3] == 'ring' and facts1[4] < 1:
+        facts = validator._facts.get(id(item)) or validator._item_facts(item)
+        _, has_uuid, uuid, kind, owned, tool_keywords = facts
+        is_ring = kind == 'ring'
+        needs_full = False
+        if has_uuid:
+            fixed_count = (self.uuid_counts.get(uuid, 0)
+                           - (self.slot_uuids.get(slot) == uuid)
+                           - (self.slot_uuids.get(other_slot) == uuid))
+            if fixed_count > 0:
+                if is_ring:
+                    if fixed_count + 1 > owned:
+                        return None
+                elif uuid not in self.ring_uuids:
+                    return None
+                needs_full = True
+            elif is_ring and owned < 1:
+                return None
+        tool_facts = None
+        if tool_keywords is not None and slot in _TOOL_SLOT_SET:
+            unary_bad, conflicts = self._conflicting_tools(facts)
+            if unary_bad:
+                return None
+            for conflict_slot in conflicts:
+                if conflict_slot != slot and conflict_slot != other_slot:
+                    return None
+            tool_facts = validator._tool_facts(facts)
+        return (item, uuid, is_ring, owned, tool_facts, needs_full)
+
+    def pair_valid_prepared(self, slot1, prep1, slot2, prep2, candidate=None):
+        """Whether the base with prep1's item in slot1 and prep2's in slot2
+        is valid, for two prepare_pair_item results."""
+        item1, uuid1, ring1, _, tools1, full1 = prep1
+        item2, uuid2, ring2, owned2, tools2, full2 = prep2
+        if full1 or full2 or (uuid1 is not None and uuid1 == uuid2):
+            if not full1 and not full2:
+                if not ring1 and not ring2:
                     return False
-        if item2 is not None:
-            facts2 = facts_by_id.get(id(item2)) or validator._item_facts(item2)
-            if facts2[1]:
-                uuid = facts2[2]
-                if uuid_counts.get(uuid, 0) - (slot_uuids.get(slot1) == uuid) - (slot_uuids.get(slot2) == uuid) > 0:
-                    return validator(candidate)
-                if facts1 is not None and facts1[1] and facts1[2] == uuid:
-                    return validator(candidate)
-                if facts2[3] == 'ring' and facts2[4] < 1:
+                if ring2 and owned2 < 2:
                     return False
-        tool1 = facts1 is not None and facts1[5] is not None and slot1 in _TOOL_SLOT_SET
-        tool2 = facts2 is not None and facts2[5] is not None and slot2 in _TOOL_SLOT_SET
-        for is_tool, facts in ((tool1, facts1), (tool2, facts2)):
-            if is_tool:
-                unary_bad, conflicts = self._conflicting_tools(facts)
-                if unary_bad:
-                    return False
-                for slot in conflicts:
-                    if slot != slot1 and slot != slot2:
-                        return False
-        if tool1 and tool2:
-            _, keywords1, groups1 = validator._tool_facts(facts1)
-            _, keywords2, groups2 = validator._tool_facts(facts2)
-            if keywords1 & keywords2 or groups1 & groups2:
+            return self.validator(self._materialize(slot1, item1, slot2, item2, candidate))
+        if tools1 is not None and tools2 is not None:
+            if tools1[1] & tools2[1] or tools1[2] & tools2[2]:
                 return False
         return True
+
+    def __call__(self, slot1, item1, slot2, item2, candidate=None):
+        prep1 = self.prepare_pair_item(slot1, item1, slot2)
+        if prep1 is None:
+            return False
+        prep2 = self.prepare_pair_item(slot2, item2, slot1) if slot2 is not None else _NO_ITEM
+        if prep2 is None:
+            return False
+        return self.pair_valid_prepared(slot1, prep1, slot2, prep2, candidate)
+
+
+class _ShadowedSwapCheck(_SwapCheck):
+    """_SwapCheck that confirms each answer against the full validator."""
+
+    def prepare_pair_item(self, slot, item, other_slot):
+        prep = super().prepare_pair_item(slot, item, other_slot)
+        if prep is None:
+            shadow.same("swap pair prefilter", False, lambda: self.validator(
+                self._materialize(slot, item, other_slot, None, None)))
+        return prep
+
+    def pair_valid_prepared(self, slot1, prep1, slot2, prep2, candidate=None):
+        result = super().pair_valid_prepared(slot1, prep1, slot2, prep2, candidate)
+        shadow.same("swap validity", result, lambda: self.validator(
+            self._materialize(slot1, prep1[0], slot2, prep2[0], candidate)))
+        return result
 
 
 def is_gearset_valid(
