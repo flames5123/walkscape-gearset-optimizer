@@ -117,6 +117,44 @@ def _unrolled_pool_scan(dlen, K):
     return fn
 
 
+def _unrolled_dt_maker(max_idxs, min_idxs, kw_idxs, has_caps):
+    """Build an unrolled make_dt(vt, kwt, caps) function for this axis/kw layout."""
+    key = ("dt", max_idxs, min_idxs, kw_idxs, has_caps)
+    fn = _SCANS.get(key)
+    if fn is None:
+        parts = []
+        if has_caps:
+            for p, ax in enumerate(max_idxs):
+                parts.append(f"(vt[{ax}] if caps[{p}] is None or vt[{ax}] <= caps[{p}] else caps[{p}])")
+        else:
+            for ax in max_idxs:
+                parts.append(f"vt[{ax}]")
+        for ax in min_idxs:
+            parts.append(f"-vt[{ax}]")
+        for j in kw_idxs:
+            parts.append(f"kwt[{j}]")
+        body = "(" + ", ".join(parts) + ("," if len(parts) == 1 else "") + ")"
+        src = f"def make_dt(vt, kwt, caps):\n    return {body}\n"
+        ns = {}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["make_dt"]
+    return fn
+
+
+def _unrolled_vec_add(nax):
+    """Build an unrolled vec_add(a, b) for tuples of length `nax`."""
+    key = ("vadd", nax)
+    fn = _SCANS.get(key)
+    if fn is None:
+        parts = [f"a[{j}] + b[{j}]" for j in range(nax)]
+        body = "(" + ", ".join(parts) + ("," if nax == 1 else "") + ")"
+        src = f"def vec_add(a, b):\n    return {body}\n"
+        ns = {}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["vec_add"]
+    return fn
+
+
 class ExactGearsetOptimizer:
     # ── axis model (XP-standard defaults; a numerator subclass may extend) ──
     AXES = ("A_xp", "P_xp", "W", "S_add", "S_pct", "B")
@@ -939,17 +977,11 @@ class ExactGearsetOptimizer:
                             lo += mv[ax]
                     drag[p] += lo
         cur_caps = max_caps
+        _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps)
+        _vec_add = _unrolled_vec_add(nax)
 
         def _make_dt(vt, kwt):
-            if has_caps:
-                t_max = tuple(vt[ax] if cap is None or vt[ax] <= cap else cap
-                              for ax, cap in zip(max_idxs, cur_caps))
-            else:
-                t_max = tuple(vt[ax] for ax in max_idxs)
-            t_min = tuple(-vt[ax] for ax in min_idxs)
-            if n_akw:
-                return t_max + t_min + tuple(kwt[j] for j in active_kw_idxs)
-            return t_max + t_min
+            return _dt_fn(vt, kwt, cur_caps)
 
         _prune_sfs = self._sfs_prune_tuples
 
@@ -1024,8 +1056,8 @@ class ExactGearsetOptimizer:
                             continue
                     else:
                         nkw = z_kw
-                    nv = tuple(sv[j] + itv[j] for j in rng_ax)
-                    ndt = _make_dt(nv, nkw)
+                    nv = _vec_add(sv, itv)
+                    ndt = _dt_fn(nv, nkw, cur_caps)
                     nu = _uinc(sused, (it.id,)) if need_used else sused
                     nxt.append((ndt, nv, nkw, scomp + ((label, it.id),),
                                 stb + it.tb, nu, mask))
@@ -1038,8 +1070,8 @@ class ExactGearsetOptimizer:
                             continue
                     else:
                         nkw = z_kw
-                    nv = tuple(sv[j] + mv[j] for j in rng_ax)
-                    ndt = _make_dt(nv, nkw)
+                    nv = _vec_add(sv, mv)
+                    ndt = _dt_fn(nv, nkw, cur_caps)
                     nu = _uinc(sused, m.component_ids)
                     nxt.append((ndt, nv, nkw, scomp + (("+".join(m.slots), m.id),),
                                 stb + m.tb, nu, mask | mmask))
@@ -1417,10 +1449,10 @@ class ExactGearsetOptimizer:
         best_r = float("-inf"); best_tb = float("-inf"); best_nfill = float("-inf")
         best_load = None; best_gv = None; best_av = None
 
-        def _scan(gx, items, rs):
+        def _take(gx, scored):
             nonlocal best_r, best_tb, best_nfill, best_load, best_gv, best_av
             gv, kG, nfG, tbG, cG, _ = gx
-            for x, r in zip(items, rs):
+            for x, r in scored:
                 if not r >= best_r:
                     continue
                 if has_reqs:
@@ -1436,7 +1468,7 @@ class ExactGearsetOptimizer:
         seed = FA_ub[:16]
         seed_avs = [x[0] for x in seed]
         for gx in FG_ub[:16]:
-            _scan(gx, seed, gear(gx[0])[1](seed_avs))
+            _take(gx, zip(seed, gear(gx[0])[1](seed_avs)))
 
         if best_load is not None:
             eps_r = best_r / (1.0 + 1e-12) if best_r > 0 else best_r * (1.0 + 1e-12)
@@ -1452,12 +1484,18 @@ class ExactGearsetOptimizer:
                 break
             kG = gx[1]
             block_ub, scores = gear(gx[0])
+            scan_hits = getattr(scores, "_scan_hits", None)
             for b_box, b_kw, b_items, b_avs in blocks:
                 if has_reqs and any(kG[j] + b_kw[j] < req_caps[j] for j in rng_rk):
                     continue
                 if best_load is not None and block_ub(b_box) * (1.0 + 1e-12) < best_r:
                     continue
-                _scan(gx, b_items, scores(b_avs))
+                if scan_hits is None:
+                    _take(gx, zip(b_items, scores(b_avs)))
+                else:
+                    hits = scan_hits(b_items, best_r)
+                    if hits is not None:
+                        _take(gx, hits)
 
         if best_load is None:
             return float("-inf"), None, None
@@ -1498,22 +1536,21 @@ class ExactGearsetOptimizer:
         pT = _prep(FT)
         pR = _prep(FR)
         cand = []
+        append = cand.append
         z_kw = ()
-        for vT, kT, cT, tbT in pT:
-            for vR, kR, cR, tbR in pR:
-                nv = tuple(vT[j] + vR[j] for j in rng_ax)
-                nkw = (tuple(min(kT[j] + kR[j], req_caps[j]) for j in rng_rk)
-                       if nrk else z_kw)
-                if has_caps:
-                    dt = (tuple(nv[ax] if cap is None or nv[ax] <= cap else cap
-                                for ax, cap in zip(max_idxs, max_caps))
-                          + tuple(-nv[ax] for ax in min_idxs)
-                          + nkw)
-                else:
-                    dt = (tuple(nv[ax] for ax in max_idxs)
-                          + tuple(-nv[ax] for ax in min_idxs)
-                          + nkw)
-                cand.append((dt, nv, nkw, cT + cR, tbT + tbR))
+        _vec_add = _unrolled_vec_add(nax)
+        _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps)
+        if nrk:
+            for vT, kT, cT, tbT in pT:
+                for vR, kR, cR, tbR in pR:
+                    nv = _vec_add(vT, vR)
+                    nkw = tuple(min(kT[j] + kR[j], req_caps[j]) for j in rng_rk)
+                    append((_dt_fn(nv, nkw, max_caps), nv, nkw, cT + cR, tbT + tbR))
+        else:
+            for vT, _, cT, tbT in pT:
+                for vR, _, cR, tbR in pR:
+                    nv = _vec_add(vT, vR)
+                    append((_dt_fn(nv, z_kw, max_caps), nv, z_kw, cT + cR, tbT + tbR))
 
         kept = self._sfs_prune_tuples(cand)
         return [
@@ -1823,17 +1860,10 @@ class ExactGearsetOptimizer:
             cur_caps = step_caps[1] if n_items else max_caps
 
             _fsum = math.fsum
+            _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps)
 
             def _make_dt(vt, kwt):
-                if has_caps:
-                    dt = (tuple(vt[ax] if cap is None or vt[ax] <= cap else cap
-                                for ax, cap in zip(max_idxs, cur_caps))
-                          + tuple(-vt[ax] for ax in min_idxs)
-                          + kwt)
-                else:
-                    dt = (tuple(vt[ax] for ax in max_idxs)
-                          + tuple(-vt[ax] for ax in min_idxs)
-                          + kwt)
+                dt = _dt_fn(vt, kwt, cur_caps)
                 return dt, _fsum(dt)
 
             # States are (dt, ban, size, vt, kwt, comp, tb, dt_sum), kept sorted by

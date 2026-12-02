@@ -82,30 +82,68 @@ class ExactXpOptimizer(ExactGearsetOptimizer):
         return (X0 + s["A_xp"] + R["A_xp"]) * (1.0 + s["P_xp"] + R["P_xp"])
 
     def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
+        import math
         AXES = self.AXES
         iAx = AXES.index("A_xp"); iPx = AXES.index("P_xp")
         iW = AXES.index("W"); iSa = AXES.index("S_add"); iSp = AXES.index("S_pct"); iB = AXES.index("B")
         s0Ax = s0v[iAx]; s0Px = s0v[iPx]
         s0W = s0v[iW]; s0Sa = s0v[iSa]; s0Sp = s0v[iSp]; s0B = s0v[iB]
         _steps = self._steps_fn(S0, kappa, WE_level)
+        step_floor = self.STEP_FLOOR
+        _ceil = math.ceil
 
         def pair_ub(a, b):
+            eff = WE_level + (s0W + a[iW] + b[iW])
+            if eff > kappa:
+                eff = kappa
+            stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (s0Sp + a[iSp] + b[iSp])) + (s0Sa + a[iSa] + b[iSa]))
+            if stp < step_floor:
+                stp = step_floor
+            bv = s0B + a[iB] + b[iB]
             return (((X0 + s0Ax + a[iAx] + b[iAx]) * (1.0 + s0Px + a[iPx] + b[iPx]))
-                    / _steps(s0W + a[iW] + b[iW], s0Sa + a[iSa] + b[iSa],
-                             s0Sp + a[iSp] + b[iSp], s0B + a[iB] + b[iB]))
+                    / (stp / (1.0 + (1.0 if bv > 1.0 else bv))))
 
         def gear(gv):
             gAx = s0Ax + gv[iAx]; gPx = s0Px + gv[iPx]
             gW = s0W + gv[iW]; gSa = s0Sa + gv[iSa]; gSp = s0Sp + gv[iSp]; gB = s0B + gv[iB]
 
             def block_ub(b):
-                return ((X0 + gAx + b[iAx]) * (1.0 + gPx + b[iPx])) / _steps(
-                    gW + b[iW], gSa + b[iSa], gSp + b[iSp], gB + b[iB])
+                eff = WE_level + (gW + b[iW])
+                if eff > kappa:
+                    eff = kappa
+                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + b[iSp])) + (gSa + b[iSa]))
+                if stp < step_floor:
+                    stp = step_floor
+                bv = gB + b[iB]
+                return (((X0 + gAx + b[iAx]) * (1.0 + gPx + b[iPx]))
+                        / (stp / (1.0 + (1.0 if bv > 1.0 else bv))))
 
             def scores(avs):
                 return [((X0 + (gAx + av[iAx])) * (1.0 + (gPx + av[iPx]))) / _steps(
                             gW + av[iW], gSa + av[iSa], gSp + av[iSp], gB + av[iB])
                         for av in avs]
+
+            def scan_hits(items, thresh):
+                hits = None
+                for x in items:
+                    av = x[0]
+                    eff = WE_level + (gW + av[iW])
+                    if eff > kappa:
+                        eff = kappa
+                    stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + av[iSp])) + (gSa + av[iSa]))
+                    if stp < step_floor:
+                        stp = step_floor
+                    bv = gB + av[iB]
+                    r = (((X0 + (gAx + av[iAx])) * (1.0 + (gPx + av[iPx])))
+                         / (stp / (1.0 + (1.0 if bv > 1.0 else bv))))
+                    if r >= thresh:
+                        if hits is None:
+                            hits = [(x, r)]
+                        else:
+                            hits.append((x, r))
+                return hits
+
+            scores._scan_hits = scan_hits
             return block_ub, scores
         return pair_ub, gear
 
