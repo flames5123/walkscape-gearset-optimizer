@@ -83,25 +83,12 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
 
         # Discover ItemFindingCategory.* axes that actually appear on owned gear
         # for this skill/location (named find axes are always candidates).
-        if_axes = set()
-        try:
-            for it in character.items:
-                if not hasattr(it, "get_stats_for_skill"):
-                    continue
-                try:
-                    st = it.get_stats_for_skill(skill=skill, location=location, character=character)
-                except Exception:
-                    continue
-                for k in st:
-                    if k.startswith("ItemFindingCategory."):
-                        if_axes.add(k)
-        except Exception:
-            pass
+        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location)
 
         C0 = coins_step({})
         self._C0 = C0
         k = {}
-        for ax in list(_NAMED_FIND_AXES) + sorted(if_axes):
+        for ax in list(_NAMED_FIND_AXES) + list(if_axes_sorted):
             v = coins_step({ax: _PROBE})
             kv = (v - C0) / _PROBE
             if kv > 1e-12:            # keep only coin-positive, monotone axes
@@ -143,6 +130,7 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
             self._C0 + s.get("A_coins", 0.0) + R.get("A_coins", 0.0))
 
     def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
+        import math
         AXES = self.AXES
         iW = AXES.index("W"); iSa = AXES.index("S_add"); iSp = AXES.index("S_pct")
         iB = AXES.index("B"); idr = AXES.index("dr"); iAc = AXES.index("A_coins")
@@ -150,30 +138,71 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
         s0W = s0v[iW]; s0Sa = s0v[iSa]; s0Sp = s0v[iSp]; s0B = s0v[iB]
         s0dr = s0v[idr]; s0Ac = s0v[iAc]
         _steps = self._steps_fn(S0, kappa, WE_level)
+        step_floor = self.STEP_FLOOR
+        _ceil = math.ceil
 
         def pair_ub(a, b):
-            return (((1.0 + min(s0dr + a[idr] + b[idr], 1.0)) * (C0 + s0Ac + a[iAc] + b[iAc]))
-                    / _steps(s0W + a[iW] + b[iW], s0Sa + a[iSa] + b[iSa],
-                             s0Sp + a[iSp] + b[iSp], s0B + a[iB] + b[iB]))
+            eff = WE_level + (s0W + a[iW] + b[iW])
+            if eff > kappa:
+                eff = kappa
+            stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (s0Sp + a[iSp] + b[iSp])) + (s0Sa + a[iSa] + b[iSa]))
+            if stp < step_floor:
+                stp = step_floor
+            bv = s0B + a[iB] + b[iB]
+            dr = s0dr + a[idr] + b[idr]
+            return (((1.0 + (1.0 if dr > 1.0 else dr)) * (C0 + s0Ac + a[iAc] + b[iAc]))
+                    / (stp / (1.0 + (1.0 if bv > 1.0 else bv))))
 
         def gear(gv):
             gW = s0W + gv[iW]; gSa = s0Sa + gv[iSa]; gSp = s0Sp + gv[iSp]; gB = s0B + gv[iB]
             gdr = s0dr + gv[idr]; gAc = s0Ac + gv[iAc]
 
             def block_ub(b):
-                return ((1.0 + min(gdr + b[idr], 1.0)) * (C0 + gAc + b[iAc])) / _steps(
-                    gW + b[iW], gSa + b[iSa], gSp + b[iSp], gB + b[iB])
+                eff = WE_level + (gW + b[iW])
+                if eff > kappa:
+                    eff = kappa
+                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + b[iSp])) + (gSa + b[iSa]))
+                if stp < step_floor:
+                    stp = step_floor
+                bv = gB + b[iB]
+                dr = gdr + b[idr]
+                return (((1.0 + (1.0 if dr > 1.0 else dr)) * (C0 + gAc + b[iAc]))
+                        / (stp / (1.0 + (1.0 if bv > 1.0 else bv))))
 
             def scores(avs):
                 return [((1.0 + min(gdr + av[idr], 1.0)) * (C0 + (gAc + av[iAc]))) / _steps(
                             gW + av[iW], gSa + av[iSa], gSp + av[iSp], gB + av[iB])
                         for av in avs]
+
+            def scan_hits(items, thresh):
+                hits = None
+                for x in items:
+                    av = x[0]
+                    eff = WE_level + (gW + av[iW])
+                    if eff > kappa:
+                        eff = kappa
+                    stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + av[iSp])) + (gSa + av[iSa]))
+                    if stp < step_floor:
+                        stp = step_floor
+                    bv = gB + av[iB]
+                    dr = gdr + av[idr]
+                    r = (((1.0 + (1.0 if dr > 1.0 else dr)) * (C0 + (gAc + av[iAc])))
+                         / (stp / (1.0 + (1.0 if bv > 1.0 else bv))))
+                    if r >= thresh:
+                        if hits is None:
+                            hits = [(x, r)]
+                        else:
+                            hits.append((x, r))
+                return hits
+
+            scores._scan_hits = scan_hits
             return block_ub, scores
         return pair_ub, gear
 
 
 def exact_coins_optimize(activity, character, skill=None, location=None, base_stats=None,
-                         pets=None, consumables=None, input_item=None, include_chests=True):
+                         pets=None, consumables=None, input_item=None, include_chests=True,
+                         pool_cache=None):
     """Return {slot: Item|None} maximizing coins/step, or None to fall back."""
     opt = ExactCoinsOptimizer(include_chests=include_chests)
     opt.NODE_BUDGET = _EXACT_NODE_BUDGET
@@ -183,6 +212,6 @@ def exact_coins_optimize(activity, character, skill=None, location=None, base_st
     opt._MITM_VALIDATE = _MITM_VALIDATE
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
-                          input_item=input_item)
+                          input_item=input_item, pool_cache=pool_cache)
     globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
     return result

@@ -362,6 +362,11 @@ def _sr_prepare(params_json, session_json, completed_json):
         return v if isinstance(v, list) else chests_filter
 
     character = srw.load_character(sid, ":memory:")
+    # The worker outlives a run, so drop the previous run's caches (run_worker
+    # does this on the server path).
+    srw._RECIPE_FRONTIER_CACHE.clear()
+    srw._reset_stale_memo()
+    import gc; gc.unfreeze(); gc.collect()
     # 2026-06-16 (jwbail): populate region-accessibility globals that run_worker
     # sets on the SERVER path. The local path skips run_worker, so without this
     # _activity_first_accessible_location / _service_location_accessible see no
@@ -580,6 +585,7 @@ def _sr_lpt_assignment(jobs, shard_count):
     except Exception:
         _EST = None
     _cost_memo = {}
+    _pool_cache = srw._get_exact_pool_cache(character) if hasattr(srw, "_get_exact_pool_cache") else None
     def _unit_cost(j):
         cat = getattr(j, "category", None)
         if cat in ("chests", "chests_recipes"):
@@ -604,7 +610,7 @@ def _sr_lpt_assignment(jobs, shard_count):
             loc = None
         loc = None if isinstance(loc, str) else loc
         try:
-            w = _EST(act, character, target, skill=skill, location=loc)
+            w = _EST(act, character, target, skill=skill, location=loc, pool_cache=_pool_cache)
         except Exception:
             w = 1
         _cost_memo[mk] = w
@@ -725,7 +731,9 @@ def _sr_run_one(idx):
     # Free per-job garbage so the long-lived worker's WASM heap stays flat.
     # Goals-report OOM fix: the recipe optimizer threw MemoryError after ~150
     # jobs in one Pyodide interpreter; gc is ms-scale vs the optimization.
-    import gc; gc.collect()
+    # Freezing the survivors (the run's caches) keeps the next collection
+    # from rescanning them.
+    import gc; gc.collect(); gc.freeze()
     # Per-job timing for diagnosing local-run slowness. fast= reports whether
     # the greedy-only toggle is actually engaged (fast=False => full local
     # search, ~10x slower per job). Forwarded to the page console -> bug report.

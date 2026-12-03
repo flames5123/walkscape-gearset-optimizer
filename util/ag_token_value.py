@@ -20,6 +20,8 @@ These helpers resolve directly from `drop.item_ref` to avoid the
 item_object loader and its circular import through util.walkscape_constants.
 """
 
+from util.coin_value import by_item_ref, valued_drops
+
 
 def _special_sell_ag_qty(obj) -> float:
     """Return the AGT special-sell quantity for a Material/Consumable object,
@@ -39,7 +41,7 @@ def _special_sell_ag_qty(obj) -> float:
     return 0.0
 
 
-def get_drop_ag_token_value(drop) -> float:
+def _ag_token_value_uncached(drop) -> float:
     """Return the AGT special-sell quantity of a single DropEntry, or 0.
 
     Currency.ADVENTURERS_GUILD_TOKEN drops award their own quantity (1 by
@@ -66,7 +68,7 @@ def get_drop_ag_token_value(drop) -> float:
     return 0.0
 
 
-def get_drop_fine_ag_token_value(drop) -> float:
+def _fine_ag_token_value_uncached(drop) -> float:
     """Return the AGT special-sell quantity of the Fine variant of a drop, or 0.
 
     The Fine variant is a separate Material/Consumable `<NAME>_FINE` whose
@@ -90,6 +92,29 @@ def get_drop_fine_ag_token_value(drop) -> float:
     except Exception:
         pass
     return 0.0
+
+
+# Values depend only on item_ref, which names static game data.
+_AG_TOKEN_VALUES = {}
+_FINE_AG_TOKEN_VALUES = {}
+
+
+def get_drop_ag_token_value(drop) -> float:
+    """Return the AGT special-sell quantity of a single DropEntry, or 0.
+
+    Currency.ADVENTURERS_GUILD_TOKEN drops award their own quantity (1 by
+    default); Material/Consumable refs award via their `special_sell`.
+    """
+    return by_item_ref(_AG_TOKEN_VALUES, _ag_token_value_uncached, drop)
+
+
+def get_drop_fine_ag_token_value(drop) -> float:
+    """Return the AGT special-sell quantity of the Fine variant of a drop, or 0.
+
+    The Fine variant is a separate Material/Consumable `<NAME>_FINE` whose
+    `special_sell` may award AGT at a higher quantity than the base item.
+    """
+    return by_item_ref(_FINE_AG_TOKEN_VALUES, _fine_ag_token_value_uncached, drop)
 
 
 # ---------------------------------------------------------------------------
@@ -146,38 +171,26 @@ def compute_agt_targets_for_activity(activity, drop_rates, stats=None,
     if not drop_rates:
         return {AGT_TARGET: float('inf')}
 
-    # Reuse the coins collector — it rebuilds main + secondary drop tables and
-    # expands ItemFindingCategory.* gear/collectible/consumable drops exactly
-    # like Activity.get_expected_drop_rate, so AGT-bearing IF drops (the guild
-    # token currency itself) are included.
-    from util.coin_value import _collect_activity_drops_with_equipment
-    all_drops = _collect_activity_drops_with_equipment(
-        activity, stats or {}, collectible_stats, consumable_stats,
-    )
-
     agt_per_step = 0.0
     # Dedupe by item_name: drop_rates[name] is already the combined
     # (harmonic-mean) rate across all sources for that item, so iterating each
     # occurrence would double-count. Mirrors compute_coin_targets_for_activity.
-    seen_names = set()
-    for drop in all_drops:
-        if drop.item_name == 'Nothing':
-            continue
-        if drop.item_name in seen_names:
-            continue
-        seen_names.add(drop.item_name)
-
-        steps = drop_rates.get(drop.item_name)
-        if steps and steps > 0 and steps != float('inf'):
-            agt_value = get_drop_ag_token_value(drop)
-            if agt_value > 0:
+    inf = float('inf')
+    # Reuse the coins collector — it rebuilds main + secondary drop tables and
+    # expands ItemFindingCategory.* gear/collectible/consumable drops exactly
+    # like Activity.get_expected_drop_rate, so AGT-bearing IF drops (the guild
+    # token currency itself) are included.
+    for item_name, fine_key, agt_value, fine_agt_value, _ in valued_drops(
+            'agt', get_drop_ag_token_value, get_drop_fine_ag_token_value,
+            activity, stats or {}, collectible_stats, consumable_stats):
+        if agt_value > 0:
+            steps = drop_rates.get(item_name)
+            if steps and steps > 0 and steps != inf:
                 agt_per_step += (1.0 / steps) * agt_value
 
-        fine_key = f"{drop.item_name} (Fine)"
-        fine_steps = drop_rates.get(fine_key)
-        if fine_steps and fine_steps > 0 and fine_steps != float('inf'):
-            fine_agt_value = get_drop_fine_ag_token_value(drop)
-            if fine_agt_value > 0:
+        if fine_agt_value > 0:
+            fine_steps = drop_rates.get(fine_key)
+            if fine_steps and fine_steps > 0 and fine_steps != inf:
                 # A fine drop REPLACES a normal drop of this item, and the base
                 # branch above already counted EVERY drop of this item (incl. the
                 # fraction that turn out fine) at the base AGT value. So add only
@@ -186,8 +199,7 @@ def compute_agt_targets_for_activity(activity, drop_rates, stats=None,
                 # Adding the full fine value double-counted the base value for
                 # fines, inflating AGT (Rescue team: 3.655 vs the real tool 3.58).
                 # (bug 2026-08-13 jwbail)
-                base_agt_value = get_drop_ag_token_value(drop)
-                agt_per_step += (1.0 / fine_steps) * (fine_agt_value - base_agt_value)
+                agt_per_step += (1.0 / fine_steps) * (fine_agt_value - agt_value)
 
     steps_per_agt = (1.0 / agt_per_step) if agt_per_step > 0 else float('inf')
     return {AGT_TARGET: steps_per_agt}

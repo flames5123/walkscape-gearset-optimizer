@@ -215,151 +215,6 @@ def _get_item_stats(item, skill: str, location, character, set_piece_counts: Opt
         return {}
 
 
-def _item_keywords(item) -> set:
-    """Return the item's keywords as a lowercase set (or empty set)."""
-    if item is None:
-        return set()
-    kws = getattr(item, 'keywords', None) or []
-    return {str(k).lower() for k in kws}
-
-
-def _candidate_conflicts_with_other_tools(
-    candidate,
-    gearset: dict,
-    slot_being_upgraded: str,
-) -> bool:
-    """Check whether equipping `candidate` in `slot_being_upgraded` would
-    violate tool-slot uniqueness constraints vs. the OTHER equipped tools.
-
-    WalkScape tool slots enforce two independent constraints per the wiki
-    (https://wiki.walkscape.app/wiki/Keywords):
-
-      1. Each item UUID may only appear in one tool slot at a time.
-      2. Each non-categorization keyword (e.g. "Sickle", "Pickaxe",
-         "Hatchet", "Fishing rod") may only appear on one equipped tool.
-         "Categorization" keywords like "Crafting tool" or "Skill book"
-         are allowed on multiple tools — these live in
-         `EXCLUDED_TOOL_KEYWORDS` in walkscape_constants.
-
-    The dumb-upgrade pass walks slots independently, so without this check
-    it can swap-in a second copy of an already-equipped sickle/pickaxe/etc.
-    on a different tool slot. Bug report 51edce1a: user running wreck
-    diving saw 2x Hydrilium sickle suggested (tool1 + tool3) because the
-    dumb pass didn't know tool1 already had one.
-
-    Only applies to tool slots (`tool0`..`tool5`, `tools`); returns False
-    unconditionally for gear slots, ring slots, and pet/consumable slots.
-    """
-    if not slot_being_upgraded.startswith('tool'):
-        return False
-    if candidate is None:
-        return False
-
-    # Lazy import to avoid import cycles at module load
-    from util.walkscape_constants import EXCLUDED_TOOL_KEYWORDS, BANNED_KEYWORD_GROUPS
-
-    cand_uuid = getattr(candidate, 'uuid', None)
-    cand_keywords = _item_keywords(candidate)
-    cand_banned_kws = cand_keywords - EXCLUDED_TOOL_KEYWORDS
-
-    # Which banned groups does the candidate belong to?
-    cand_banned_groups = set()
-    for i, group in enumerate(BANNED_KEYWORD_GROUPS):
-        if cand_banned_kws & group:
-            cand_banned_groups.add(i)
-
-    for other_slot, other_item in gearset.items():
-        if other_slot == slot_being_upgraded:
-            continue  # the slot being replaced doesn't count as a conflict
-        if not other_slot.startswith('tool'):
-            continue
-        if other_item is None:
-            continue
-
-        # UUID uniqueness: same item cannot occupy two tool slots
-        other_uuid = getattr(other_item, 'uuid', None)
-        if cand_uuid and other_uuid and cand_uuid == other_uuid:
-            return True
-
-        other_keywords = _item_keywords(other_item)
-        other_banned_kws = other_keywords - EXCLUDED_TOOL_KEYWORDS
-
-        # Direct non-excluded keyword conflict (Sickle vs Sickle, etc.)
-        if cand_banned_kws & other_banned_kws:
-            return True
-
-        # Banned-keyword-group conflict (e.g. Fishing rod vs Fishing net)
-        if cand_banned_groups:
-            for i, group in enumerate(BANNED_KEYWORD_GROUPS):
-                if i not in cand_banned_groups:
-                    continue
-                if other_banned_kws & group:
-                    return True
-
-    return False
-
-
-def _candidate_exceeds_ring_ownership(
-    candidate,
-    gearset: dict,
-    slot_being_upgraded: str,
-    character,
-) -> bool:
-    """Ring-slot ownership check: reject a ring candidate if equipping it
-    would require more copies of that item than the character owns.
-
-    Rings are special vs. tools — the game ALLOWS the same ring UUID in
-    both ring slots if the player owns 2 or more of that ring. But it
-    rejects slotting 2x of a ring the player only owns once. Bug 3437535e:
-    user owns 1 Simple ring and the dumb pass swapped Simple ring into
-    ring2 while it was already in ring1, creating a phantom second copy.
-
-    The main optimizer guards against this via `validate_uuid_uniqueness`
-    during greedy/local-search, but the dumb pass walks slots independently.
-
-    Only applies to ring slots; returns False for every other slot so the
-    caller can use it unconditionally without gating by slot name.
-    """
-    if slot_being_upgraded not in ('ring1', 'ring2'):
-        return False
-    if candidate is None:
-        return False
-    cand_uuid = getattr(candidate, 'uuid', None)
-    if not cand_uuid:
-        return False
-
-    # Count how many OTHER ring slots already hold this UUID after the swap
-    other_ring_count = 0
-    for other_slot, other_item in gearset.items():
-        if other_slot == slot_being_upgraded:
-            continue
-        if other_slot not in ('ring1', 'ring2'):
-            continue
-        if other_item is None:
-            continue
-        if getattr(other_item, 'uuid', None) == cand_uuid:
-            other_ring_count += 1
-
-    # Total copies that would be equipped after the hypothetical swap
-    total_after_swap = other_ring_count + 1
-
-    # Look up how many the character owns by UUID. Walk `character.items`
-    # because its keys may be ItemInstance objects keyed by identity (so
-    # dict lookup by item != reliable) and the cache `_uuid_cache` may
-    # not be populated yet.
-    owned_qty = 0
-    items_iter = getattr(character, 'items', None)
-    if items_iter is not None:
-        for inv_item, qty in items_iter.items():
-            if qty is None or qty <= 0:
-                continue
-            if getattr(inv_item, 'uuid', None) == cand_uuid:
-                owned_qty += qty
-
-    # Reject if we'd need more copies than owned
-    return total_after_swap > owned_qty
-
-
 def _item_name_lower(item) -> str:
     if item is None:
         return ''
@@ -434,7 +289,9 @@ def _compute_set_piece_counts(gearset: dict) -> dict:
 
 def _dominates(cand_stats: dict, cur_stats: dict, tier1: tuple, tier2: tuple,
                tier3: tuple, allow_tier3_strict: bool,
-               irrelevant_stats: Optional[set] = None) -> Tuple[bool, list, list]:
+               irrelevant_stats: Optional[set] = None,
+               _whitelist_set: Optional[frozenset] = None,
+               _tier3_set: Optional[frozenset] = None) -> Tuple[bool, list, list]:
     """
     Return (is_dominant, strict_better_keys, tier3_strict_keys) where:
         is_dominant: True if cand strictly dominates cur.
@@ -477,43 +334,58 @@ def _dominates(cand_stats: dict, cur_stats: dict, tier1: tuple, tier2: tuple,
     stats), or if no whitelist stat (or tier-3 when allowed) is strictly
     better.
     """
-    irrelevant_stats = irrelevant_stats or set()
-    whitelist_strict_keys = tuple(tier1) + tuple(tier2)
-
-    # "Not worse" check: iterate the UNION of stats on both items. Any
-    # stat the current item has that the candidate drops counts as "worse".
-    # Any stat the candidate has that was missing on current counts as
-    # "candidate adds something" (not worse, possibly strictly better if
-    # the stat is a dominance trigger).
-    all_keys = set(cur_stats.keys()) | set(cand_stats.keys())
+    whitelist = _whitelist_set if _whitelist_set is not None else (frozenset(tier1) | frozenset(tier2))
+    t3_set = _tier3_set if _tier3_set is not None else frozenset(tier3)
+    lower_is_better = LOWER_IS_BETTER_STATS
 
     strict_better_whitelist: list = []
     tier3_strict: list = []
 
-    for k in all_keys:
+    # "Not worse" check: iterate the UNION of stats on both items (the
+    # current item's, then the candidate's extras). Any stat the current
+    # item has that the candidate drops counts as "worse". Any stat the
+    # candidate has that was missing on current counts as "candidate adds
+    # something" (not worse, possibly strictly better if the stat is a
+    # dominance trigger).
+    for k, raw_cur in cur_stats.items():
         # Stats marked as irrelevant for this skill are skipped entirely:
         # losing them doesn't block a swap, and gaining them doesn't trigger
         # one. Travel routes pass FMF/find_collectibles here so chest_finding
         # upgrades aren't blocked by an existing item that happened to have
         # FMF on it (bug 0c92a9e8).
-        if k in irrelevant_stats:
+        if irrelevant_stats and k in irrelevant_stats:
             continue
-        cur_v = cur_stats.get(k, 0.0) or 0.0
+        cur_v = raw_cur or 0.0
         cand_v = cand_stats.get(k, 0.0) or 0.0
         if cur_v == cand_v:
             continue
-        if _is_worse(cand_v, cur_v, k):
+        if (cand_v > cur_v) if k in lower_is_better else (cand_v < cur_v):
             return False, [], []  # candidate dropped or lowered a stat
         # Candidate is strictly better on this stat. Record whether it's
         # a trigger stat (tier 1/2 whitelist) or a tier-3/other-category
         # improvement.
-        if k in whitelist_strict_keys:
+        if k in whitelist:
             strict_better_whitelist.append(k)
-        elif k in tier3:
+        elif k in t3_set:
             tier3_strict.append(k)
         # Other stats (FMF, QO, find_*) that are better on candidate
         # don't count as swap triggers by themselves (per user spec "no
         # FMF") — they're just a nice bonus.
+
+    for k, raw_cand in cand_stats.items():
+        if k in cur_stats:
+            continue
+        if irrelevant_stats and k in irrelevant_stats:
+            continue
+        cand_v = raw_cand or 0.0
+        if cand_v == 0.0:
+            continue
+        if (cand_v > 0.0) if k in lower_is_better else (cand_v < 0.0):
+            return False, [], []
+        if k in whitelist:
+            strict_better_whitelist.append(k)
+        elif k in t3_set:
+            tier3_strict.append(k)
 
     if strict_better_whitelist:
         return True, strict_better_whitelist, tier3_strict
@@ -549,53 +421,102 @@ def _tiebreak_key(stats: dict, item, tier1: tuple, tier2: tuple, tier3: tuple) -
 
 
 # ============================================================================
-# Candidate enumeration
-# ============================================================================
-
-def _candidates_for_slot(slot: str, character, skill: str, location, current_item) -> list:
-    """
-    Return owned items that fit `slot` (excluding the current item itself),
-    filtered by unlock state.
-
-    Rings have slot="ring" in the item data but occupy "ring1"/"ring2" in
-    the gearset. Tools/tool similar. We normalize here.
-    """
-    wanted_slots = {slot}
-    if slot in ('ring1', 'ring2'):
-        wanted_slots = {'ring', 'ring1', 'ring2'}
-    if slot in ('tool1', 'tool2', 'tool3', 'tool4', 'tool5', 'tools'):
-        wanted_slots = {'tool', 'tools', slot}
-
-    out = []
-    current_uuid = getattr(current_item, 'uuid', None) if current_item else None
-    items_iter = getattr(character, 'items', None)
-    if items_iter is None:
-        return out
-    for item, qty in items_iter.items():
-        if qty is None or qty <= 0:
-            continue
-        item_slot = getattr(item, 'slot', None)
-        if item_slot is None:
-            continue
-        if item_slot not in wanted_slots:
-            continue
-        # Don't consider the exact same item instance
-        if item is current_item:
-            continue
-        # Don't consider a different instance with the same UUID if the
-        # current item is already in-slot — that's the same underlying item
-        # (wasted work, but also avoids "upgrading" to a duplicate).
-        if current_uuid is not None and getattr(item, 'uuid', None) == current_uuid:
-            continue
-        if not _is_unlocked(item, character):
-            continue
-        out.append(item)
-    return out
-
-
-# ============================================================================
 # Public entry point
 # ============================================================================
+
+class DumbUpgradeCache:
+    """Reusable per-character inventory, keyword, unlock, and fixed-stat cache
+    for repeated calls to apply_dumb_stat_upgrade on the same character (e.g.
+    across jobs in a goals report). Never caches set-gated or custom-resolved
+    item stats across calls, since those can depend on the gearset."""
+
+    def __init__(self, character):
+        self.character = character
+        self.owned_qty_by_uuid = {}
+        self.items_by_raw_slot = {}
+        items_iter = getattr(character, 'items', None)
+        if items_iter is not None:
+            for inv_item, qty in items_iter.items():
+                if qty is None or qty <= 0:
+                    continue
+                inv_uuid = getattr(inv_item, 'uuid', None)
+                if inv_uuid:
+                    self.owned_qty_by_uuid[inv_uuid] = self.owned_qty_by_uuid.get(inv_uuid, 0) + qty
+                inv_slot = getattr(inv_item, 'slot', None)
+                if inv_slot is not None:
+                    self.items_by_raw_slot.setdefault(inv_slot, []).append(inv_item)
+        self.unlocked = {}
+        self.slot_pools = {}
+        self.kw_cache = {}
+        self.tool_kw_cache = {}
+        self.fixed_stats_by_ctx = {}  # (skill, loc_key) -> (location, {id(item): stats})
+
+    def fixed_stats(self, skill, location):
+        """{id(item): stats} for items whose stats don't depend on the gearset."""
+        loc_key = location if (location is None or isinstance(location, str)) else id(location)
+        entry = self.fixed_stats_by_ctx.get((skill, loc_key))
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1]
+        stats = {}
+        self.fixed_stats_by_ctx[(skill, loc_key)] = (location, stats)
+        return stats
+
+    def keywords(self, item):
+        if item is None:
+            return frozenset()
+        iid = id(item)
+        hit = self.kw_cache.get(iid)
+        if hit is None:
+            kws = getattr(item, 'keywords', None) or ()
+            hit = frozenset(str(k).lower() for k in kws)
+            self.kw_cache[iid] = hit
+        return hit
+
+    def tool_conflict_info(self, item):
+        iid = id(item)
+        hit = self.tool_kw_cache.get(iid)
+        if hit is None:
+            from util.walkscape_constants import EXCLUDED_TOOL_KEYWORDS, BANNED_KEYWORD_GROUPS
+            banned = self.keywords(item) - EXCLUDED_TOOL_KEYWORDS
+            gmask = 0
+            for gi, grp in enumerate(BANNED_KEYWORD_GROUPS):
+                if banned & grp:
+                    gmask |= (1 << gi)
+            hit = (getattr(item, 'uuid', None), banned, gmask)
+            self.tool_kw_cache[iid] = hit
+        return hit
+
+    def unlocked_pool(self, slot_name):
+        """The character's unlocked items that fit slot_name."""
+        items_by_raw_slot = self.items_by_raw_slot
+        if slot_name in ('ring1', 'ring2'):
+            pool_key = 'ring'
+            raw_slots = ('ring', 'ring1', 'ring2')
+        elif slot_name in ('tool1', 'tool2', 'tool3', 'tool4', 'tool5', 'tools'):
+            pool_key = ('tool', slot_name) if slot_name in items_by_raw_slot else 'tools'
+            raw_slots = ('tool', 'tools', slot_name) if slot_name not in ('tool', 'tools') else ('tool', 'tools')
+        else:
+            pool_key = slot_name
+            raw_slots = (slot_name,)
+        pool = self.slot_pools.get(pool_key)
+        if pool is not None:
+            return pool
+        pool = []
+        unlocked = self.unlocked
+        for rs in raw_slots:
+            raw_items = items_by_raw_slot.get(rs)
+            if not raw_items:
+                continue
+            for it in raw_items:
+                iid = id(it)
+                ok = unlocked.get(iid)
+                if ok is None:
+                    ok = unlocked[iid] = _is_unlocked(it, self.character)
+                if ok:
+                    pool.append(it)
+        self.slot_pools[pool_key] = pool
+        return pool
+
 
 def apply_dumb_stat_upgrade(
     gearset: dict,
@@ -612,6 +533,7 @@ def apply_dumb_stat_upgrade(
     pet_candidates: Optional[list] = None,
     allow_occupied_tier3_swap: bool = False,
     verbose: bool = True,
+    pass_cache: Optional[DumbUpgradeCache] = None,
 ) -> dict:
     """
     Run a single-pass "dumb" stat-dominance upgrade over the gearset.
@@ -695,6 +617,37 @@ def apply_dumb_stat_upgrade(
 
     swaps = []
 
+    from util.gearset_utils import item_stats_are_static, has_set_piece_gate
+
+    cache = (pass_cache if pass_cache is not None and pass_cache.character is character
+             else DumbUpgradeCache(character))
+    owned_qty_by_uuid = cache.owned_qty_by_uuid
+    _fixed_stats_cache = cache.fixed_stats(skill, location)
+    _get_kws = cache.keywords
+    _get_tool_conflict_info = cache.tool_conflict_info
+    _unlocked_pool_for_slot = cache.unlocked_pool
+
+    # Stats that can read set_piece_counts are cached apart and dropped
+    # whenever a swap changes the set pieces.
+    _set_stats_cache = {}
+
+    def _cached_item_stats(item):
+        if item is None:
+            return {}
+        iid = id(item)
+        hit = _fixed_stats_cache.get(iid)
+        if hit is not None:
+            return hit
+        hit = _set_stats_cache.get(iid)
+        if hit is not None:
+            return hit
+        st = _get_item_stats(item, skill, location, character, set_piece_counts)
+        if item_stats_are_static(item) and not has_set_piece_gate(item):
+            _fixed_stats_cache[iid] = st
+        else:
+            _set_stats_cache[iid] = st
+        return st
+
     # Iterate slots in a stable order for deterministic output.
     for slot in sorted(result.keys()):
         if slot in locked_slots:
@@ -734,20 +687,20 @@ def apply_dumb_stat_upgrade(
         if slot == 'pet':
             if (skip_empty_slot_fill and current_item is None) or not pet_candidates:
                 continue
-            _cur_pet_stats = (_get_item_stats(current_item, skill, location,
-                                              character, set_piece_counts)
+            _cur_pet_stats = (_cached_item_stats(current_item)
                               if current_item is not None else {})
             _cur_pet_name = _item_name_lower(current_item) if current_item is not None else ''
             _pet_cache = {}
             _pet_union = set(_cur_pet_stats.keys())
             for _pet in pet_candidates:
-                _ps = _get_item_stats(_pet, skill, location, character,
-                                      set_piece_counts)
+                _ps = _cached_item_stats(_pet)
                 _pet_cache[id(_pet)] = _ps
                 _pet_union.update(_ps.keys())
             if not _pet_union:
                 continue
             _pt1, _pt2, _pt3 = _get_compare_stat_keys(include_nmc, _pet_union)
+            _pwl = frozenset(_pt1) | frozenset(_pt2)
+            _pt3s = frozenset(_pt3)
             _pet_dom = []
             for _pet in pet_candidates:
                 # Never compare the pet already in-slot against itself.
@@ -762,7 +715,8 @@ def apply_dumb_stat_upgrade(
                 # the fill/upgrade even against an occupied slot.
                 _isd, _sk, _t3 = _dominates(
                     _ps, _cur_pet_stats, _pt1, _pt2, _pt3, True,
-                    irrelevant_stats=irrelevant_stats)
+                    irrelevant_stats=irrelevant_stats,
+                    _whitelist_set=_pwl, _tier3_set=_pt3s)
                 if _isd:
                     _pet_dom.append((_pet, _ps, _sk, _t3))
             if not _pet_dom:
@@ -775,31 +729,138 @@ def apply_dumb_stat_upgrade(
 
         # Block swapping a current item that matches a specific-item-name
         # requirement (unless we'd keep the same name, which is a duplicate
-        # and thus skipped anyway by _candidates_for_slot)
+        # and thus skipped anyway)
         if current_item is not None:
             cur_name = _item_name_lower(current_item)
             if cur_name in required_item_names:
                 continue
 
-        candidates = _candidates_for_slot(slot, character, skill, location, current_item)
+        slot_pool = _unlocked_pool_for_slot(slot)
+        if not slot_pool:
+            continue
+        # Don't consider the current item itself, or a different instance
+        # with the same UUID — that's the same underlying item (wasted work,
+        # but also avoids "upgrading" to a duplicate).
+        current_uuid = getattr(current_item, 'uuid', None) if current_item is not None else None
+        if current_item is None:
+            candidates = slot_pool
+        elif current_uuid is not None:
+            candidates = [it for it in slot_pool
+                          if it is not current_item and getattr(it, 'uuid', None) != current_uuid]
+        else:
+            candidates = [it for it in slot_pool if it is not current_item]
         if not candidates:
             continue
 
         # Compute current item's stats once
-        cur_stats = _get_item_stats(current_item, skill, location, character, set_piece_counts)
-        cur_keywords = _item_keywords(current_item)
+        cur_stats = _cached_item_stats(current_item)
+        # Special handling: if current_item is None, we still check the rule
+        # but there's no keyword containment to enforce (nothing to preserve).
+        cur_keywords = _get_kws(current_item)
+        req_func_kws = cur_keywords - COSMETIC_KEYWORDS
 
+        is_tool_slot = slot.startswith('tool')
+        other_tool_uuids = None
+        other_tool_banned_kws = None
+        other_tool_banned_groups = 0
+        if is_tool_slot:
+            other_tool_uuids = set()
+            other_tool_banned_kws = set()
+            for other_slot, other_item in result.items():
+                if other_slot == slot or other_item is None or not other_slot.startswith('tool'):
+                    continue
+                ou, ob, og = _get_tool_conflict_info(other_item)
+                if ou:
+                    other_tool_uuids.add(ou)
+                if ob:
+                    other_tool_banned_kws.update(ob)
+                other_tool_banned_groups |= og
+
+        is_ring_slot = slot in ('ring1', 'ring2')
+        other_ring_uuid = None
+        if is_ring_slot:
+            other_ring_slot = 'ring2' if slot == 'ring1' else 'ring1'
+            other_ring = result.get(other_ring_slot)
+            if other_ring is not None:
+                other_ring_uuid = getattr(other_ring, 'uuid', None)
+
+        log_rings = verbose and is_ring_slot
+        # Per-candidate rejection reasons, for diagnostic logging. Keyed by a
+        # human-readable candidate name so a surviving pick (e.g. a
+        # stat-dominated Fingerpick that should have been upgraded) can be
+        # explained from the logs.
+        rejections = [] if log_rings else None
+
+        eligible = []
         # Build the union of stat keys across current + candidates so we can
         # determine which ItemFindingCategory.* keys to include in the
         # dominance check.
         stats_union = set(cur_stats.keys())
-        cand_stats_cache = {}
         for cand in candidates:
-            cs = _get_item_stats(cand, skill, location, character, set_piece_counts)
-            cand_stats_cache[id(cand)] = cs
-            stats_union.update(cs.keys())
+            # Keyword containment: a candidate must still supply every keyword
+            # the current item supplies, EXCEPT purely cosmetic / categorization
+            # tags (COSMETIC_KEYWORDS: 'Ring', 'Achievement reward', skill tags
+            # like 'Mining'). Dropping a cosmetic tag confers no loss and must
+            # NOT block a strict stat upgrade (bug ff0483f0: Fingerpick's
+            # ['Ring','Mining'] keywords blocked every plain-ring upgrade because
+            # the candidate lacked the cosmetic 'Mining' tag). Functional
+            # keywords — set-piece names, 'Light source', 'Magnetic', activity
+            # requirements like 'Frisbee'/'Pickaxe' — are still enforced so we
+            # never silently drop a real bonus or requirement.
+            if req_func_kws:
+                cand_kws = _get_kws(cand)
+                if not req_func_kws.issubset(cand_kws):
+                    if log_rings:
+                        dropped = req_func_kws - cand_kws
+                        cand_name = _item_name_lower(cand) or getattr(cand, 'name', '?')
+                        rejections.append((cand_name, f"missing functional keyword(s): {sorted(dropped)}"))
+                    continue
+
+            # Tool-slot uniqueness: reject candidates that would duplicate
+            # an item already equipped in another tool slot (same UUID) or
+            # clash on a non-categorization keyword like "Sickle", "Pickaxe",
+            # "Hatchet", or a banned-group fishing-tool variant. The main
+            # optimizer validates this during greedy/local-search, but the
+            # dumb pass walks slots independently and could otherwise swap
+            # in a second Hydrilium sickle on tool3 when tool1 already has
+            # one (bug 51edce1a).
+            if is_tool_slot:
+                cu, cb, cg = _get_tool_conflict_info(cand)
+                if ((cu and cu in other_tool_uuids)
+                        or (cb and not cb.isdisjoint(other_tool_banned_kws))
+                        or (cg & other_tool_banned_groups)):
+                    continue
+
+            # Ring-slot ownership: reject ring candidates that would require
+            # more copies than the player owns (bug 3437535e: user owns 1
+            # Simple ring, dumb pass put it in ring1 AND ring2).
+            if is_ring_slot:
+                cu = getattr(cand, 'uuid', None)
+                if cu:
+                    total_after = 2 if cu == other_ring_uuid else 1
+                    if total_after > owned_qty_by_uuid.get(cu, 0):
+                        if log_rings:
+                            cand_name = _item_name_lower(cand) or getattr(cand, 'name', '?')
+                            rejections.append((cand_name, "not enough copies owned for both ring slots"))
+                        continue
+
+            cs = _cached_item_stats(cand)
+            eligible.append((cand, cs))
+            if cs:
+                stats_union.update(cs.keys())
+
+        if not eligible:
+            if log_rings:
+                _cur_name = current_item.name if current_item is not None else '(empty)'
+                print(f"  [dumb-pass][{slot}] current={_cur_name} stats={ {k: round(v, 4) for k, v in cur_stats.items()} } "
+                      f"candidates={len(candidates)} dominating=0")
+                for _rn, _rr in rejections:
+                    print(f"    ✗ {_rn}: {_rr}")
+            continue
 
         tier1, tier2, tier3 = _get_compare_stat_keys(include_nmc, stats_union)
+        whitelist_set = frozenset(tier1) | frozenset(tier2)
+        tier3_set = frozenset(tier3)
 
         # Allow tier3 (inventory_space) to contribute "strictly greater" when
         # the current slot is empty (fill it) OR — for callers that opt in via
@@ -819,59 +880,17 @@ def apply_dumb_stat_upgrade(
         # inventory_space stays "last-ditch" on routes (bugs b1e44232/0c92a9e8).
         allow_tier3_strict = (current_item is None) or allow_occupied_tier3_swap
 
-        # Special handling: if current_item is None, we still check the rule
-        # but there's no keyword containment to enforce (nothing to preserve).
         dominating = []  # list of (candidate, cand_stats, strict_keys, t3_strict_keys)
-        # Per-candidate rejection reasons, for diagnostic logging. Keyed by a
-        # human-readable candidate name so a surviving pick (e.g. a
-        # stat-dominated Fingerpick that should have been upgraded) can be
-        # explained from the logs.
-        rejections = []  # list of (cand_name, reason)
-        for cand in candidates:
-            cs = cand_stats_cache[id(cand)]
-            cand_name = _item_name_lower(cand) or getattr(cand, 'name', '?')
-
-            # Keyword containment: a candidate must still supply every keyword
-            # the current item supplies, EXCEPT purely cosmetic / categorization
-            # tags (COSMETIC_KEYWORDS: 'Ring', 'Achievement reward', skill tags
-            # like 'Mining'). Dropping a cosmetic tag confers no loss and must
-            # NOT block a strict stat upgrade (bug ff0483f0: Fingerpick's
-            # ['Ring','Mining'] keywords blocked every plain-ring upgrade because
-            # the candidate lacked the cosmetic 'Mining' tag). Functional
-            # keywords — set-piece names, 'Light source', 'Magnetic', activity
-            # requirements like 'Frisbee'/'Pickaxe' — are still enforced so we
-            # never silently drop a real bonus or requirement.
-            cand_kws = _item_keywords(cand)
-            dropped_functional_kws = (cur_keywords - cand_kws) - COSMETIC_KEYWORDS
-            if dropped_functional_kws:
-                rejections.append((cand_name, f"missing functional keyword(s): {sorted(dropped_functional_kws)}"))
-                continue
-
-            # Tool-slot uniqueness: reject candidates that would duplicate
-            # an item already equipped in another tool slot (same UUID) or
-            # clash on a non-categorization keyword like "Sickle", "Pickaxe",
-            # "Hatchet", or a banned-group fishing-tool variant. The main
-            # optimizer validates this during greedy/local-search, but the
-            # dumb pass walks slots independently and could otherwise swap
-            # in a second Hydrilium sickle on tool3 when tool1 already has
-            # one (bug 51edce1a).
-            if _candidate_conflicts_with_other_tools(cand, result, slot):
-                rejections.append((cand_name, "tool-slot keyword/uuid conflict"))
-                continue
-
-            # Ring-slot ownership: reject ring candidates that would require
-            # more copies than the player owns (bug 3437535e: user owns 1
-            # Simple ring, dumb pass put it in ring1 AND ring2).
-            if _candidate_exceeds_ring_ownership(cand, result, slot, character):
-                rejections.append((cand_name, "not enough copies owned for both ring slots"))
-                continue
-
+        for cand, cs in eligible:
             is_dom, strict_keys, t3_strict = _dominates(
                 cs, cur_stats, tier1, tier2, tier3, allow_tier3_strict,
                 irrelevant_stats=irrelevant_stats,
+                _whitelist_set=whitelist_set, _tier3_set=tier3_set,
             )
             if not is_dom:
-                rejections.append((cand_name, "does not strictly dominate current"))
+                if log_rings:
+                    cand_name = _item_name_lower(cand) or getattr(cand, 'name', '?')
+                    rejections.append((cand_name, "does not strictly dominate current"))
                 continue
 
             dominating.append((cand, cs, strict_keys, t3_strict))
@@ -880,7 +899,7 @@ def apply_dumb_stat_upgrade(
         # domination bug lives). Prints the current item, every candidate that
         # was considered, and why each was rejected — so a surviving pick can
         # be explained directly from the worker log.
-        if verbose and slot in ('ring1', 'ring2'):
+        if log_rings:
             _cur_name = current_item.name if current_item is not None else '(empty)'
             print(f"  [dumb-pass][{slot}] current={_cur_name} stats={ {k: round(v, 4) for k, v in cur_stats.items()} } "
                   f"candidates={len(candidates)} dominating={len(dominating)}")
@@ -908,7 +927,10 @@ def apply_dumb_stat_upgrade(
         # conservative via the keyword-containment rule either way, but
         # fresh counts make the picked winners' advertised stats accurate
         # for any follow-up logging.)
-        set_piece_counts = _compute_set_piece_counts(result)
+        new_set_piece_counts = _compute_set_piece_counts(result)
+        if new_set_piece_counts != set_piece_counts:
+            set_piece_counts = new_set_piece_counts
+            _set_stats_cache.clear()
 
     if verbose and swaps:
         print(f"\n{'='*70}")

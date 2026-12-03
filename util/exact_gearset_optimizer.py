@@ -117,6 +117,172 @@ def _unrolled_pool_scan(dlen, K):
     return fn
 
 
+def _unrolled_dt_maker(max_idxs, min_idxs, kw_idxs, has_caps):
+    """Build an unrolled make_dt(vt, kwt, caps) function for this axis/kw layout."""
+    key = ("dt", max_idxs, min_idxs, kw_idxs, has_caps)
+    fn = _SCANS.get(key)
+    if fn is None:
+        parts = []
+        if has_caps:
+            for p, ax in enumerate(max_idxs):
+                parts.append(f"(vt[{ax}] if caps[{p}] is None or vt[{ax}] <= caps[{p}] else caps[{p}])")
+        else:
+            for ax in max_idxs:
+                parts.append(f"vt[{ax}]")
+        for ax in min_idxs:
+            parts.append(f"-vt[{ax}]")
+        for j in kw_idxs:
+            parts.append(f"kwt[{j}]")
+        body = "(" + ", ".join(parts) + ("," if len(parts) == 1 else "") + ")"
+        src = f"def make_dt(vt, kwt, caps):\n    return {body}\n"
+        ns = {}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["make_dt"]
+    return fn
+
+
+def _unrolled_vec_add(nax):
+    """Build an unrolled vec_add(a, b) for tuples of length `nax`."""
+    key = ("vadd", nax)
+    fn = _SCANS.get(key)
+    if fn is None:
+        parts = [f"a[{j}] + b[{j}]" for j in range(nax)]
+        body = "(" + ", ".join(parts) + ("," if nax == 1 else "") + ")"
+        src = f"def vec_add(a, b):\n    return {body}\n"
+        ns = {}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["vec_add"]
+    return fn
+
+
+class ExactPoolCache:
+    """Reusable per-character inventory, keyword/token, and (skill, location)
+    item-stat cache shared across exact solves in one run (e.g. a goals report).
+    Never holds set-piece-dependent stats (exact make()/prepare() evaluate items
+    with no set_piece_counts)."""
+
+    def __init__(self, character):
+        self.character = character
+        self._excluded_kw = frozenset(
+            str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())
+        )
+        from util.optimization_utils import filter_items_by_quality
+
+        by_slot = defaultdict(list)
+        owned_qty = {}
+        for it, qty in character.items.items():
+            if not qty or not hasattr(it, "get_stats_for_skill"):
+                continue
+            slot = getattr(it, "slot", None)
+            if slot is None:
+                continue
+            if hasattr(it, "is_unlocked"):
+                try:
+                    if not it.is_unlocked(character, ignore_gear_requirements=True):
+                        continue
+                except Exception:
+                    pass
+            owned_qty[_item_id(it)] = qty
+            by_slot[slot].append(it)
+
+        # Keep only the highest quality per base item for single-occupancy slots
+        # (gear / tools). Lower qualities are strictly dominated and only bloat
+        # the pool — and after the quality-aware _item_id change they're distinct
+        # candidates, so without this the tool pool could fill slots with several
+        # qualities of the SAME base tool (Normal+Good+Great+Perfect Wanderlust
+        # walking stick). filter_items_by_quality keeps the top 2 for rings (dual
+        # ring slots), preserving the excellent+good ring-pairing fix.
+        for sl in list(by_slot.keys()):
+            by_slot[sl] = filter_items_by_quality(by_slot[sl], keep_highest_only=True)
+
+        self.by_slot = dict(by_slot)
+        self.owned_qty = owned_qty
+        self._kw_tok_cache = {}
+        self._item_stats_by_ctx = {}  # (skill, loc_key) -> (location, {id(it): stats})
+        self._coll_stats_by_ctx = {}  # (skill, loc_key) -> (location, tuple(coll_stats))
+        self._axes_by_ctx = {}        # (skill, loc_key) -> (location, all_keys, if_axes)
+
+    def item_kws_tokens(self, it):
+        iid = id(it)
+        hit = self._kw_tok_cache.get(iid)
+        if hit is None:
+            kws = tuple(str(k).lower() for k in (getattr(it, "keywords", []) or ()))
+            toks = frozenset(kw for kw in kws if kw not in self._excluded_kw)
+            hit = (kws, toks)
+            self._kw_tok_cache[iid] = hit
+        return hit
+
+    def _ctx_key(self, skill, location):
+        loc_key = location if (location is None or isinstance(location, str)) else id(location)
+        return (str(skill).lower(), loc_key)
+
+    def item_stats_map(self, skill, location):
+        """Return a mutable per-(skill, location) {id(item): stats} dict,
+        populated lazily on demand so solves only resolve items they inspect."""
+        key = self._ctx_key(skill, location)
+        entry = self._item_stats_by_ctx.get(key)
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1]
+        mp = {}
+        self._item_stats_by_ctx[key] = (location, mp)
+        return mp
+
+    def collectible_stats(self, skill, location):
+        key = self._ctx_key(skill, location)
+        entry = self._coll_stats_by_ctx.get(key)
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1]
+        coll_stats = []
+        for col in (getattr(self.character, "collectibles", None) or ()):
+            if not hasattr(col, "get_stats_for_skill"):
+                continue
+            try:
+                coll_stats.append(col.get_stats_for_skill(skill, location=location))
+            except Exception:
+                continue
+        res = tuple(coll_stats)
+        self._coll_stats_by_ctx[key] = (location, res)
+        return res
+
+    def stat_keys(self, skill, location):
+        """Return (all_keys, if_axes): every stat key, and the sorted
+        ItemFindingCategory keys, of every item and collectible the character
+        has, candidate or not."""
+        key = self._ctx_key(skill, location)
+        entry = self._axes_by_ctx.get(key)
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1], entry[2]
+        item_stats = self.item_stats_map(skill, location)
+        character = self.character
+        all_keys = set()
+        if_axes = set()
+        for it in character.items:
+            if not hasattr(it, "get_stats_for_skill"):
+                continue
+            st = item_stats.get(id(it))
+            if st is None:
+                try:
+                    st = it.get_stats_for_skill(skill=skill, location=location, character=character)
+                except Exception:
+                    continue
+                item_stats[id(it)] = st
+            for k in st:
+                all_keys.add(k)
+                if k.startswith("ItemFindingCategory."):
+                    if_axes.add(k)
+        for col in (getattr(character, "collectibles", None) or ()):
+            if not hasattr(col, "get_stats_for_skill"):
+                continue
+            try:
+                all_keys.update(col.get_stats_for_skill(skill=skill, location=location, character=character))
+            except Exception:
+                continue
+        fk = frozenset(all_keys)
+        fa = tuple(sorted(if_axes))
+        self._axes_by_ctx[key] = (location, fk, fa)
+        return fk, fa
+
+
 class ExactGearsetOptimizer:
     # ── axis model (XP-standard defaults; a numerator subclass may extend) ──
     AXES = ("A_xp", "P_xp", "W", "S_add", "S_pct", "B")
@@ -939,17 +1105,11 @@ class ExactGearsetOptimizer:
                             lo += mv[ax]
                     drag[p] += lo
         cur_caps = max_caps
+        _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps)
+        _vec_add = _unrolled_vec_add(nax)
 
         def _make_dt(vt, kwt):
-            if has_caps:
-                t_max = tuple(vt[ax] if cap is None or vt[ax] <= cap else cap
-                              for ax, cap in zip(max_idxs, cur_caps))
-            else:
-                t_max = tuple(vt[ax] for ax in max_idxs)
-            t_min = tuple(-vt[ax] for ax in min_idxs)
-            if n_akw:
-                return t_max + t_min + tuple(kwt[j] for j in active_kw_idxs)
-            return t_max + t_min
+            return _dt_fn(vt, kwt, cur_caps)
 
         _prune_sfs = self._sfs_prune_tuples
 
@@ -1024,8 +1184,8 @@ class ExactGearsetOptimizer:
                             continue
                     else:
                         nkw = z_kw
-                    nv = tuple(sv[j] + itv[j] for j in rng_ax)
-                    ndt = _make_dt(nv, nkw)
+                    nv = _vec_add(sv, itv)
+                    ndt = _dt_fn(nv, nkw, cur_caps)
                     nu = _uinc(sused, (it.id,)) if need_used else sused
                     nxt.append((ndt, nv, nkw, scomp + ((label, it.id),),
                                 stb + it.tb, nu, mask))
@@ -1038,8 +1198,8 @@ class ExactGearsetOptimizer:
                             continue
                     else:
                         nkw = z_kw
-                    nv = tuple(sv[j] + mv[j] for j in rng_ax)
-                    ndt = _make_dt(nv, nkw)
+                    nv = _vec_add(sv, mv)
+                    ndt = _dt_fn(nv, nkw, cur_caps)
                     nu = _uinc(sused, m.component_ids)
                     nxt.append((ndt, nv, nkw, scomp + (("+".join(m.slots), m.id),),
                                 stb + m.tb, nu, mask | mmask))
@@ -1260,14 +1420,9 @@ class ExactGearsetOptimizer:
         base = {a: 0.0 for a in self.AXES}
         for ax, val in self._vec(base_stats or {}).items():
             base[ax] = base.get(ax, 0.) + val
-        for _col in (getattr(character, "collectibles", None) or []):
-            if not hasattr(_col, "get_stats_for_skill"):
-                continue
-            try:
-                for ax, val in self._vec(_col.get_stats_for_skill(skill, location=location)).items():
-                    base[ax] = base.get(ax, 0.) + val
-            except Exception:
-                pass
+        for cst in self._pool_cache.collectible_stats(skill, location):
+            for ax, val in self._vec(cst).items():
+                base[ax] = base.get(ax, 0.) + val
         if input_item is not None and hasattr(input_item, "get_stats_for_skill"):
             try:
                 for ax, val in self._vec(input_item.get_stats_for_skill(
@@ -1417,10 +1572,10 @@ class ExactGearsetOptimizer:
         best_r = float("-inf"); best_tb = float("-inf"); best_nfill = float("-inf")
         best_load = None; best_gv = None; best_av = None
 
-        def _scan(gx, items, rs):
+        def _take(gx, scored):
             nonlocal best_r, best_tb, best_nfill, best_load, best_gv, best_av
             gv, kG, nfG, tbG, cG, _ = gx
-            for x, r in zip(items, rs):
+            for x, r in scored:
                 if not r >= best_r:
                     continue
                 if has_reqs:
@@ -1436,7 +1591,7 @@ class ExactGearsetOptimizer:
         seed = FA_ub[:16]
         seed_avs = [x[0] for x in seed]
         for gx in FG_ub[:16]:
-            _scan(gx, seed, gear(gx[0])[1](seed_avs))
+            _take(gx, zip(seed, gear(gx[0])[1](seed_avs)))
 
         if best_load is not None:
             eps_r = best_r / (1.0 + 1e-12) if best_r > 0 else best_r * (1.0 + 1e-12)
@@ -1452,12 +1607,18 @@ class ExactGearsetOptimizer:
                 break
             kG = gx[1]
             block_ub, scores = gear(gx[0])
+            scan_hits = getattr(scores, "_scan_hits", None)
             for b_box, b_kw, b_items, b_avs in blocks:
                 if has_reqs and any(kG[j] + b_kw[j] < req_caps[j] for j in rng_rk):
                     continue
                 if best_load is not None and block_ub(b_box) * (1.0 + 1e-12) < best_r:
                     continue
-                _scan(gx, b_items, scores(b_avs))
+                if scan_hits is None:
+                    _take(gx, zip(b_items, scores(b_avs)))
+                else:
+                    hits = scan_hits(b_items, best_r)
+                    if hits is not None:
+                        _take(gx, hits)
 
         if best_load is None:
             return float("-inf"), None, None
@@ -1498,22 +1659,21 @@ class ExactGearsetOptimizer:
         pT = _prep(FT)
         pR = _prep(FR)
         cand = []
+        append = cand.append
         z_kw = ()
-        for vT, kT, cT, tbT in pT:
-            for vR, kR, cR, tbR in pR:
-                nv = tuple(vT[j] + vR[j] for j in rng_ax)
-                nkw = (tuple(min(kT[j] + kR[j], req_caps[j]) for j in rng_rk)
-                       if nrk else z_kw)
-                if has_caps:
-                    dt = (tuple(nv[ax] if cap is None or nv[ax] <= cap else cap
-                                for ax, cap in zip(max_idxs, max_caps))
-                          + tuple(-nv[ax] for ax in min_idxs)
-                          + nkw)
-                else:
-                    dt = (tuple(nv[ax] for ax in max_idxs)
-                          + tuple(-nv[ax] for ax in min_idxs)
-                          + nkw)
-                cand.append((dt, nv, nkw, cT + cR, tbT + tbR))
+        _vec_add = _unrolled_vec_add(nax)
+        _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps)
+        if nrk:
+            for vT, kT, cT, tbT in pT:
+                for vR, kR, cR, tbR in pR:
+                    nv = _vec_add(vT, vR)
+                    nkw = tuple(min(kT[j] + kR[j], req_caps[j]) for j in rng_rk)
+                    append((_dt_fn(nv, nkw, max_caps), nv, nkw, cT + cR, tbT + tbR))
+        else:
+            for vT, _, cT, tbT in pT:
+                for vR, _, cR, tbR in pR:
+                    nv = _vec_add(vT, vR)
+                    append((_dt_fn(nv, z_kw, max_caps), nv, z_kw, cT + cR, tbT + tbR))
 
         kept = self._sfs_prune_tuples(cand)
         return [
@@ -1531,13 +1691,15 @@ class ExactGearsetOptimizer:
     # ── public entry ─────────────────────────────────────────────────────────
     def optimize(self, activity, character, skill=None, location=None, base_stats=None,
                  pets=None, consumables=None, input_item=None, frontier_cache=None,
-                 tool_frontier_cache=None, mitm_cache=None):
+                 tool_frontier_cache=None, mitm_cache=None, pool_cache=None):
         """Return {slot: Item|None} for controlled slots, or None to fall back."""
         self.last_run_budget_exhausted = False
         self._frontier_cache = frontier_cache
         self._tool_frontier_cache = tool_frontier_cache
         self._mitm_cache = mitm_cache
         try:
+            self._pool_cache = (pool_cache if pool_cache is not None and pool_cache.character is character
+                                else ExactPoolCache(character))
             return self._run(activity, character, skill, location, base_stats or {},
                              pets, consumables, input_item)
         except Exception:
@@ -1655,39 +1817,8 @@ class ExactGearsetOptimizer:
                 if _load is not None:
                     return self._reconstruct_gearset(_load, _rs, _rm, _rp, _nt)
 
-        def _tool_tokens(kws_lower):
-            return frozenset(kw for kw in kws_lower if kw not in _excluded_kw)
-
-        by_slot = defaultdict(list)
-        owned_qty = {}
-        for it, qty in character.items.items():
-            if not qty or not hasattr(it, "get_stats_for_skill") or not hasattr(it, "slot"):
-                continue
-            if getattr(it, "slot", None) is None:
-                continue
-            if hasattr(it, "is_unlocked"):
-                try:
-                    if not it.is_unlocked(character, ignore_gear_requirements=True):
-                        continue
-                except Exception:
-                    pass
-            owned_qty[_item_id(it)] = qty
-            by_slot[it.slot].append(it)
-
-        # Keep only the highest quality per base item for single-occupancy slots
-        # (gear / tools). Lower qualities are strictly dominated and only bloat
-        # the pool — and after the quality-aware _item_id change they're distinct
-        # candidates, so without this the tool pool could fill slots with several
-        # qualities of the SAME base tool (Normal+Good+Great+Perfect Wanderlust
-        # walking stick). filter_items_by_quality keeps the top 2 for rings (dual
-        # ring slots), preserving the excellent+good ring-pairing fix.
-        from util.optimization_utils import (
-            filter_items_by_quality,
-            filter_items_failing_keyword_level_requirements,
-        )
-        for _sl in list(by_slot.keys()):
-            by_slot[_sl] = filter_items_by_quality(by_slot[_sl], keep_highest_only=True)
-
+        _pc = self._pool_cache
+        owned_qty = _pc.owned_qty
         # Drop candidates that can never satisfy the activity's tool
         # keyword-level requirement (e.g. a Mining-40 Tarsilium pickaxe for
         # "Mine adamant ore", which requires a pickaxe that itself requires
@@ -1696,19 +1827,28 @@ class ExactGearsetOptimizer:
         # picks it whenever it out-scores a valid pickaxe and the report shows
         # an impossible gearset. Tool-keyword uniqueness guarantees only one
         # such tool is ever worn, so removing the under-level ones is exact.
-        for _sl in list(by_slot.keys()):
-            by_slot[_sl] = filter_items_failing_keyword_level_requirements(
-                by_slot[_sl], activity)
+        if (getattr(activity, "requirements", {}) or {}).get("keyword_level_requirements"):
+            from util.optimization_utils import filter_items_failing_keyword_level_requirements
+            by_slot = {
+                _sl: filter_items_failing_keyword_level_requirements(_lst, activity)
+                for _sl, _lst in _pc.by_slot.items()
+            }
+        else:
+            by_slot = _pc.by_slot
+        _ctx_item_stats = _pc.item_stats_map(skill, location)
 
         refs_single = {}; refs_meta = {}; refs_pool = {}
 
         def make(data_items):
             out = []
             for it in data_items:
-                try:
-                    stats = it.get_stats_for_skill(skill=skill, location=location, character=character)
-                except Exception:
-                    continue
+                stats = _ctx_item_stats.get(id(it))
+                if stats is None:
+                    try:
+                        stats = it.get_stats_for_skill(skill=skill, location=location, character=character)
+                    except Exception:
+                        continue
+                    _ctx_item_stats[id(it)] = stats
                 v = self._vec(stats)
                 tb = 0.0
                 for _sk, _sv in stats.items():
@@ -1718,9 +1858,8 @@ class ExactGearsetOptimizer:
                         tb += abs(float(_sv))
                     except (TypeError, ValueError):
                         pass
-                kws = [str(k).lower() for k in (getattr(it, "keywords", []) or [])]
-                keep = [k for k in kws if k in reqs]
-                toks = _tool_tokens(kws)
+                kws, toks = _pc.item_kws_tokens(it)
+                keep = [k for k in kws if k in reqs] if reqs else []
                 if not self._rel(v) and not keep:
                     continue
                 iid = _item_id(it); refs_single[iid] = it
@@ -1823,17 +1962,10 @@ class ExactGearsetOptimizer:
             cur_caps = step_caps[1] if n_items else max_caps
 
             _fsum = math.fsum
+            _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps)
 
             def _make_dt(vt, kwt):
-                if has_caps:
-                    dt = (tuple(vt[ax] if cap is None or vt[ax] <= cap else cap
-                                for ax, cap in zip(max_idxs, cur_caps))
-                          + tuple(-vt[ax] for ax in min_idxs)
-                          + kwt)
-                else:
-                    dt = (tuple(vt[ax] for ax in max_idxs)
-                          + tuple(-vt[ax] for ax in min_idxs)
-                          + kwt)
+                dt = _dt_fn(vt, kwt, cur_caps)
                 return dt, _fsum(dt)
 
             # States are (dt, ban, size, vt, kwt, comp, tb, dt_sum), kept sorted by
