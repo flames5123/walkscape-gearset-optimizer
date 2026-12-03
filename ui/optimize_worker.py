@@ -1763,6 +1763,19 @@ def _recipe_category_component_names(recipe, cat_str):
     return []
 
 
+# Quality variants of each crafted Item, built once per process: they are
+# static game data, and building one deep-copies the item's stats.
+_CRAFTED_VARIANTS = {}
+
+
+def _crafted_variant(item, quality_attr):
+    key = (id(item), quality_attr)
+    hit = _CRAFTED_VARIANTS.get(key)
+    if hit is None:
+        hit = _CRAFTED_VARIANTS[key] = (item, getattr(item, quality_attr, None))
+    return hit[1]
+
+
 def compute_slot_alternatives(final_gearset, character, opt_type, activity=None, recipe=None, service=None,
                                consumable=None, sorting_priority=None, sorting_weights=None,
                                target_item=None, target_drop_rate=0, target_quality='Perfect',
@@ -1853,7 +1866,7 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
         elif isinstance(item, CraftedItem) and hasattr(item, 'requirements') and item.requirements:
             # CraftedItem doesn't have is_unlocked — check via a quality variant
             # (quality variants are ItemInstance which inherits StatsMixin)
-            test_variant = item.NORMAL
+            test_variant = _crafted_variant(item, 'NORMAL')
             if hasattr(test_variant, 'is_unlocked'):
                 if not test_variant.is_unlocked(character, ignore_gear_requirements=True):
                     is_locked = True
@@ -1884,9 +1897,9 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
             print(f"  DEBUG amulet: {item.name} (type={item_type}) is_locked={is_locked} — reqs: {missing}")
         
         # For CraftedItem base objects, expand into all quality variants
-        if isinstance(item, CraftedItem) and hasattr(item, 'NORMAL'):
+        if isinstance(item, CraftedItem) and hasattr(type(item), 'NORMAL'):
             for quality_attr in ['NORMAL', 'GOOD', 'GREAT', 'EXCELLENT', 'PERFECT', 'ETERNAL']:
-                variant = getattr(item, quality_attr, None)
+                variant = _crafted_variant(item, quality_attr)
                 if variant and not _is_hidden_name(variant.name):
                     all_game_items.append(variant)
                     if is_locked:
@@ -1958,7 +1971,11 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
     
     if opt_type == 'activity':
         import optimize_activity_gearsets as opt_mod
-        
+
+        # [location, item stats table, score cache] for the location
+        # calculate_gearset_metrics scopes stats to.
+        _scoring = []
+
         def score_gearset(gs):
             # 2026-06-04 (jwbail): when scoring a chest-target activity
             # (goals-report "chest farming for activities" rows), the
@@ -1979,54 +1996,71 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
             if target_item is not None:
                 opt_mod.TARGET_ITEM = target_item
             try:
-                metrics, _ = opt_mod.calculate_gearset_metrics(gs, activity, character, consumable=consumable)
+                location = opt_mod._get_location(activity)
+                if not _scoring or _scoring[0] is not location:
+                    try:
+                        table = opt_mod.resolved_item_stats(
+                            [consumable, *final_gearset.values(), *all_game_items],
+                            activity.primary_skill.lower(), location, character, activity=activity)
+                    except Exception:
+                        table = None
+                    _scoring[:] = [location, table, {}]
+                metrics, _ = opt_mod.calculate_gearset_metrics(
+                    gs, activity, character, consumable=consumable,
+                    item_stats=_scoring[1], score_cache=_scoring[2])
             finally:
                 opt_mod.TARGET_ITEM = _saved_target
             return metrics
         
+        from util.optimization_utils import validate_tool_keywords, gearset_meets_keyword_level_requirements
+        keyword_counts = activity.requirements.get('keyword_counts', {})
+        # Build set of keywords satisfied by the input item (e.g. arrows for hunting).
+        # 2026-06-05 (jwbail): normalize underscores<->spaces. keyword_counts keys
+        # and gear keywords use the SPACE form ('hunting net', 'diving gear'), but
+        # InputItem.reference uses the UNDERSCORE form ('hunting_net', 'hunting_trap').
+        # Without normalizing, a required keyword satisfiable ONLY by an input item
+        # (no gear carries it) could never be matched -> is_valid returned False for
+        # EVERY candidate -> "No better alternatives" on EVERY slot of those rows.
+        # Affected activities: 'Drift net hunting' (hunting net, drops Dolphin egg)
+        # and 'Box trapping' (hunting trap). User-reported 2026-06-05.
+        def _norm_kw(s):
+            return str(s).lower().replace('_', ' ').strip()
+        input_item_keywords = set()
+        if input_item and hasattr(input_item, 'keywords'):
+            input_item_keywords = {_norm_kw(kw) for kw in input_item.keywords}
+        elif not input_item and hasattr(activity, 'input_items') and activity.input_items:
+            # No input selected — pre-satisfy keywords from activity's input_items definitions
+            for ii in activity.input_items:
+                if getattr(ii, 'type', '') == 'keyword':
+                    kw = _norm_kw(getattr(ii, 'reference', ''))
+                    if kw:
+                        input_item_keywords.add(kw)
+        required_keywords = [(_norm_kw(kw), required) for kw, required in keyword_counts.items() if required > 0]
+        # Holds each item so its id stays unique for the request.
+        norm_keywords_by_id = {}
+
+        def _norm_keywords(it):
+            kws = norm_keywords_by_id.get(id(it))
+            if kws is None:
+                kws = norm_keywords_by_id[id(it)] = (it, frozenset(_norm_kw(k) for k in it.keywords))
+            return kws[1]
+
         def is_valid(gs):
-            from util.optimization_utils import validate_tool_keywords
             tools_list = [item for slot, item in gs.items() if item is not None and slot.startswith('tool')]
             if not validate_tool_keywords(tools_list):
                 return False
-            keyword_counts = activity.requirements.get('keyword_counts', {})
-            # Build set of keywords satisfied by the input item (e.g. arrows for hunting).
-            # 2026-06-05 (jwbail): normalize underscores<->spaces. keyword_counts keys
-            # and gear keywords use the SPACE form ('hunting net', 'diving gear'), but
-            # InputItem.reference uses the UNDERSCORE form ('hunting_net', 'hunting_trap').
-            # Without normalizing, a required keyword satisfiable ONLY by an input item
-            # (no gear carries it) could never be matched -> is_valid returned False for
-            # EVERY candidate -> "No better alternatives" on EVERY slot of those rows.
-            # Affected activities: 'Drift net hunting' (hunting net, drops Dolphin egg)
-            # and 'Box trapping' (hunting trap). User-reported 2026-06-05.
-            def _norm_kw(s):
-                return str(s).lower().replace('_', ' ').strip()
-            input_item_keywords = set()
-            if input_item and hasattr(input_item, 'keywords'):
-                input_item_keywords = {_norm_kw(kw) for kw in input_item.keywords}
-            elif not input_item and hasattr(activity, 'input_items') and activity.input_items:
-                # No input selected — pre-satisfy keywords from activity's input_items definitions
-                for ii in activity.input_items:
-                    if getattr(ii, 'type', '') == 'keyword':
-                        kw = _norm_kw(getattr(ii, 'reference', ''))
-                        if kw:
-                            input_item_keywords.add(kw)
-            for kw, required in keyword_counts.items():
-                if required <= 0:
-                    continue
+            for norm_kw, required in required_keywords:
                 count = sum(
                     1 for s, it in gs.items()
-                    if it and hasattr(it, 'keywords') and
-                    any(_norm_kw(kw) == _norm_kw(k) for k in it.keywords)
+                    if it and hasattr(it, 'keywords') and norm_kw in _norm_keywords(it)
                 )
                 # Input item (e.g. arrows) can satisfy keyword requirements
-                if count < required and _norm_kw(kw) in input_item_keywords:
+                if count < required and norm_kw in input_item_keywords:
                     count += 1
                 if count < required:
                     return False
             # Enforce tool keyword minimum-skill-level requirements, e.g. a
             # pickaxe that itself requires at least Mining level 60.
-            from util.optimization_utils import gearset_meets_keyword_level_requirements
             gs_items = [it for s, it in gs.items() if it is not None]
             if not gearset_meets_keyword_level_requirements(gs_items, activity):
                 return False
@@ -2034,7 +2068,11 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
         
     elif opt_type == 'recipe':
         import optimize_craft_gearsets as opt_mod
-        
+
+        # [location, item stats table] for the location
+        # calculate_craft_metrics scopes stats to.
+        _scoring = []
+
         def score_gearset(gs):
             # 2026-06-05 (jwbail): the recipe optimizer only emits the
             # per-target composite key (e.g. steps_per_chest_recipe::cat:chests)
@@ -2056,11 +2094,21 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
             if sorting_weights:
                 opt_mod.SORTING_WEIGHTS = sorting_weights
             try:
+                location = service.location if service else opt_mod.SELECTED_LOCATION
+                if not _scoring or _scoring[0] is not location:
+                    try:
+                        table = opt_mod.resolved_item_stats(
+                            [consumable, *final_gearset.values(), *all_game_items],
+                            opt_mod._stat_scope_skill(recipe), location, character)
+                    except Exception:
+                        table = None
+                    _scoring[:] = [location, table]
                 metrics, _ = opt_mod.calculate_craft_metrics(
                     gs, recipe, service, character,
                     target_quality, 1, consumable,
                     budget_materials=budget_materials,
-                    budget_target=budget_target
+                    budget_target=budget_target,
+                    item_stats=_scoring[1],
                 )
             finally:
                 opt_mod.SORTING_PRIORITY = _saved_sp
@@ -2996,11 +3044,11 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                 continue
             # Expand crafted base items into every quality variant (matching the
             # non-owned pass), keyed off the hidden BASE name.
-            if isinstance(item, CraftedItem) and hasattr(item, 'NORMAL'):
+            if isinstance(item, CraftedItem) and hasattr(type(item), 'NORMAL'):
                 if not _is_hidden_name(item.name):
                     continue
                 for quality_attr in ['NORMAL', 'GOOD', 'GREAT', 'EXCELLENT', 'PERFECT', 'ETERNAL']:
-                    variant = getattr(item, quality_attr, None)
+                    variant = _crafted_variant(item, quality_attr)
                     if variant is not None:
                         all_hidden_items.append(variant)
             elif _is_hidden_name(item.name):
