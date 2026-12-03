@@ -1899,8 +1899,9 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
     print(f"Total game items to consider (incl. quality variants): {len(all_game_items)}")
     print(f"Total locked items to check for owned-but-locked: {len(all_locked_items)}")
     
-    # Build set of owned item object ids for filtering
+    # Build set of owned item object ids (and quantities) for filtering
     owned_item_ids = set()
+    owned_qty_by_id = {}
     # Also build a UUID+name based ownership set for CraftedItem variants
     # (CraftedItem._get_quality is a @property that creates new objects each time,
     # so id() matching fails for crafted items)
@@ -1908,13 +1909,14 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
     for item, qty in character.items.items():
         if qty > 0:
             owned_item_ids.add(id(item))
+            owned_qty_by_id[id(item)] = qty
             # Build a key from uuid + name for reliable matching
             item_uuid = getattr(item, 'uuid', None)
             item_name = getattr(item, 'name', None)
             if item_uuid and item_name:
                 owned_item_keys.add((item_uuid, item_name))
 
-    # Also track the best owned quality per crafted base item.
+    # Also track owned qualities and quantities per crafted base item.
     # The worker only adds the *selected* quality to character.inventory, so lower
     # quality variants of the same item are not in owned_item_ids even though the
     # player owns them.  We must not suggest those as "non-owned upgrades".
@@ -1933,19 +1935,21 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
         if isinstance(base, CraftedItem):
             crafted_base_by_name[base.name] = base
 
-    # Map: id(base CraftedItem) → best owned quality rank (0-5)
-    owned_crafted_best_rank = {}
+    # Map: base item name → {quality_rank: total_owned_qty}
+    owned_crafted_ranks_by_base = {}
     for owned_item, qty in character.items.items():
         if qty <= 0:
             continue
+        oname = getattr(owned_item, 'name', '')
+        if not oname or '(' not in oname:
+            continue
         for q_name, q_attr in quality_attr_for_name.items():
-            if f'({q_name})' in getattr(owned_item, 'name', ''):
-                base_name = owned_item.name.replace(f' ({q_name})', '').strip()
-                base = crafted_base_by_name.get(base_name)
-                if base is not None:
+            if f'({q_name})' in oname:
+                base_name = oname.replace(f' ({q_name})', '').strip()
+                if base_name in crafted_base_by_name:
                     rank = quality_rank.get(q_attr, -1)
-                    if rank > owned_crafted_best_rank.get(id(base), -1):
-                        owned_crafted_best_rank[id(base)] = rank
+                    ranks_map = owned_crafted_ranks_by_base.setdefault(base_name, {})
+                    ranks_map[rank] = ranks_map.get(rank, 0) + qty
                 break
     
     # Determine slots to check (skip consumable, pet, input, collectible)
@@ -2373,11 +2377,7 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                         other_item = final_gearset.get(other_ring_slot)
                         if other_item is item:
                             # Same specific object in the other ring slot. Check owned qty.
-                            owned_qty = 0
-                            for inv_item, qty in character.items.items():
-                                if inv_item is item:
-                                    owned_qty = qty
-                                    break
+                            owned_qty = owned_qty_by_id.get(id(item), 0)
                             if owned_qty < 2:
                                 # Achievement rewards are one-off — you can never
                                 # obtain a second copy, so never suggest one for
@@ -2402,23 +2402,12 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                     base = crafted_base_by_name.get(base_name)
                     if base is not None:
                         candidate_rank = quality_rank.get(q_attr, -1)
-                        # Build the set of ranks the user actually owns for this base item
-                        owned_ranks_for_base = set()
-                        owned_qty_this_quality = 0
-                        for owned_item_obj, qty in character.items.items():
-                            if qty <= 0:
-                                continue
-                            for oq_name, oq_attr in quality_attr_for_name.items():
-                                if f'({oq_name})' in getattr(owned_item_obj, 'name', ''):
-                                    obase_name = owned_item_obj.name.replace(f' ({oq_name})', '').strip()
-                                    if obase_name == base_name:
-                                        owned_ranks_for_base.add(quality_rank.get(oq_attr, -1))
-                                        if quality_rank.get(oq_attr, -1) == candidate_rank:
-                                            owned_qty_this_quality += qty
+                        ranks_map = owned_crafted_ranks_by_base.get(base_name)
                         # Skip if user owns this exact quality.
                         # RING EXCEPTION: if the other ring slot has this exact item and the
                         # user owns < 2, suggest acquiring a second copy as an upgrade.
-                        if candidate_rank in owned_ranks_for_base:
+                        if ranks_map and candidate_rank in ranks_map:
+                            owned_qty_this_quality = ranks_map[candidate_rank]
                             suggest_second_copy = False
                             if is_ring_slot:
                                 other_ring_slot = 'ring2' if slot == 'ring1' else ('ring1' if slot == 'ring2' else None)
@@ -2433,8 +2422,8 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                             if not suggest_second_copy:
                                 item = None
                         # For non-ring slots: skip qualities lower than best owned
-                        elif not is_ring_slot and owned_ranks_for_base:
-                            best_owned_rank = max(owned_ranks_for_base)
+                        elif not is_ring_slot and ranks_map:
+                            best_owned_rank = max(ranks_map)
                             if candidate_rank < best_owned_rank:
                                 item = None
                     break
@@ -2630,16 +2619,8 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                         base = crafted_base_by_name.get(base_name)
                         if base is not None:
                             candidate_rank = quality_rank.get(q_attr, -1)
-                            owned_ranks_for_base = set()
-                            for owned_item_obj, qty in character.items.items():
-                                if qty <= 0:
-                                    continue
-                                for oq_name, oq_attr in quality_attr_for_name.items():
-                                    if f'({oq_name})' in getattr(owned_item_obj, 'name', ''):
-                                        obase_name = owned_item_obj.name.replace(f' ({oq_name})', '').strip()
-                                        if obase_name == base_name:
-                                            owned_ranks_for_base.add(quality_rank.get(oq_attr, -1))
-                            if candidate_rank in owned_ranks_for_base:
+                            ranks_map = owned_crafted_ranks_by_base.get(base_name)
+                            if ranks_map and candidate_rank in ranks_map:
                                 is_owned = True
                         break
             
