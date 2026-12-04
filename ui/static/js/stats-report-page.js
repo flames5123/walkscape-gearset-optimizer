@@ -76,6 +76,9 @@ const SKILL_META = {
     tailoring: { icon: '/assets/icons/text/skill_icons/tailoring.svg', color: 'var(--skill-tailoring-color, #AAF2FE)' },
     trinketry: { icon: '/assets/icons/text/skill_icons/trinketry.svg', color: 'var(--skill-trinketry-color, #FEE0AC)' },
     woodcutting: { icon: '/assets/icons/text/skill_icons/woodcutting.svg', color: 'var(--skill-woodcutting-color, #5EF06B)' },
+    // Non-skill consumable affinities (own tabs): use their keyword icon.
+    aquatic: { icon: '/assets/icons/keywords/aquatic.svg', color: '#5BD1E6' },
+    memosphere: { icon: '/assets/icons/keywords/memosphere.svg', color: '#C9A0DC' },
 };
 
 // Populated dynamically from /api/skills — correct categories from the server
@@ -403,7 +406,7 @@ const FINISHING_WATCHDOG_MS = 12000;
 // server state. If a run's log shows an old/absent tag, the tab is running a
 // stale in-memory module; if it shows this tag, the fix IS loaded. Bump this
 // string whenever this file changes materially.
-const STATS_REPORT_JS_BUILD = 'goals-build-2026-11-30-overlap-v2';
+const STATS_REPORT_JS_BUILD = 'goals-build-2026-12-03-fc-expand-persist';
 
 // ============================================================================
 // STATS REPORT PAGE CLASS
@@ -2727,7 +2730,9 @@ export class StatsReportPage {
             const m = this._fcOwnedMap();
             if (cb.checked) m[ref] = true; else delete m[ref];
             this._persistFcOwned();
-            this._renderResults();
+            // Update ONLY this row (steps, color, fine note, (i) counts). A full
+            // _renderResults() rebuilt the whole category and made the page jump.
+            if (!this._fcRerenderRow(ref)) this._renderResults();
             try { this._applyFastestCraftSearch(); } catch (_) { /* non-fatal */ }
         });
         // Close any open FC quality dropdown on an outside click (bound once).
@@ -2807,6 +2812,20 @@ export class StatsReportPage {
                 return;
             }
             this._resetFastestCraft(scope, group, quality);
+        });
+
+        // Per-row Reset (right of each row's quality selector): reset just this
+        // item's saved cells so it recomputes on the next Optimize.
+        $el.on('click.statsReport', '.sr-fc-row-reset', (e) => {
+            e.stopPropagation();
+            const ref = $(e.currentTarget).attr('data-item-ref');
+            if (!ref) return;
+            const it = (this._fastestCraftItems || []).find(x => x.item_ref === ref);
+            const label = (it && (it.output_name || it.item_ref)) || 'this item';
+            if (!confirm(`Reset ${label}? This deletes its saved Steps-per-Recipe result so it recomputes on the next Optimize run. Character and gear data are not affected.`)) {
+                return;
+            }
+            this._resetFastestCraftItem(ref);
         });
 
         // Notify checkbox — also persisted to localStorage so unchecking
@@ -3140,7 +3159,7 @@ export class StatsReportPage {
         // breakdown tree (main node steps/item -> children name+icon+qty+steps/
         // item, recursing) built on demand from /api/fastest-craft/tree at the
         // row's current quality + variant.
-        $el.on('click.statsReport', '.stats-report-fc-preview-btn', async (e) => {
+        $el.on('click.statsReport', '.stats-report-fc-preview-btn', async (e, instant) => {
             e.stopPropagation();
             const $btn = $(e.currentTarget);
             const ref = $btn.attr('data-item-ref');
@@ -3148,7 +3167,15 @@ export class StatsReportPage {
             const $box = $btn.closest('.stats-report-result-row').find('.sr-fc-preview').first();
             if (!$box.length) return;
             const $arrow = $btn.find('.expand-arrow');
-            if ($box.is(':visible')) { $box.slideUp(140); $arrow.removeClass('expanded'); return; }
+            // `instant` (restore on reload/re-render): open with no slide so the
+            // panel is just open and sticks, like the other optimization targets.
+            if ($box.is(':visible') && instant) { return; }
+            if ($box.is(':visible')) {
+                $box.slideUp(140); $arrow.removeClass('expanded');
+                try { this._setExpanded('fcprev:' + ref, false); } catch (_) {}
+                return;
+            }
+            try { this._setExpanded('fcprev:' + ref, true); } catch (_) {}
             const it = (this._fastestCraftItems || []).find(x => x.item_ref === ref);
             const q = (this._fcRowQuality || {})[ref] || 'Normal';
             let variant = 'normal';
@@ -3158,8 +3185,9 @@ export class StatsReportPage {
                     : ((it && this._fcFineWins(it, q)) ? 'fine' : 'normal');
             } catch (_) { variant = 'normal'; }
             const cacheKey = `${ref}::${q}::${variant}`;
-            if ($box.attr('data-loaded') === cacheKey) { $box.slideDown(140); $arrow.addClass('expanded'); return; }
-            $box.html('<span style="color:var(--text-muted,#9aa)">Building preview…</span>').slideDown(140);
+            if ($box.attr('data-loaded') === cacheKey) { if (instant) { $box.show(); } else { $box.slideDown(140); } $arrow.addClass('expanded'); this._restoreFcGearsIn($box); return; }
+            $box.html('<span style="color:var(--text-muted,#9aa)">Building preview…</span>');
+            if (instant) { $box.show(); } else { $box.slideDown(140); }
             $arrow.addClass('expanded');
             $btn.prop('disabled', true);
             try {
@@ -3173,9 +3201,10 @@ export class StatsReportPage {
                 // (has the Normal/Fine selector) with Fine picked — a fine pine
                 // plank. Gear/tool rows pass fine only for their INPUTS.
                 const rootFine = !!(it && this._fcHasVariantSelector(it) && variant === 'fine');
-                $box.html(tree ? this._fcPreviewTreeHtml(tree, 0, variant === 'fine', q, rootFine)
+                $box.html(tree ? this._fcPreviewTreeHtml(tree, 0, variant === 'fine', q, rootFine, ref, variant)
                     : '<span style="color:var(--text-muted,#9aa)">No preview available.</span>');
                 $box.attr('data-loaded', cacheKey);
+                this._restoreFcGearsIn($box);
             } catch (err) {
                 console.warn('[StatsReportPage] fastest-craft preview failed:', err);
                 $box.html('<span style="color:#e57373">Preview failed to build.</span>');
@@ -3183,6 +3212,124 @@ export class StatsReportPage {
             } finally {
                 $btn.prop('disabled', false);
             }
+        });
+
+        // Per-preview-node "Gear ▾" toggle. Slides the solved gearset open
+        // (read-only) using the SAME renderMiniGearPreview the rest of the
+        // report uses. Rendered lazily on first expand and cached on the box.
+        $el.on('click.statsReport', '.sr-fc-preview-gear-btn', async (e, instant) => {
+            e.stopPropagation();
+            const $btn = $(e.currentTarget);
+            const $box = $btn.closest('div').next('.sr-fc-preview-gear').first();
+            if (!$box.length) return;
+            const $arrow = $btn.find('.expand-arrow');
+            const _gkey = 'fcgear:' + ($box.attr('data-root-ref') || '') + ':' + ($box.attr('data-node-ref') || '');
+            if ($box.is(':visible') && instant) { return; }
+            if ($box.is(':visible')) {
+                $box.slideUp(140); $arrow.removeClass('expanded');
+                try { this._setExpanded(_gkey, false); } catch (_) {}
+                this._fcSyncGearAllLabel($btn.closest('.sr-fc-preview'));
+                return;
+            }
+            $arrow.addClass('expanded');
+            try { this._setExpanded(_gkey, true); } catch (_) {}
+            if ($box.attr('data-rendered') !== '1') {
+                const gearsetExport = $box.attr('data-gearset-export') || '';
+                if (!gearsetExport) {
+                    $box.html('<span style="color:var(--text-muted,#9aa);font-size:0.85em">No gear for this step.</span>');
+                    $box.attr('data-rendered', '1');
+                } else {
+                    try { if (api && typeof api.getCatalog === 'function') await api.getCatalog(); }
+                    catch (err) { console.warn('[StatsReportPage] getCatalog() failed', err); }
+                    const slots = decodeGearsetSlots(gearsetExport) || {};
+                    // The export string can't carry pet/consumable; merge the
+                    // solve's picks (passed as data attrs) so their tiles show.
+                    // The pet needs its icon DERIVED (the solve only stores
+                    // name/level/variant) — without this the tile renders a
+                    // blank/egg placeholder instead of e.g. the pixie.
+                    try {
+                        const petRaw = $box.attr('data-optimized-pet');
+                        if (petRaw) {
+                            const pet = JSON.parse(decodeURIComponent(petRaw));
+                            if (pet && pet.name) {
+                                let iconPath = pet.icon_path || '';
+                                try {
+                                    if (!iconPath) {
+                                        iconPath = getPetIconPath(
+                                            pet.name,
+                                            pet.level !== undefined ? pet.level : 0,
+                                            pet.variant || 'normal',
+                                            pet.max_level || 0);
+                                    }
+                                } catch (_) { /* icon best-effort */ }
+                                slots.pet = { ...pet, icon_path: iconPath, type: 'pet' };
+                            }
+                        }
+                        const consRaw = $box.attr('data-optimized-consumable');
+                        if (consRaw) {
+                            const cons = JSON.parse(decodeURIComponent(consRaw));
+                            if (cons && cons.name) {
+                                let iconPath = cons.icon_path || '';
+                                try {
+                                    const items = (window.api && window.api._catalogCache
+                                        && window.api._catalogCache.items) || [];
+                                    const fi = items.find(it => it.id === cons.itemId
+                                        || it.uuid === cons.itemId
+                                        || (it.name && it.name.toLowerCase() === cons.name.toLowerCase()));
+                                    if (fi && !iconPath) iconPath = fi.icon_path || '';
+                                } catch (_) { /* icon best-effort */ }
+                                slots.consumable = { ...cons, icon_path: iconPath, type: 'consumable' };
+                            }
+                        }
+                    } catch (_) { /* leave slots as decoded */ }
+                    $box.html(renderMiniGearPreview(slots, {}));
+                    $box.attr('data-rendered', '1');
+                }
+            }
+            if (instant) { $box.show(); } else { $box.slideDown(140); }
+            this._fcSyncGearAllLabel($btn.closest('.sr-fc-preview'));
+        });
+
+        // "Expand/Collapse all gear" button at the top of a preview. Expands
+        // every per-node Gear box if any is closed, else collapses them all.
+        // Reuses the per-node gear-btn click so each box's lazy render + the
+        // persisted fcgear:<root>:<node> state stay correct. Both directions
+        // animate (slide) — only the reload/re-render restore opens instantly.
+        $el.on('click.statsReport', '.sr-fc-gear-all-btn', (e) => {
+            e.stopPropagation();
+            const $btn = $(e.currentTarget);
+            const $prev = $btn.closest('.sr-fc-preview');
+            const $gbtns = $prev.find('.sr-fc-preview-gear-btn');
+            let anyClosed = false;
+            $gbtns.each((_i, el) => {
+                const $gbox = $(el).closest('div').next('.sr-fc-preview-gear').first();
+                if ($gbox.length && !$gbox.is(':visible')) anyClosed = true;
+            });
+            $gbtns.each((_i, el) => {
+                const $gb = $(el);
+                const $gbox = $gb.closest('div').next('.sr-fc-preview-gear').first();
+                if (!$gbox.length) return;
+                const vis = $gbox.is(':visible');
+                // Slide both ways (no instant flag) so expand-all animates too.
+                if (anyClosed && !vis) { $gb.trigger('click.statsReport'); }        // expand
+                else if (!anyClosed && vis) { $gb.trigger('click.statsReport'); }   // collapse
+            });
+            // Label from persisted state (set synchronously by each gear-btn
+            // handler), so it names the NEXT action correctly right away.
+            this._fcSyncGearAllLabel($prev);
+        });
+
+        // Clickable preview gear slot: open the item popup for that slot and
+        // recalc THIS node's steps for the pick (craft-cell / gather-cell
+        // recalc). Mirrors the main report's in-place picker, but recalcs via
+        // /api/fastest-craft/recalc-node (preview nodes have no result row).
+        $el.on('click.statsReport', '.sr-fc-preview-gear .tree-gear-mini-slot', (e) => {
+            e.stopPropagation();
+            const $tile = $(e.currentTarget);
+            if ($tile.attr('data-disabled') === '1') return;
+            const slot = $tile.data('slot');
+            if (!slot) return;
+            this._fcPreviewSlotClick($tile.closest('.sr-fc-preview-gear'), slot);
         });
 
         // 2026-08-12 (jwbail): "Include fine variants" toggle for target_items.
@@ -4856,7 +5003,16 @@ export class StatsReportPage {
                 const results = await api.getStatsReportResults(uuid);
                 if (results.success) {
                     this._results = results.results || {};
-                    this._renderResults();
+                    // When this run includes Steps per Recipe, DEFER the paint to
+                    // _loadFastestCraftResults below so the report renders ONCE
+                    // (regular + Steps per Recipe together). Rendering here too
+                    // made the whole section disappear and reappear TWICE on
+                    // return (bug: double render — once here, once after FC
+                    // loads). Render now only when FC isn't part of this run
+                    // (then FC load won't paint).
+                    if (!this._fcRunIncludesCategory(status.categories)) {
+                        this._renderResults();
+                    }
                 }
                 this._loadFastestCraftResults(status.categories);
                 // Surface the stale banner if the server flagged staleness
@@ -5472,6 +5628,7 @@ export class StatsReportPage {
         // do too (gear:<resultId>). Done after the body HTML is rebuilt so
         // the toggle buttons + containers exist.
         this._restoreExpandedGearPreviews();
+        this._restoreFcExpanded();
     }
 
     /**
@@ -5479,6 +5636,65 @@ export class StatsReportPage {
      * expanded. Called after _renderResults rebuilds the body. Expands
      * instantly (no slide) to avoid a cascade of animations on restore.
      */
+    /** Re-open FC Preview boxes whose fcprev:<ref> state is persisted expanded
+     *  (mirrors _restoreExpandedGearPreviews for the Fastest Craft section).
+     *  Triggers the normal preview-build click so the tree loads; the build
+     *  then restores any persisted per-node Gear boxes inside it. */
+    _restoreFcExpanded() {
+        try {
+            const $root = this._$el;
+            if (!$root) return;
+            $root.find('.stats-report-fc-preview-btn').each((_i, el) => {
+                const $btn = $(el);
+                const ref = $btn.attr('data-item-ref');
+                if (!ref) return;
+                const $box = $btn.closest('.stats-report-result-row').find('.sr-fc-preview').first();
+                if ($box.length && $box.is(':visible')) return;  // already open
+                if (this._isExpanded('fcprev:' + ref)) {
+                    $btn.trigger('click.statsReport', [true]);  // instant: no slide on restore
+                }
+            });
+        } catch (_) { /* non-fatal */ }
+    }
+
+    /** Re-open per-node Gear boxes inside a built preview whose
+     *  fcgear:<root>:<node> state is persisted expanded. */
+    _restoreFcGearsIn($box) {
+        try {
+            if (!$box || !$box.length) return;
+            $box.find('.sr-fc-preview-gear-btn').each((_i, el) => {
+                const $gb = $(el);
+                const $gbox = $gb.closest('div').next('.sr-fc-preview-gear').first();
+                if (!$gbox.length || $gbox.is(':visible')) return;
+                const _k = 'fcgear:' + ($gbox.attr('data-root-ref') || '') + ':' + ($gbox.attr('data-node-ref') || '');
+                if (this._isExpanded(_k)) $gb.trigger('click.statsReport', [true]);  // instant: no slide on restore
+            });
+            // Keep the "Expand/Collapse all gear" label in sync after restore.
+            this._fcSyncGearAllLabel($box);
+        } catch (_) { /* non-fatal */ }
+    }
+
+    /** Set a preview's "Expand/Collapse all gear" button label from the CURRENT
+     *  per-node gear state (the persisted fcgear:* flags, which each gear-btn
+     *  handler sets synchronously), so the label always names the action a
+     *  click will perform: ANY box closed -> "Expand all gear"; all open ->
+     *  "Collapse all gear". Reading persisted state (not :visible) makes it
+     *  correct immediately, before any slide animation finishes. */
+    _fcSyncGearAllLabel($prev) {
+        try {
+            if (!$prev || !$prev.length) return;
+            const $allBtn = $prev.find('.sr-fc-gear-all-btn').first();
+            if (!$allBtn.length) return;
+            let anyClosed = false;
+            $prev.find('.sr-fc-preview-gear').each((_i, el) => {
+                const $gbox = $(el);
+                const _k = 'fcgear:' + ($gbox.attr('data-root-ref') || '') + ':' + ($gbox.attr('data-node-ref') || '');
+                if (!this._isExpanded(_k)) anyClosed = true;
+            });
+            $allBtn.text(anyClosed ? 'Expand all gear' : 'Collapse all gear');
+        } catch (_) { /* non-fatal */ }
+    }
+
     _restoreExpandedGearPreviews() {
         try {
             const $btns = this._$el.find('.stats-report-gear-toggle-btn');
@@ -5635,6 +5851,17 @@ export class StatsReportPage {
      * Fastest Craft compute is still running (local-compute runs host it in a
      * server thread), re-poll until it settles.
      */
+    /** True if a run's categories include Steps per Recipe (and the feature is
+     *  on). Used to defer the initial-status paint to _loadFastestCraftResults
+     *  so the report renders once, not twice, on return. */
+    _fcRunIncludesCategory(cats) {
+        if (typeof cats === 'string') {
+            try { cats = JSON.parse(cats); } catch (_) { cats = []; }
+        }
+        return Array.isArray(cats) && cats.includes('fastest_craft')
+            && !!(window._featureFlags && window._featureFlags.fastest_craft_goals);
+    }
+
     async _loadFastestCraftResults(runCategories) {
         let cats = runCategories;
         if (typeof cats === 'string') {
@@ -6102,6 +6329,68 @@ export class StatsReportPage {
         </div>`;
     }
 
+    /** Re-render ONE Steps-per-Recipe row in place (used by the "with owned
+     *  materials" toggle). Rebuilding the whole category on every check made
+     *  the page jump and re-rendered sibling rows that didn't change; this
+     *  swaps only the toggled row. Preserves the icon-derived left-bar color
+     *  and an open preview. Returns false (caller falls back to a full render)
+     *  if the row can't be resolved. */
+    _fcRerenderRow(ref) {
+        try {
+            const it = (this._fastestCraftItems || []).find(x => x.item_ref === ref);
+            const $root = this._$el || $(document);
+            const $row = $root.find(`.stats-report-result-row[data-item-ref="${ref}"]`).first();
+            if (!it || !$row.length) return false;
+            const q = (this._fcRowQuality || {})[ref] || 'Normal';
+            const steps = this._fcRowSteps(it, q);
+            if (steps == null) return false;
+            // Stable gradient domain = every cell of this category's rows
+            // (toggle-independent), so only THIS row's color moves.
+            const $grp = $row.closest('.stats-report-skill-group');
+            let gLo = Infinity, gHi = -Infinity;
+            const sibRefs = $grp.length
+                ? $grp.find('.stats-report-result-row').map((_, el) => el.getAttribute('data-item-ref')).get()
+                : [ref];
+            for (const r of sibRefs) {
+                const sit = (this._fastestCraftItems || []).find(x => x.item_ref === r);
+                if (!sit) continue;
+                for (const v of this._fcAllStepValues(sit)) { if (v < gLo) gLo = v; if (v > gHi) gHi = v; }
+            }
+            if (!Number.isFinite(gLo)) { gLo = steps; gHi = steps; }
+            const chipColor = ($grp.length && $grp[0].style.getPropertyValue('--chip-color')) || '#888';
+            const metricColor = this._fcStepsGradientColor(steps, gLo, gHi);
+            // Preserve the async icon-derived left bar + any open preview.
+            const prevBorder = $row[0].style.borderLeftColor;
+            const $oldPrev = $row.find('.sr-fc-preview').first();
+            const prevOpen = $oldPrev.length && $oldPrev.css('display') !== 'none';
+            const prevHtml = prevOpen ? $oldPrev.html() : null;
+            $row.replaceWith(this._renderFastestCraftRow(it, q, steps, chipColor, metricColor));
+            const $new = $root.find(`.stats-report-result-row[data-item-ref="${ref}"]`).first();
+            if (!$new.length) return true;
+            if (prevBorder) $new[0].style.borderLeftColor = prevBorder;
+            if (prevOpen) {
+                const $np = $new.find('.sr-fc-preview').first();
+                if (prevHtml != null) $np.html(prevHtml);
+                $np.css('display', '');
+                // Open state = the shared `.expanded` class (rotate(0deg) = ▼
+                // down), NOT an inline rotate(180deg) — that pointed the ▼
+                // glyph straight UP and, being inline, overrode the class so
+                // the preview button's addClass/removeClass could no longer
+                // move the arrow (only a full re-render cleared it). Clear any
+                // stale inline transform too.
+                $new.find('.stats-report-fc-preview-btn .expand-arrow')
+                    .addClass('expanded').css('transform', '');
+            }
+            // Re-wire the (i) material-usage popover on the swapped row — a
+            // single-row replace skips _renderResults' wireInfoIcons(), so the
+            // new icon had no handler after the "with owned materials" toggle.
+            try { wireInfoIcons($new[0]); } catch (_) { /* non-fatal */ }
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
     _renderFastestCraftRow(it, q, steps, color, metricColor) {
         const name = it.output_name || it.item_ref;
         const icon = resolveItemIcon({ itemRef: it.item_ref, itemName: it.output_name });
@@ -6161,7 +6450,7 @@ export class StatsReportPage {
                         <span class="stats-report-activity-name" style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}${staleBadge}</span>
                         ${fineNote}
                     </div>
-                    <span style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">${qSel} ${vSel}</span>
+                    <span style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">${qSel} ${vSel} ${this._fcRowResetBtn(ref)}</span>
                 </div>
                 ${ownedRow}
                 <div class="stats-report-metric-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -6184,6 +6473,23 @@ export class StatsReportPage {
      *  "with owned materials" box is on, else from-scratch). This is why a pine
      *  toolbox can read "normal materials" from-scratch but flip to fine once
      *  banked — and the (i) tooltip must follow it. */
+    /** The variant the headline wins with "with owned materials" CHECKED
+     *  (banked), regardless of the box's current state. The (i) breakdown
+     *  always follows this so it shows the fine counts a fine-wanting craft
+     *  will use (C3). */
+    _fcCheckedWinnerVariant(it, q) {
+        const pick = (vv) => {
+            const cell = ((it.variants || {})[vv] || {})[q];
+            const val = cell && cell.with_banked_steps;
+            return (val != null && Number.isFinite(Number(val))) ? Number(val) : null;
+        };
+        const nv = pick('normal');
+        const fv = pick('fine');
+        if (fv == null) return 'normal';
+        if (nv == null) return 'fine';
+        return fv <= nv ? 'fine' : 'normal';
+    }
+
     _fcEffectiveVariant(it, q) {
         const field = this._fcUseBanked(it) ? 'with_banked_steps' : 'total_steps';
         const pick = (vv) => {
@@ -6207,13 +6513,15 @@ export class StatsReportPage {
         if (!mut) return null;
         if (Array.isArray(mut)) return mut;            // legacy flat payload
         if (typeof mut !== 'object') return null;
-        // Use the variant the ROW is actually showing: a Material/Consumable
-        // row with a Normal/Fine selector uses the EXPLICIT pick (so a fine
-        // pine plank shows fine pine logs + fine owned count), an Item row uses
-        // the banked-aware headline winner.
+        // Variant for the (i) breakdown. A Material/Consumable row with a
+        // Normal/Fine selector uses the EXPLICIT pick. An Item row ALWAYS uses
+        // the variant the headline wins with "with owned materials" CHECKED
+        // (the banked winner) — even when the box is unchecked — because that
+        // is the variant the craft actually wants (owning fine mats makes fine
+        // win). User C3: the (i) should match the after-checked headline.
         const v = this._fcHasVariantSelector(it)
             ? this._fcRowVariantFor(it, q)
-            : this._fcEffectiveVariant(it, q);
+            : this._fcCheckedWinnerVariant(it, q);
         const at = (vv, qq) => (mut[vv] && mut[vv][qq]) || null;
         if (at(v, q)) return at(v, q);
         if (at(v, 'Normal')) return at(v, 'Normal');
@@ -6259,7 +6567,7 @@ export class StatsReportPage {
     /** Recursive HTML for the inline Preview mini-tree (Task 5.7): each node is
      *  icon + name + ×qty + steps/item, children indented beneath. V1 is a clean
      *  nested/indented layout; the fancy forking layout is a fast-follow. */
-    _fcPreviewTreeHtml(node, depth, fine, quality, rootFine) {
+    _fcPreviewTreeHtml(node, depth, fine, quality, rootFine, rootRef, variant) {
         if (!node) return '';
         depth = depth || 0;
         const pad = 10 + depth * 20;
@@ -6274,7 +6582,7 @@ export class StatsReportPage {
                         : this._fcIconOutline(quality || 'Normal', 'normal'))
             : (fine ? this._fcIconOutline('Normal', 'fine') : '');
         const icon = node.icon
-            ? `<img src="${escapeHtml(node.icon)}" width="32" height="32" style="image-rendering:pixelated;vertical-align:middle;flex:0 0 auto;margin:-4px 0${outline ? `;filter:${outline}` : ''}" onerror="this.style.display='none'">`
+            ? `<img src="${escapeHtml(node.icon)}" width="32" height="32" style="image-rendering:pixelated;vertical-align:middle;flex:0 0 auto;margin:0${outline ? `;filter:${outline}` : ''}" onerror="this.style.display='none'">`
             : '';
         const nm = escapeHtml(node.name || node.item_ref || '');
         let qty = '';
@@ -6284,12 +6592,246 @@ export class StatsReportPage {
         }
         // steps/item sits right after the item (not pushed to the far side).
         const spi = (node.steps_per_item != null && Number.isFinite(Number(node.steps_per_item)))
-            ? `<span style="color:var(--text-muted,#9aa)">${formatFixed(Number(node.steps_per_item), 1)} steps/item</span>`
-            : '';
+            ? `<span class="sr-fc-node-spi" style="color:var(--text-muted,#9aa)">${formatFixed(Number(node.steps_per_item), 1)} steps/item</span>`
+            : '<span class="sr-fc-node-spi" style="color:var(--text-muted,#9aa)"></span>';
         const branch = depth > 0 ? '<span style="opacity:0.45;flex:0 0 auto">└</span>' : '';
-        const kids = (node.children || []).map(c => this._fcPreviewTreeHtml(c, depth + 1, fine, quality, false)).join('');
-        return `<div style="display:flex;align-items:center;gap:6px;padding:1px 0 1px ${pad}px">`
-            + `${branch}${icon}<span>${nm}</span>${qty ? ' ' + qty : ''}${spi ? ' ' + spi : ''}</div>${kids}`;
+        // Per-node "Gear ▾" toggle: slides open the same mini gear preview the
+        // report uses elsewhere (read-only — no in-place slot editing here).
+        // Only rendered when the node carries a solved gearset export.
+        const exp = node.gearset_export || '';
+        let gearBtn = '';
+        let gearBox = '';
+        if (exp) {
+            const petAttr = node.optimized_pet ? encodeURIComponent(JSON.stringify(node.optimized_pet)) : '';
+            const consAttr = node.optimized_consumable ? encodeURIComponent(JSON.stringify(node.optimized_consumable)) : '';
+            gearBtn = ` <button type="button" class="button button-secondary sr-fc-preview-gear-btn"`
+                + ` style="font-size:0.9em;padding:6px 12px;flex:0 0 auto"`
+                + ` title="Show the solved gear for this step">Gear`
+                + ` <span class="expand-arrow" style="display:inline-block;transition:transform 0.15s ease">▼</span></button>`;
+            gearBox = `<div class="sr-fc-preview-gear" data-gearset-export="${escapeHtml(exp)}"`
+                + ` data-optimized-pet="${petAttr}" data-optimized-consumable="${consAttr}"`
+                + ` data-root-ref="${escapeHtml(rootRef || '')}" data-node-ref="${escapeHtml(node.item_ref || '')}"`
+                + ` data-variant="${escapeHtml(variant || 'normal')}" data-quality="${escapeHtml(quality || 'Normal')}"`
+                + ` style="display:none;margin:2px 0 4px 10px"></div>`;
+        }
+        const kids = (node.children || []).map(c => this._fcPreviewTreeHtml(c, depth + 1, fine, quality, false, rootRef, variant)).join('');
+        // At the top of the preview, a single "Expand/Collapse all gear" button
+        // that toggles every per-node Gear box at once. Only when the tree
+        // actually has gear somewhere.
+        const allBar = (depth === 0 && this._fcTreeHasGear(node))
+            ? `<div class="sr-fc-gear-all-bar" style="padding:1px 0 5px 10px">`
+              + `<button type="button" class="button button-secondary sr-fc-gear-all-btn"`
+              + ` style="font-size:0.9em;padding:3px 10px">Expand all gear</button></div>`
+            : '';
+        return `${allBar}<div class="sr-fc-prev-row" data-node-ref="${escapeHtml(node.item_ref || '')}" style="display:flex;align-items:center;gap:6px;margin:0;padding:1px 0 1px ${pad}px">`
+            + `${branch}${icon}<span>${nm}</span>${qty ? ' ' + qty : ''}${spi ? ' ' + spi : ''}${gearBtn}</div>${gearBox}${kids}`;
+    }
+
+    /** True if `node` or any descendant carries a solved gearset export (so the
+     *  preview has at least one per-node Gear box to toggle). */
+    _fcTreeHasGear(node) {
+        if (!node) return false;
+        if (node.gearset_export) return true;
+        return (node.children || []).some(c => this._fcTreeHasGear(c));
+    }
+
+    /** Decode a preview gear box's slots from its export + merge the solve's
+     *  pet/consumable (the export can't carry them). Returns the slot map
+     *  renderMiniGearPreview + the item popup both consume. */
+    _fcDecodePreviewSlots($box) {
+        const gearsetExport = $box.attr('data-gearset-export') || '';
+        const slots = decodeGearsetSlots(gearsetExport) || {};
+        try {
+            const petRaw = $box.attr('data-optimized-pet');
+            if (petRaw) {
+                const pet = JSON.parse(decodeURIComponent(petRaw));
+                if (pet && pet.name) {
+                    let iconPath = pet.icon_path || '';
+                    try {
+                        if (!iconPath) iconPath = getPetIconPath(pet.name,
+                            pet.level !== undefined ? pet.level : 0,
+                            pet.variant || 'normal', pet.max_level || 0);
+                    } catch (_) { /* best-effort */ }
+                    slots.pet = { ...pet, icon_path: iconPath, type: 'pet' };
+                }
+            }
+            const consRaw = $box.attr('data-optimized-consumable');
+            if (consRaw) {
+                const cons = JSON.parse(decodeURIComponent(consRaw));
+                if (cons && cons.name) {
+                    let iconPath = cons.icon_path || '';
+                    try {
+                        const items = (window.api && window.api._catalogCache
+                            && window.api._catalogCache.items) || [];
+                        const fi = items.find(it => it.id === cons.itemId || it.uuid === cons.itemId
+                            || (it.name && it.name.toLowerCase() === cons.name.toLowerCase()));
+                        if (fi && !iconPath) iconPath = fi.icon_path || '';
+                    } catch (_) { /* best-effort */ }
+                    slots.consumable = { ...cons, icon_path: iconPath, type: 'consumable' };
+                }
+            }
+        } catch (_) { /* leave slots as decoded */ }
+        return slots;
+    }
+
+    /** Open the item popup for a clicked preview gear slot. On pick, edit the
+     *  slot locally and recalc the node via /api/fastest-craft/recalc-node. */
+    async _fcPreviewSlotClick($box, slot) {
+        if (!$box || !$box.length) return;
+        if (!window.itemSelectionPopup || typeof window.itemSelectionPopup.show !== 'function') {
+            api.showError('Item selection popup not available'); return;
+        }
+        try { if (api && typeof api.getCatalog === 'function') await api.getCatalog(); } catch (_) { /* non-fatal */ }
+        const slots = $box.data('liveSlots') || this._fcDecodePreviewSlots($box);
+        $box.data('liveSlots', slots);
+        const nodeRef = $box.attr('data-node-ref') || '';
+        const rootRef = $box.attr('data-root-ref') || '';
+        const variant = $box.attr('data-variant') || 'normal';
+        const quality = $box.attr('data-quality') || 'Normal';
+        // Ranked item upgrades for this node. Mirror the row slot-popup
+        // pattern: OPEN THE POPUP IMMEDIATELY, fetch ALL slots once in the
+        // background, cache per (node, gearset), and hot-swap the result into
+        // the live popup when it lands. The old code awaited the fetch BEFORE
+        // show() — that made every slot click wait on the full alternatives
+        // sweep. Now the popup opens instantly and shows a "finding upgrades"
+        // affordance until the one background fetch fills every slot.
+        this._fcAltCache = this._fcAltCache || new Map();
+        const gearsetKey = JSON.stringify(slots);
+        const cacheKey = `${rootRef}|${nodeRef}|${gearsetKey}`;
+        let entry = this._fcAltCache.get(cacheKey);
+        if (!entry && rootRef && nodeRef) {
+            entry = {
+                alternatives: {}, lockedAlternatives: {}, hiddenAlternatives: {},
+                pending: fetch('/api/fastest-craft/slot-alternatives', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    // No `slot` -> the endpoint returns EVERY slot in one pass,
+                    // so later clicks on other slots of this node are instant.
+                    body: JSON.stringify({ item_ref: rootRef, node_ref: nodeRef,
+                        quality, variant, gearset_slots: slots }),
+                }).then(x => (x.ok ? x.json() : null)),
+            };
+            this._fcAltCache.set(cacheKey, entry);
+            entry.pending.then((ar) => {
+                if (ar && ar.ok) {
+                    entry.alternatives = ar.alternatives || {};
+                    entry.lockedAlternatives = ar.locked_alternatives || {};
+                    entry.hiddenAlternatives = ar.hidden_alternatives || {};
+                }
+                entry.pending = null;
+                const popup = window.itemSelectionPopup;
+                if (popup && popup.visible && popup._treeNodeContext
+                    && String(popup._treeNodeContext.nodeId || '').startsWith(`fc-preview:${nodeRef}:`)) {
+                    popup._treeNodeContext.alternatives = entry.alternatives;
+                    popup._treeNodeContext.lockedAlternatives = entry.lockedAlternatives;
+                    popup._treeNodeContext.hiddenAlternatives = entry.hiddenAlternatives;
+                    popup._treeNodeContext.alternativesLoading = false;
+                    const openSlot = String(popup._treeNodeContext.nodeId).split(':').pop();
+                    const n = ((entry.alternatives || {})[openSlot] || []).length
+                        + ((entry.lockedAlternatives || {})[openSlot] || []).length
+                        + ((entry.hiddenAlternatives || {})[openSlot] || []).length;
+                    const collapsed = typeof popup._altCollapsedPref === 'function' && popup._altCollapsedPref();
+                    if (!collapsed && n > 0) popup._alternativesExpanded = true;
+                    if (typeof popup._rerenderInPlace === 'function') {
+                        try { popup._rerenderInPlace(); } catch (_) { /* non-fatal */ }
+                    }
+                }
+            }).catch(() => {
+                entry.pending = null;
+                const popup = window.itemSelectionPopup;
+                if (popup && popup.visible && popup._treeNodeContext
+                    && String(popup._treeNodeContext.nodeId || '').startsWith(`fc-preview:${nodeRef}:`)) {
+                    popup._treeNodeContext.alternativesLoading = false;
+                    if (typeof popup._rerenderInPlace === 'function') {
+                        try { popup._rerenderInPlace(); } catch (_) { /* non-fatal */ }
+                    }
+                }
+            });
+        }
+        entry = entry || { alternatives: {}, lockedAlternatives: {}, hiddenAlternatives: {}, pending: null };
+        // Anchor each alternative's "Steps for crafting tree" value to the whole
+        // tree's total steps for the target (the row headline, e.g. 459.82),
+        // not the node's raw per-item metric (54.399). The popup multiplies this
+        // base by the alt's ratio, matching the crafting-tree slot popup exactly.
+        let nodeDisplaySteps = NaN;
+        try {
+            const rootIt = (this._fastestCraftItems || []).find(x => x.item_ref === rootRef);
+            if (rootIt) nodeDisplaySteps = Number(this._fcRowSteps(rootIt, quality));
+        } catch (_) { /* leave NaN -> popup shows raw metric */ }
+        window.itemSelectionPopup.show(slot, {
+            treeNodeContext: {
+                nodeId: `fc-preview:${nodeRef}:${slot}`,
+                equippedSlots: slots,
+                alternatives: entry.alternatives,
+                lockedAlternatives: entry.lockedAlternatives,
+                hiddenAlternatives: entry.hiddenAlternatives,
+                // True while the one background sweep is still running, so the
+                // popup shows "finding upgrades" instead of a premature
+                // "No better alternatives".
+                alternativesLoading: !!entry.pending,
+                // Whole-tree total steps for the target so _ctAnchorTreeSteps
+                // reanchors the alt deltas to it (459.82 ⟶ 422.85).
+                nodeDisplaySteps,
+                lockedSlots: {}, skill: null, sourceType: 'activity', location: null,
+            },
+            onSelect: (payload) => {
+                if (!payload || payload.type === 'lock') return;
+                const item = payload.slotItem || payload;
+                if (!item || (!item.itemId && !item.id && !item.uuid && !item.name)) return;
+                const next = { ...($box.data('liveSlots') || slots) };
+                next[slot] = {
+                    itemId: item.itemId || item.id || null,
+                    // backend equipment lookup is by_uuid; fall back to the id
+                    // when the popup item carries no explicit uuid.
+                    uuid: item.uuid || item.itemId || item.id || null,
+                    quality: item.quality || null,
+                    is_fine: !!item.is_fine,
+                    name: item.name,
+                    icon_path: item.icon_path,
+                    rarity: item.rarity,
+                    level: item.level || undefined,
+                    type: slot === 'pet' ? 'pet' : (slot === 'consumable' ? 'consumable' : undefined),
+                };
+                this._fcApplyPreviewEdit($box, next);
+            },
+            onUnequip: () => {
+                const next = { ...($box.data('liveSlots') || slots) };
+                delete next[slot];
+                this._fcApplyPreviewEdit($box, next);
+            },
+        });
+    }
+
+    /** Re-render the preview gear box with edited slots and recalc the node's
+     *  steps/item via the backend. Updates every row showing this node_ref. */
+    async _fcApplyPreviewEdit($box, slots) {
+        $box.data('liveSlots', slots);
+        try { $box.html(renderMiniGearPreview(slots, {})); } catch (_) { /* ignore */ }
+        const rootRef = $box.attr('data-root-ref') || '';
+        const nodeRef = $box.attr('data-node-ref') || '';
+        const variant = $box.attr('data-variant') || 'normal';
+        const quality = $box.attr('data-quality') || 'Normal';
+        if (!rootRef || !nodeRef) return;
+        try {
+            const r = await fetch('/api/fastest-craft/recalc-node', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ item_ref: rootRef, node_ref: nodeRef,
+                    quality, variant, gearset_slots: slots }),
+            });
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            const data = await r.json();
+            const spi = (data && Number.isFinite(Number(data.steps_per_item)))
+                ? Number(data.steps_per_item) : null;
+            if (spi != null) {
+                const $section = this._$el || $(document);
+                $section.find(`.sr-fc-prev-row[data-node-ref="${nodeRef}"] .sr-fc-node-spi`)
+                    .text(`${formatFixed(spi, 1)} steps/item *`);
+            }
+        } catch (err) {
+            console.warn('[StatsReportPage] fc recalc-node failed:', err);
+            api.showError('Could not recalc this step.');
+        }
     }
 
     /** Small Reset button for a Steps-per-Recipe scope (section/category/quality). */
@@ -6303,6 +6845,42 @@ export class StatsReportPage {
         return `<button class="button button-secondary stats-report-fc-reset" data-fc-scope="${scope}"${g}${q}
             title="Delete this scope's saved Steps-per-Recipe results so they recompute on the next run."
             style="${sz};line-height:1.4">Reset</button>`;
+    }
+
+    /** Per-row Reset button, shown to the right of each row's quality selector.
+     *  Deletes just this item's saved Steps-per-Recipe cells so it recomputes
+     *  fresh on the next Optimize. */
+    _fcRowResetBtn(ref) {
+        return `<button class="button button-secondary sr-fc-row-reset" data-item-ref="${escapeHtml(ref)}"
+            title="Delete this item's saved Steps-per-Recipe result so it recomputes on the next Optimize."
+            style="margin:0;padding:1px 7px;font-size:0.72em;line-height:1.4;flex:0 0 auto">Reset</button>`;
+    }
+
+    /** Reset ONE Steps-per-Recipe row's saved cells (all qualities for that
+     *  item). Mirrors _resetFastestCraft but scoped to a single item_ref. */
+    async _resetFastestCraftItem(ref) {
+        if (!ref) return;
+        try {
+            const resp = await fetch('/api/fastest-craft/reset', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin', body: JSON.stringify({ item_refs: [ref] }),
+            });
+            const result = await resp.json();
+            if (result && result.success) {
+                api.showSuccess('Row reset. Re-run Optimize to rebuild.');
+                const r = await fetch('/api/fastest-craft/results').then(x => (x.ok ? x.json() : null));
+                const its = (r && r.count > 0 && r.items) ? Object.values(r.items) : [];
+                this._fastestCraftItems = its
+                    .map(it => ({ ...it, _steps: this._fastestCraftSteps(it) }))
+                    .sort((a, b) => (a._steps ?? Infinity) - (b._steps ?? Infinity));
+                this._renderResults();
+                try { window.dispatchEvent(new CustomEvent('stats-report-stale-refresh')); } catch (_) {}
+            } else {
+                api.showError((result && result.error) || 'Reset failed');
+            }
+        } catch (err) {
+            api.showError('Reset failed: ' + (err && err.message ? err.message : 'network error'));
+        }
     }
 
     /** item_refs in scope for an FC reset (all, or one master category). */
@@ -8289,6 +8867,18 @@ export class StatsReportPage {
         return row.metric_name || null;
     }
 
+    // The location the worker scored a multi-location row at; null for
+    // single-location rows, which the server resolves itself.
+    _rowPrimaryLocation(row) {
+        try {
+            const mj = typeof row.metrics_json === 'string'
+                ? JSON.parse(row.metrics_json) : row.metrics_json;
+            return (mj && mj.primary_location) || null;
+        } catch (_) {
+            return null;
+        }
+    }
+
     _anchorAlternativesToRow(altsBySlot, row, category) {
         if (!altsBySlot || !row) return;
         const rowVal = Number(row.metric_value);
@@ -8409,6 +8999,7 @@ export class StatsReportPage {
                     chest_name: row.chest_name || null,
                     target_item: targetItem,
                     gearset_slots: equippedSlots,
+                    location: this._rowPrimaryLocation(row),
                     result_id: resultId,
                 }),
             };
@@ -8610,6 +9201,7 @@ export class StatsReportPage {
                 category,
                 chest_name: row.chest_name || null,
                 gearset_slots: slots,
+                location: this._rowPrimaryLocation(row),
             });
             if (!resp || !resp.success) {
                 api.showError('Failed to recalculate metric. The icon was swapped, but the value still reflects the previous gearset.');
@@ -9121,6 +9713,7 @@ export class StatsReportPage {
                             chest_name: found.row.chest_name || null,
                             target_item: this._rowTargetItem(found.row, found.category),
                             gearset_slots: equippedSlots,
+                            location: this._rowPrimaryLocation(found.row),
                             result_id: resultId,
                         });
                         if (!resp || !resp.success) return null;

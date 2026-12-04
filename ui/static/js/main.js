@@ -1687,6 +1687,29 @@ function initializeModals() {
                 use_owned_quantities: (opts.useBanked != null ? !!opts.useBanked : undefined) }
             : null;
         _ctImportWithRetry().then(({ default: CraftingTreeView }) => {
+            // Close any OTHER full-screen overlay first. The nav button AND the
+            // Fastest-Craft-row "Crafting tree" button both call this opener
+            // DIRECTLY (and it uses replaceState, not a hashchange), so it
+            // bypasses the #hash chokepoint in handleHashChange that mutually
+            // closes the report overlays. Without this the tree stacks on top of
+            // the goals report / notepad / bank / etc. and both stay "active".
+            // Each close() is idempotent, so this is safe when none are open.
+            try { if (window._statsReportPage) closeStatsReportPage(); } catch (_) { /* noop */ }
+            try { window._sellForChipsPage && window._sellForChipsPage.close(); } catch (_) { /* noop */ }
+            try { window._notepadPage && window._notepadPage.close(); } catch (_) { /* noop */ }
+            try { window._bankPage && window._bankPage.close(); } catch (_) { /* noop */ }
+            try { window._achievementsPage && window._achievementsPage.close(); } catch (_) { /* noop */ }
+            try { window._upgradesTrackerPage && window._upgradesTrackerPage.close(); } catch (_) { /* noop */ }
+            try { window._tradingPage && window._tradingPage.close(); } catch (_) { /* noop */ }
+            try { window._jobboardPage && window._jobboardPage.close(); } catch (_) { /* noop */ }
+            try { window._walkdlePage && window._walkdlePage.close(); } catch (_) { /* noop */ }
+            // closeStatsReportPage() (and the other closers) drop their body
+            // class but leave .main-content at inline display:none — only
+            // showMainColumns() clears it. The tree is a full-screen overlay
+            // above the main columns, so restore them underneath now; else
+            // closing the tree shows a blank page (that inline display:none
+            // survives) until another overlay reopens.
+            $('.main-content').css({ display: '', visibility: 'visible' });
             let $container = $('#crafting-tree-container');
             if (!$container.length) {
                 $container = $('<div id="crafting-tree-container" class="crafting-tree-overlay"></div>');

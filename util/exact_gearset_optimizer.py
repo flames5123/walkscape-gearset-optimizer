@@ -206,20 +206,28 @@ class ExactPoolCache:
         iid = id(it)
         hit = self._kw_tok_cache.get(iid)
         if hit is None:
-            kws = tuple(str(k).lower() for k in (getattr(it, "keywords", []) or ()))
+            # Items that COUNT AS a keyword (e.g. Bubble berries counts as diving
+            # gear underwater) satisfy keyword-count reqs too. (private fix)
+            _kw_src = (list(getattr(it, "keywords", []) or ())
+                       + list(getattr(it, "counts_as_keywords", []) or ()))
+            kws = tuple(str(k).lower() for k in _kw_src)
             toks = frozenset(kw for kw in kws if kw not in self._excluded_kw)
             hit = (kws, toks)
             self._kw_tok_cache[iid] = hit
         return hit
 
-    def _ctx_key(self, skill, location):
+    def _ctx_key(self, skill, location, activity=None):
         loc_key = location if (location is None or isinstance(location, str)) else id(location)
-        return (str(skill).lower(), loc_key)
+        # Activity is part of the key: get_stats_for_skill resolves activity-gated
+        # finding stats, so the same (skill, location) can yield different stat
+        # key-sets / values per activity. Preserves the private activity=activity fix.
+        act_key = activity.name if hasattr(activity, "name") else (activity if activity else None)
+        return (str(skill).lower(), loc_key, act_key)
 
-    def item_stats_map(self, skill, location):
-        """Return a mutable per-(skill, location) {id(item): stats} dict,
+    def item_stats_map(self, skill, location, activity=None):
+        """Return a mutable per-(skill, location, activity) {id(item): stats} dict,
         populated lazily on demand so solves only resolve items they inspect."""
-        key = self._ctx_key(skill, location)
+        key = self._ctx_key(skill, location, activity)
         entry = self._item_stats_by_ctx.get(key)
         if entry is not None and (entry[0] is location or entry[0] == location):
             return entry[1]
@@ -244,15 +252,15 @@ class ExactPoolCache:
         self._coll_stats_by_ctx[key] = (location, res)
         return res
 
-    def stat_keys(self, skill, location):
+    def stat_keys(self, skill, location, activity=None):
         """Return (all_keys, if_axes): every stat key, and the sorted
         ItemFindingCategory keys, of every item and collectible the character
         has, candidate or not."""
-        key = self._ctx_key(skill, location)
+        key = self._ctx_key(skill, location, activity)
         entry = self._axes_by_ctx.get(key)
         if entry is not None and (entry[0] is location or entry[0] == location):
             return entry[1], entry[2]
-        item_stats = self.item_stats_map(skill, location)
+        item_stats = self.item_stats_map(skill, location, activity)
         character = self.character
         all_keys = set()
         if_axes = set()
@@ -262,7 +270,7 @@ class ExactPoolCache:
             st = item_stats.get(id(it))
             if st is None:
                 try:
-                    st = it.get_stats_for_skill(skill=skill, location=location, character=character)
+                    st = it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
                 except Exception:
                     continue
                 item_stats[id(it)] = st
@@ -274,7 +282,7 @@ class ExactPoolCache:
             if not hasattr(col, "get_stats_for_skill"):
                 continue
             try:
-                all_keys.update(col.get_stats_for_skill(skill=skill, location=location, character=character))
+                all_keys.update(col.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character))
             except Exception:
                 continue
         fk = frozenset(all_keys)
@@ -1835,7 +1843,7 @@ class ExactGearsetOptimizer:
             }
         else:
             by_slot = _pc.by_slot
-        _ctx_item_stats = _pc.item_stats_map(skill, location)
+        _ctx_item_stats = _pc.item_stats_map(skill, location, activity)
 
         refs_single = {}; refs_meta = {}; refs_pool = {}
 
@@ -1845,7 +1853,7 @@ class ExactGearsetOptimizer:
                 stats = _ctx_item_stats.get(id(it))
                 if stats is None:
                     try:
-                        stats = it.get_stats_for_skill(skill=skill, location=location, character=character)
+                        stats = it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
                     except Exception:
                         continue
                     _ctx_item_stats[id(it)] = stats
@@ -2173,7 +2181,7 @@ class ExactGearsetOptimizer:
             v = _base_vec_cache.get(k)
             if v is None:
                 try:
-                    st0 = itm.get_stats_for_skill(skill=skill, location=location, character=character)
+                    st0 = itm.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
                 except Exception:
                     st0 = {}
                 v = self._vec(st0)
@@ -2536,7 +2544,7 @@ class ExactGearsetOptimizer:
         try:
             def _gv(it):
                 try:
-                    return self._vec(it.get_stats_for_skill(skill=skill, location=location, character=character))
+                    return self._vec(it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character))
                 except Exception:
                     return {}
             s_win = {a: base.get(a, 0.) for a in AXES}

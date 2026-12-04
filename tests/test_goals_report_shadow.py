@@ -33,7 +33,9 @@ def _character(monkeypatch):
         "coins": 0, "skills": {skill: 2_000_000 for skill in _SKILLS}, "reputation": {},
         "inventory": {}, "bank": bank, "gear": {}, "collectibles": [], "custom_stats": {},
     }))
-    monkeypatch.setattr(my_config, "_CHARACTER_INSTANCE", character)
+    # _CHARACTER_INSTANCE is created at runtime by the optimize worker, not
+    # declared at module level, so allow monkeypatch to set it when absent.
+    monkeypatch.setattr(my_config, "_CHARACTER_INSTANCE", character, raising=False)
     return character
 
 

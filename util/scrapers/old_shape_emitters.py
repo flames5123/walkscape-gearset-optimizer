@@ -202,6 +202,12 @@ def _extract_attribute_stats(
             api_name = stat_entry.get('stat')
             if not api_name:
                 continue
+            if stat_entry.get('type') == 'countsAsKeyword':
+                # Not a numeric stat: the statText is templated
+                # ('to_<object_id={keyword}_/>_count'). It is modeled as the
+                # item's counts_as_keywords, resolved from the stat's `keyword`
+                # id by _counts_as_keywords_from_buffs — so skip it here.
+                continue
             is_percent = bool(stat_entry.get('isPercent', False))
             if api_name == 'roll_special_table':
                 # Item-Finding gear: resolve the IF-category (or raw find_*)
@@ -264,6 +270,34 @@ def _extract_buff_stats(
                             else:
                                 loc_root[stat] = val
     return out
+
+
+def _counts_as_location(buffs: Optional[List[Dict[str, Any]]]) -> Optional[str]:
+    """Location scope (e.g. 'underwater') for a consumable's counts-as buff.
+
+    The API gates countsAsKeyword stats by location (the diving-gear tiers
+    only count while underwater). Returns the first `locationHasKeywords`
+    keyword found on an attribute that carries a countsAsKeyword stat
+    ('!'-prefixed when `opposite`), or None when the buff is unscoped. Used
+    only for DISPLAY — the optimizer reads the flat counts_as_keywords list,
+    which is unscoped because diving-gear requirements only exist underwater.
+    """
+    if not buffs:
+        return None
+    for buff in buffs:
+        for data_entry in buff.get('data') or []:
+            for inner_buff in data_entry.get('buffs') or []:
+                for field in ('attributes', 'fineAttributes'):
+                    for attr in inner_buff.get(field) or []:
+                        stats = attr.get('stats') or []
+                        if not any(s.get('type') == 'countsAsKeyword' for s in stats):
+                            continue
+                        for r in attr.get('requirements') or []:
+                            if r.get('type') == 'locationHasKeywords':
+                                kws = (r.get('requirement') or {}).get('keywords') or []
+                                if kws:
+                                    return ('!' if r.get('opposite') else '') + str(kws[0])
+    return None
 
 
 def _legacy_requirements_from_api(api_reqs: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
@@ -343,6 +377,85 @@ def load_all_details(entity: str) -> Dict[str, Dict[str, Any]]:
         eid = fname[:-len('.json')]
         with open(d / fname, 'r', encoding='utf-8') as f:
             out[eid] = json.load(f)
+    return out
+
+
+# ────────────────────────────────────────────────────────────────────────
+# countsAsKeyword resolution
+#
+# A countsAsKeyword buff stat (e.g. Bubble berries "+1 to <X> count" underwater)
+# now carries a real `keyword` id — an itemSet id like 'itemset_diving_gear_expert'
+# — instead of the old templated `{keyword}` placeholder we had to hand-override.
+# Resolve it to the SAME legacy gear keyword string the optimizer matches
+# ('Expert Diving Gear'), so a consumable counts toward an activity's gear
+# keyword requirement. Generic: any new item with a countsAsKeyword buff
+# resolves automatically, no per-item table.
+# ────────────────────────────────────────────────────────────────────────
+
+_ITEMSET_KEYWORD_MAP: Optional[Dict[str, str]] = None
+
+
+def _itemset_keyword_map() -> Dict[str, str]:
+    """Map every keyword REFERENCE to its canonical keyword id, built once from
+    the cached keyword details. An itemSet keyword referenced by a stat
+    ('itemset_diving_gear_expert') is the icon stem of its canonical keyword
+    ('expert_diving_gear'), so index each keyword by both its id and its icon
+    stem. Uses only the always-cached canonical keyword list, so it resolves
+    even when the itemSet id itself was never fetched."""
+    global _ITEMSET_KEYWORD_MAP
+    if _ITEMSET_KEYWORD_MAP is not None:
+        return _ITEMSET_KEYWORD_MAP
+    m: Dict[str, str] = {}
+    try:
+        details = load_all_details('keywords')
+    except Exception:
+        details = {}
+    for kid, detail in details.items():
+        cid = (detail.get('id') or kid)
+        m.setdefault(cid, cid)
+        icon = detail.get('icon') or ''
+        stem = os.path.splitext(os.path.basename(icon))[0] if icon else ''
+        if stem:
+            m.setdefault(stem, cid)
+    _ITEMSET_KEYWORD_MAP = m
+    return m
+
+
+def _resolve_set_keyword(keyword_id: str) -> str:
+    """itemSet keyword id -> legacy gear keyword string (same .title() form the
+    gear ingest uses, so matching is exact). Falls back to the cached detail,
+    then to a plain transform, when the keyword map can't resolve it."""
+    if not keyword_id:
+        return ''
+    cid = _itemset_keyword_map().get(keyword_id)
+    if not cid:
+        try:
+            cid = load_detail('keywords', keyword_id).get('id') or keyword_id
+        except (FileNotFoundError, OSError, ValueError):
+            cid = (keyword_id[len('itemset_'):]
+                   if keyword_id.startswith('itemset_') else keyword_id)
+    return cid.replace('_', ' ').title()
+
+
+def _counts_as_keywords_from_buffs(
+        buffs: Optional[List[Dict[str, Any]]]) -> List[str]:
+    """Resolved counts_as_keywords for a consumable, read from its buff
+    countsAsKeyword stats (order preserved, deduped case-insensitively).
+    Empty when the item has no countsAsKeyword buff."""
+    out: List[str] = []
+    seen: set = set()
+    for buff in buffs or []:
+        for data_entry in buff.get('data') or []:
+            for inner_buff in data_entry.get('buffs') or []:
+                for field in ('attributes', 'fineAttributes'):
+                    for attr in inner_buff.get(field) or []:
+                        for st in attr.get('stats') or []:
+                            if st.get('type') != 'countsAsKeyword':
+                                continue
+                            legacy = _resolve_set_keyword(st.get('keyword'))
+                            if legacy and legacy.lower() not in seen:
+                                seen.add(legacy.lower())
+                                out.append(legacy)
     return out
 
 
@@ -1332,7 +1445,8 @@ def emit_consumables(out_path: Optional[Path] = None) -> Path:
     seen_enum: set = set()
 
     def _push(enum_name: str, name: str, keywords: List[str], attributes: Dict[str, Any],
-              duration: int, value: int):
+              duration: int, value: int, counts_as_keywords: Optional[List[str]] = None,
+              counts_as_location: Optional[str] = None):
         base = enum_name
         n = 1
         while enum_name in seen_enum:
@@ -1345,6 +1459,8 @@ def emit_consumables(out_path: Optional[Path] = None) -> Path:
             'attributes': attributes,
             'duration': duration,
             'value': value,
+            'counts_as_keywords': counts_as_keywords or [],
+            'counts_as_location': counts_as_location,
         }))
 
     for d in consumables:
@@ -1353,6 +1469,11 @@ def emit_consumables(out_path: Optional[Path] = None) -> Path:
         keywords = _material_keywords(d)  # same titlecase logic works
         duration = _CONSUMABLE_DURATIONS.get(
             name, _CONSUMABLE_DURATION_OVERRIDE.get(cid, _DEFAULT_CONSUMABLE_DURATION))
+        # Resolved from the API's countsAsKeyword buff stats (no per-item
+        # override) — the `keyword` id is mapped to the legacy gear keyword.
+        counts_as_kw = _counts_as_keywords_from_buffs(d.get('buffs'))
+        # Display-only scope for the counts-as line (e.g. underwater).
+        counts_as_loc = _counts_as_location(d.get('buffs')) if counts_as_kw else None
 
         # Common
         attrs_common = _extract_buff_stats(d.get('buffs'), fine=False)
@@ -1364,6 +1485,8 @@ def emit_consumables(out_path: Optional[Path] = None) -> Path:
             attrs_common,
             duration,
             value_common,
+            counts_as_kw,
+            counts_as_loc,
         )
 
         # Fine
@@ -1377,6 +1500,8 @@ def emit_consumables(out_path: Optional[Path] = None) -> Path:
                 attrs_fine,
                 duration,
                 value_fine,
+                counts_as_kw,
+                counts_as_loc,
             )
 
     # ── Render file ────────────────────────────────────────────────────
@@ -1394,12 +1519,19 @@ def emit_consumables(out_path: Optional[Path] = None) -> Path:
     lines.append('class ConsumableItem(StatsMixin):')
     lines.append('    """Base class for consumable instances"""')
     lines.append('    def __init__(self, name: str, keywords: List[str], attributes: Dict, '
-                 'duration: int, value: int):')
+                 'duration: int, value: int, counts_as_keywords: List[str] = None, '
+                 'counts_as_location: str = None):')
     lines.append('        self.name = name')
     lines.append('        self.keywords = keywords')
     lines.append('        self._stats = attributes')
     lines.append('        self.duration = duration')
     lines.append('        self.value = value')
+    lines.append('        # Keywords this consumable COUNTS AS for activity keyword-count')
+    lines.append('        # requirements (e.g. Bubble berries counts as diving gear underwater).')
+    lines.append('        self.counts_as_keywords = counts_as_keywords or []')
+    lines.append('        # Display-only location scope for the counts-as line (e.g.')
+    lines.append('        # "underwater"); None when the counts-as buff is unscoped.')
+    lines.append('        self.counts_as_location = counts_as_location')
     lines.append('        self.gated_stats = {}')
     lines.append('')
     lines.append('    @property')
@@ -1429,6 +1561,12 @@ def emit_consumables(out_path: Optional[Path] = None) -> Path:
             f'        duration={kwargs["duration"]}',
             f'        value={kwargs["value"]}',
         ]
+        if kwargs.get('counts_as_keywords'):
+            kw_lines.append(
+                f'        counts_as_keywords={_format_keywords(kwargs["counts_as_keywords"])}')
+        if kwargs.get('counts_as_location'):
+            kw_lines.append(
+                f'        counts_as_location={py_str(kwargs["counts_as_location"])}')
         joined = ',\n'.join(kw_lines)
         lines.append(f'    {enum_name} = ConsumableItem(')
         lines.append(joined)
@@ -1543,6 +1681,99 @@ def emit_collectibles(out_path: Optional[Path] = None) -> Path:
     return out_path
 
 
+def emit_blueprints(out_path: Optional[Path] = None) -> Path:
+    """Generate blueprints.py in the OLD shape.
+
+    Blueprints are a permanent item type (``type == 'blueprint'``) that
+    unlock exclusive recipes. A claimed blueprint is consumed by the game
+    and is NOT present in the character export, so ownership is inferred
+    elsewhere (e.g. by faction reputation). This module only models the
+    catalogue: name, keywords, icon.
+
+    Surface:
+      - @dataclass class BlueprintInstance
+      - BLUEPRINTS / BLUEPRINTS_BY_NAME
+      - class Blueprint: enum-style attributes by name
+      - BLUEPRINTS_BY_EXPORT_NAME + by_export_name(export_name)
+    """
+    items = load_all_details('items')
+    blueprints = [d for d in items.values() if d.get('type') == 'blueprint']
+    blueprints.sort(key=lambda d: d.get('name') or '')
+
+    lines: List[str] = []
+    lines.append('#!/usr/bin/env python3')
+    lines.append('"""')
+    lines.append('Auto-generated blueprint data from the WalkScape tools API.')
+    lines.append('Drop-in replacement for util/autogenerated/blueprints.py')
+    lines.append('DO NOT EDIT MANUALLY')
+    lines.append('"""')
+    lines.append('')
+    lines.append('from dataclasses import dataclass, field')
+    lines.append('from typing import List')
+    lines.append('')
+    lines.append('@dataclass')
+    lines.append('class BlueprintInstance:')
+    lines.append('    """A blueprint item that unlocks an exclusive recipe."""')
+    lines.append('    name: str')
+    lines.append('    item_id: str')
+    lines.append('    icon: str = ""')
+    lines.append('    keywords: List[str] = field(default_factory=list)')
+    lines.append('')
+    lines.append('BLUEPRINTS = [')
+    for d in blueprints:
+        name = d.get('name') or d.get('id') or ''
+        iid = d.get('id') or ''
+        icon = d.get('icon') or ''
+        # Title-case keyword ids ('blueprint' -> 'Blueprint') to match the
+        # Title Case keywords other items carry (e.g. 'Faction Reward').
+        kws = [str(k).replace('_', ' ').title() for k in (d.get('keywords') or [])]
+        lines.append('    BlueprintInstance(')
+        lines.append(f'        name={py_str(name)},')
+        lines.append(f'        item_id={py_str(iid)},')
+        lines.append(f'        icon={py_str(icon)},')
+        lines.append(f'        keywords={kws!r},')
+        lines.append('    ),')
+    lines.append(']')
+    lines.append('')
+    lines.append('BLUEPRINTS_BY_NAME = {b.name: b for b in BLUEPRINTS}')
+    lines.append('BLUEPRINTS_BY_ID = {b.item_id: b for b in BLUEPRINTS}')
+    lines.append('')
+    lines.append('class Blueprint:')
+    lines.append('    """Enum-style access to all blueprints."""')
+    seen_enum: set = set()
+    for d in blueprints:
+        name = d.get('name') or ''
+        if not name:
+            continue
+        enum_name = to_enum_name(d.get('id') or name)
+        base = enum_name
+        n = 1
+        while enum_name in seen_enum:
+            n += 1
+            enum_name = f'{base}_{n}'
+        seen_enum.add(enum_name)
+        lines.append(f'    {enum_name} = BLUEPRINTS_BY_NAME[{py_str(name)}]')
+    if not blueprints:
+        lines.append('    pass')
+    lines.append('')
+    lines.append('BLUEPRINTS_BY_EXPORT_NAME = {}')
+    lines.append('for _b in BLUEPRINTS:')
+    lines.append('    _en = _b.item_id')
+    lines.append('    BLUEPRINTS_BY_EXPORT_NAME[_en] = _b')
+    lines.append('if BLUEPRINTS:')
+    lines.append('    del _b')
+    lines.append('')
+    lines.append('def by_export_name(export_name: str):')
+    lines.append('    """Look up blueprint by export name (item id)."""')
+    lines.append('    return BLUEPRINTS_BY_EXPORT_NAME.get(export_name)')
+    lines.append('')
+
+    if out_path is None:
+        out_path = AUTOGEN_DIR / 'blueprints.py'
+    write_file(out_path, '\n'.join(lines))
+    return out_path
+
+
 # ────────────────────────────────────────────────────────────────────────
 # Containers
 # ────────────────────────────────────────────────────────────────────────
@@ -1557,6 +1788,7 @@ _TYPE_TO_ENUM = {
     'container': 'Container',
     'currency': 'Currency',
     'egg': 'Egg',
+    'blueprint': 'Blueprint',
 }
 
 
@@ -2593,27 +2825,33 @@ def emit_equipment(out_path: Optional[Path] = None) -> Path:
     out.append('    """All equipment items"""')
     out.append('')
     out.append('    @classmethod')
-    out.append('    def by_uuid(cls, uuid: str, quality: str = None):')
+    out.append('    def by_uuid(cls, uuid: str, quality: str = None, achievement_points: Optional[int] = None):')
     out.append('        """Look up item by UUID and optional quality"""')
-    out.append('        if not hasattr(cls, "_uuid_map"):')
-    out.append('            cls._uuid_map = {}')
+    out.append('        uuid_map = getattr(cls, "_uuid_map", None)')
+    out.append('        if uuid_map is None:')
+    out.append('            built = {}')
     out.append('            for attr_name in dir(cls):')
     out.append('                if attr_name.startswith("_"):')
     out.append('                    continue')
     out.append('                attr = getattr(cls, attr_name)')
     out.append('                if isinstance(attr, (ItemInstance, CraftedItem, AchievementItem)):')
-    out.append('                    cls._uuid_map[attr.uuid] = (attr_name, attr)')
-    out.append('        if uuid not in cls._uuid_map:')
+    out.append('                    built[attr.uuid] = (attr_name, attr)')
+    out.append('            cls._uuid_map = built')
+    out.append('            uuid_map = built')
+    out.append('        if uuid not in uuid_map:')
     out.append('            return None')
-    out.append('        attr_name, item = cls._uuid_map[uuid]')
+    out.append('        attr_name, item = uuid_map[uuid]')
     out.append('        if isinstance(item, CraftedItem) and quality:')
     out.append('            quality_map = {"common": "NORMAL", "uncommon": "GOOD", "rare": "GREAT",')
     out.append('                          "epic": "EXCELLENT", "legendary": "PERFECT", "ethereal": "ETERNAL"}')
     out.append('            quality_attr = quality_map.get(quality.lower(), "NORMAL")')
     out.append('            return getattr(item, quality_attr)')
     out.append('        if isinstance(item, AchievementItem):')
-    out.append('            import util.walkscape_globals')
-    out.append('            ap = int(util.walkscape_globals.ACHIEVEMENT_POINTS)')
+    out.append('            if achievement_points is not None:')
+    out.append('                ap = int(achievement_points)')
+    out.append('            else:')
+    out.append('                import util.walkscape_globals')
+    out.append('                ap = int(util.walkscape_globals.ACHIEVEMENT_POINTS)')
     out.append('            return item[ap]')
     out.append('        return item')
     out.append('')
@@ -3207,6 +3445,12 @@ def _extract_pet_attribute_stats(level_attrs: List[Dict[str, Any]]) -> Dict[str,
         for stat_entry in attr.get('stats') or []:
             api_name = stat_entry.get('stat')
             if not api_name:
+                continue
+            if stat_entry.get('type') == 'countsAsKeyword':
+                # Not a numeric stat: the statText is templated
+                # ('to_<object_id={keyword}_/>_count'). It is modeled as the
+                # item's counts_as_keywords, resolved from the stat's `keyword`
+                # id by _counts_as_keywords_from_buffs — so skip it here.
                 continue
             is_percent = bool(stat_entry.get('isPercent', False))
             if api_name == 'roll_special_table':
@@ -3880,6 +4124,22 @@ def _activity_requirements_dict(
                     or iid.replace('_', ' ').capitalize()
                 if name not in item_requirements:
                     item_requirements.append(name)
+        elif rtype == 'gameData':
+            # Faction reputation gates arrive as gameData, e.g. gameDataId
+            # 'trellinReputation' with data {"double":"80.0"}. Parse the faction
+            # slug (strip 'Reputation', snake_case) and the amount.
+            gid = rdata.get('gameDataId') or ''
+            if gid.endswith('Reputation'):
+                faction = re.sub(r'(?<!^)(?=[A-Z])', '_',
+                                 gid[:-len('Reputation')]).lower()
+                try:
+                    parsed = json.loads(rdata.get('data') or '{}')
+                    raw = parsed.get('double') if isinstance(parsed, dict) else None
+                    amount = int(float(raw)) if raw is not None else 0
+                except Exception:
+                    amount = 0
+                if faction and amount:
+                    reputation[faction] = max(reputation.get(faction, 0), amount)
 
     # Fold input_items keywords into keyword_counts (legacy behavior).
     for ii in input_items or []:
@@ -4867,9 +5127,10 @@ class ActivityInfo:
         if getattr(self, "single_completion", False):
             _completion_key = self.name.lower().replace(" ", "_")
             _cs = getattr(character, "custom_stats", None)
-            if not _cs:
-                # Worker threads / non-character call sites read the
-                # thread-local custom stats instead (see stats_report_worker).
+            if _cs is None:
+                # Only fall back to context-local custom stats when character
+                # has no custom_stats attribute at all (an explicit {} means no
+                # completions enabled).
                 try:
                     from util.walkscape_globals import get_custom_stats
                     _cs = get_custom_stats()
@@ -4894,13 +5155,15 @@ class ActivityInfo:
         # Check achievement points requirement
         required_ap = self.requirements.get("achievement_points", 0)
         if required_ap > 0:
-            try:
-                from util.walkscape_globals import ACHIEVEMENT_POINTS
-                if ACHIEVEMENT_POINTS < required_ap:
-                    return False
-            except Exception:
-                # If cant check AP, assume requirement is met
-                pass
+            char_ap = getattr(character, "achievement_points", None)
+            if char_ap is None:
+                try:
+                    from util.walkscape_globals import ACHIEVEMENT_POINTS
+                    char_ap = int(ACHIEVEMENT_POINTS)
+                except Exception:
+                    char_ap = None
+            if char_ap is not None and char_ap < required_ap:
+                return False
         
         # Check activity completion requirements
         for activity_name, required_count in self.requirements.get("activity_completions", {}).items():
@@ -5445,6 +5708,7 @@ def emit_recipes(out_path: Optional[Path] = None) -> Path:
         if max_eff is not None:
             max_eff = round(float(max_eff) - 1.0, 4)
         drop_table = _recipe_drop_table(d.get('tables') or [], loot_tables, items)
+        visibility = _recipe_visibility(d.get('visibilityRequirements'), items)
 
         # Compute enum-attr name. Legacy uses output_item-derived names
         # (e.g. BIRCH_HUNTING_BOW from output Item.BIRCH_HUNTING_BOW),
@@ -5490,6 +5754,7 @@ def emit_recipes(out_path: Optional[Path] = None) -> Path:
             base_steps=base_steps,
             max_efficiency=max_eff if max_eff is not None else 0.5,
             drop_table=drop_table,
+            visibility_requirements=visibility,
         ))
 
     # ── Render file ────────────────────────────────────────────────────
@@ -5519,6 +5784,7 @@ def emit_recipes(out_path: Optional[Path] = None) -> Path:
     out.append('    base_steps: int')
     out.append('    max_efficiency: float')
     out.append('    drop_table: Optional[List] = None')
+    out.append('    visibility_requirements: Optional[List] = None')
     out.append('')
     out.append('    def get_output_item_object(self):')
     out.append('        """Resolve output_item string reference to actual object."""')
@@ -5586,6 +5852,7 @@ def _render_recipe_instance(
     base_steps: int,
     max_efficiency: float,
     drop_table: List[Dict[str, Any]],
+    visibility_requirements: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     lines: List[str] = []
     lines.append(f'{enum_attr} = RecipeInstance(')
@@ -5625,9 +5892,46 @@ def _render_recipe_instance(
                 )
             lines.append('        {' + ', '.join(parts) + '},')
         lines.append('    ],')
+    if visibility_requirements:
+        lines.append('    visibility_requirements=[')
+        for v in visibility_requirements:
+            parts = [
+                f'{py_str("type")}: {py_str(v["type"])}',
+                f'{py_str("item_id")}: {py_str(v["item_id"]) if v.get("item_id") else "None"}',
+                f'{py_str("item_ref")}: {py_str(v["item_ref"]) if v.get("item_ref") else "None"}',
+                f'{py_str("item_name")}: {py_str(v["item_name"]) if v.get("item_name") else "None"}',
+            ]
+            lines.append('        {' + ', '.join(parts) + '},')
+        lines.append('    ],')
     lines.append(')')
     lines.append('')
     return '\n'.join(lines)
+
+
+def _recipe_visibility(
+    api_vis: Optional[List[Dict[str, Any]]],
+    items_by_id: Dict[str, Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Convert API `visibilityRequirements[]` into a legacy list of dicts.
+
+    Each entry gates whether the recipe is visible/craftable. The only
+    type seen so far is `unlocked`, whose `requirement.data` is the id of
+    a blueprint item the character must own.
+    """
+    out: List[Dict[str, Any]] = []
+    for v in api_vis or []:
+        vtype = v.get('type')
+        data = (v.get('requirement') or {}).get('data')
+        if not vtype:
+            continue
+        detail = items_by_id.get(data) if data else None
+        out.append({
+            'type': vtype,
+            'item_id': data,
+            'item_ref': _resolve_item_ref(data, items_by_id) if data else None,
+            'item_name': (detail or {}).get('name') or data,
+        })
+    return out
 
 
 # ────────────────────────────────────────────────────────────────────────
@@ -5640,10 +5944,10 @@ def _render_recipe_instance(
 _FACTION_REP_THRESHOLDS: Dict[str, List[int]] = {
     'tutorial_area':    [1, 3, 5],
     'jarvonia':         [5, 10, 20, 30, 45, 60, 80, 100, 125, 150],
-    'trellin':          [5, 10, 20, 30, 45],
+    'trellin':          [5, 10, 20, 30, 45, 60, 80, 100, 125, 150],
     'erdwise':          [5, 10, 20, 30, 45],
     'halfling_rebels':  [5, 10, 20, 30, 45],
-    'syrenthia':        [5, 10, 20, 30, 45],
+    'syrenthia':        [5, 10, 20, 30, 45, 60, 80, 100, 125, 150],
 }
 
 # API faction id → (legacy enum attribute name, legacy faction_name display).
@@ -5664,13 +5968,17 @@ _FACTION_TIER_TITLES: Dict[str, List[str]] = {
                         'Faithful of Snow', 'Disciple of Frost',
                         'Master of Ice', 'Lord of Blizzard'],
     'trellin':         ['Muddy Wanderer', 'Swamp Sprout', 'Bog Treader',
-                        'Marsh Friend', 'Keeper of the Mire'],
+                        'Marsh Friend', 'Keeper of the Mire', 'Frog Whisperer',
+                        'Warden of the Fen', 'Ally of the Swamp Spirits',
+                        'Bog Explorer', 'Swamp Sage'],
     'erdwise':         ['Penny Pincher', 'Street Hawker', 'Novice Trader',
                         'Bargain Seeker', 'Aspiring Merchant'],
     'halfling_rebels': ['Rustling Leaf', 'Acorn Whisperer', 'Pub Table Orator',
                         'Mud Pie Enjoyer', 'Cloak Tugger'],
     'syrenthia':       ['Bubble Blower', 'Tide Trainee', 'Coral Apprentice',
-                        'Friend of the Underwater', 'Reef Explorer'],
+                        'Friend of the Underwater', 'Reef Explorer', 'Wave Whisperer',
+                        'Navigator of the Current', 'Ally of the Sirens',
+                        'Deep Sea Voyager', 'Master of the Ocean'],
 }
 
 # Map item type → legacy FactionRewardEntry item_type (similar to ap_rewards).
@@ -5683,6 +5991,7 @@ _FACTION_ITEM_TYPE_TO_LEGACY = {
     'egg': 'Loot',
     'crafted': 'Loot',
     'loot': 'Loot',
+    'blueprint': 'Blueprint',
 }
 
 
@@ -5801,6 +6110,12 @@ def emit_faction_rewards(out_path: Optional[Path] = None) -> Path:
                 iid = ri.get('id') or ''
                 qty = int(ri.get('quantity') or 1)
                 name, q, item_type, ref = _faction_reward_entry(iid, qty, items)
+                # A reward item tagged "fine" is the fine variant, a distinct
+                # item from the normal one (same tier can grant both).
+                if ri.get('tag') == 'fine':
+                    name = f'{name} (Fine)'
+                    if ref:
+                        ref = f'{ref}_FINE'
                 ref_lit = py_str(ref) if ref else 'None'
                 out.append(
                     f'            FactionRewardEntry({py_str(name)}, '
@@ -6274,6 +6589,7 @@ EMITTERS = {
     'materials': emit_materials,
     'consumables': emit_consumables,
     'collectibles': emit_collectibles,
+    'blueprints': emit_blueprints,
     'containers': emit_containers,
     'equipment': emit_equipment,
     'pets': emit_pets,

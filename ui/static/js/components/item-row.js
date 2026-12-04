@@ -1586,13 +1586,29 @@ class ItemRow extends Component {
 
         const statsHtml = [];
 
-        // For materials/consumables with fine versions, show both normal and fine stats
+        // Blueprint items carry no stats — their only useful info is where you
+        // get them (a faction reputation tier). Render that source inline so
+        // the row isn't empty (the same source is also behind the Sources
+        // button). faction_source is set by catalog.py for blueprints only.
+        if (this.props.item.type === 'blueprint' && this.props.item.faction_source) {
+            const factionInner = rewardSourceGroupsHtml([this.props.item.faction_source]);
+            return factionInner ? `<div class="source-dropdown-list">${factionInner}</div>` : '';
+        }
+
+        // For materials/consumables with fine versions, show both normal and
+        // fine stats. Each variant's counts-as line (e.g. Bubble berries "+1
+        // to Expert Diving Gear count") renders first, since the buff has no
+        // numeric stat and the API orders countsAsKeyword before work
+        // efficiency. Bubble berries' normal base is empty, so the result is:
+        // +1 Expert (normal), +1 Expert (fine), +5% WE (fine).
         if ((this.props.item.type === 'material' || this.props.item.type === 'consumable') && this.props.item.has_fine) {
-            // Render normal stats
+            // Normal variant
+            statsHtml.push(this.renderCountsAsStats(false));
             if (this.props.item.stats) {
                 statsHtml.push(this.renderStatsForVersion(this.props.item.stats, false));
             }
-            // Render fine stats
+            // Fine variant
+            statsHtml.push(this.renderCountsAsStats(true));
             if (this.props.item.stats_fine) {
                 statsHtml.push(this.renderStatsForVersion(this.props.item.stats_fine, true));
             }
@@ -1772,6 +1788,19 @@ class ItemRow extends Component {
             }
         }
 
+        // Activity-gated stats: bonus applies only WHILE doing a specific
+        // activity (e.g. Greenwood hacker's -10 steps while doing Thicket
+        // clearing). A condition, not a pass/fail gate, so render it like the
+        // "While in <location>" condition with the activity emphasized.
+        if (gatedStats.activity) {
+            for (const [activityName, actStats] of Object.entries(gatedStats.activity)) {
+                let label = String(activityName).replace(/_/g, ' ');
+                label = label.charAt(0).toUpperCase() + label.slice(1);
+                statsHtml.push(this.renderStatsFromObject(
+                    actStats, isFine, '', `While doing <strong>${label}</strong> activity`));
+            }
+        }
+
         // Set pieces requirements
         if (gatedStats.set_pieces) {
             for (const [setName, counts] of Object.entries(gatedStats.set_pieces)) {
@@ -1844,13 +1873,40 @@ class ItemRow extends Component {
     }
 
     /**
+     * Render the "counts as" line for items whose counts-as buff has no
+     * numeric stat of its own (e.g. Bubble berries counts as Expert Diving
+     * Gear underwater): "+1 to <Keyword> count", scoped by counts_as_location.
+     * Only the PRIMARY (first) tier is shown — in-game it implies the lower
+     * diving-gear tiers, so one line matches the game's single stat row. The
+     * game text is lowercase "to ... count", so it is built directly rather
+     * than through the underscore-splitting stat-name formatter.
+     * @param {boolean} isFine - Whether to style as the fine variant
+     * @returns {string} HTML string for the counts-as stat row
+     */
+    renderCountsAsStats(isFine = false) {
+        const kws = this.props.item.counts_as_keywords || [];
+        if (!kws.length) return '';
+        const loc = this.props.item.counts_as_location || 'global';
+        const condition = formatCondition('global', loc);
+        const kw = kws[0];
+        const nameClass = isFine ? 'stat-name stat-name-fine' : 'stat-name';
+        return `
+            <div class="stat-row">
+                <span class="stat-value-positive">+1</span>
+                <span class="${nameClass}">to ${kw} count</span>
+                <span class="stat-condition">${condition}</span>
+            </div>
+        `;
+    }
+
+    /**
      * Render stats from a stats object
      * @param {Object} stats - Stats object {skill: {location: {stat: value}}}
      * @param {boolean} isFine - Whether these are fine stats
      * @param {string} requirement - Requirement text (empty for ungated stats)
      * @returns {Array} Array of HTML strings
      */
-    renderStatsFromObject(stats, isFine, requirement) {
+    renderStatsFromObject(stats, isFine, requirement, conditionText = '') {
         const statsHtml = [];
 
         // Stats structure: {skill: {location: {stat: value}}}
@@ -1949,8 +2005,16 @@ class ItemRow extends Component {
                         }
                     }
 
-                    // Determine condition text (skill/location context - always show)
-                    const condition = formatCondition(skill, location);
+                    // Determine condition text (skill/location context - always show).
+                    // An explicit conditionText (e.g. "while doing <b>Sledding</b>"
+                    // for activity-gated stats) replaces the bare 'Global' sentinel
+                    // (global/global stats), and appends to a real skill/location one.
+                    let condition = formatCondition(skill, location);
+                    if (conditionText) {
+                        condition = (condition && condition !== 'Global')
+                            ? `${condition}, ${conditionText}`
+                            : conditionText;
+                    }
 
                     // Check if requirement is satisfied
                     let requirementMet = false;

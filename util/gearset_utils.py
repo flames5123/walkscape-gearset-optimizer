@@ -40,12 +40,14 @@ def get_quality_rank(item_name: str) -> int:
 class Gearset:
     """Represents a complete equipment loadout"""
     
-    def __init__(self, export_string: str = None):
+    def __init__(self, export_string: str = None, achievement_points: Optional[int] = None):
         """
         Initialize gearset from export string or empty
         
         Args:
             export_string: Optional base64-encoded gearset export
+            achievement_points: Optional character AP for resolving AchievementItem
+                (e.g. Omni-tool) without reading ambient walkscape_globals.
         """
         self._head = None
         self._cape = None
@@ -76,7 +78,7 @@ class Gearset:
         self._consumable = None
         
         if export_string:
-            self._load_from_export(export_string)
+            self._load_from_export(export_string, achievement_points=achievement_points)
     
     @classmethod
     def from_dict(cls, gearset_dict: dict) -> 'Gearset':
@@ -95,7 +97,7 @@ class Gearset:
                 setattr(gearset, f'_{slot}', item)
         return gearset
     
-    def _load_from_export(self, export_string: str):
+    def _load_from_export(self, export_string: str, achievement_points: Optional[int] = None):
         """Load gearset from export string"""
         data = decode_gearset(export_string)
         
@@ -152,7 +154,7 @@ class Gearset:
             quality = item_json.get('quality', 'uncommon')
             
             # Look up in equipment
-            equipment_item = Item.by_uuid(uuid, quality)
+            equipment_item = Item.by_uuid(uuid, quality, achievement_points=achievement_points)
             
             if slot_type == 'ring':
                 if index == 0:

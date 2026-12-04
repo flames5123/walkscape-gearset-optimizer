@@ -3,15 +3,15 @@
 Utilities for working with collectibles.
 """
 
-from collections import OrderedDict
-
+from types import MappingProxyType
+from util.cache_utils import ThreadSafeLRU
 from util.walkscape_constants import *
 from util.stats_mixin import StatsMixin
 
 # (collectible ids, skill, location) -> (refs, total_stats), for all-static
 # lists only. The refs keep each keyed object alive so its id() can't be reused.
-_TOTALS_CACHE = OrderedDict()
 _TOTALS_CACHE_MAX = 256
+_TOTALS_CACHE = ThreadSafeLRU(_TOTALS_CACHE_MAX)
 
 
 def _is_static(collectible):
@@ -45,14 +45,17 @@ def calculate_collectible_stats(collectibles, skill=None, location=None):
         location: LocationInfo object or string for location-aware stats
         
     Returns:
-        Dict with all stats in decimal format (0.05 = 5%)
+        Read-only mapping of all stats in decimal format (0.05 = 5%)
     """
     collectibles = tuple(collectibles)
     key = (tuple(id(c) for c in collectibles), _key_part(skill), _key_part(location))
     hit = _TOTALS_CACHE.get(key)
     if hit is not None:
-        _TOTALS_CACHE.move_to_end(key)
-        return dict(hit[1])
+        try:
+            _TOTALS_CACHE.move_to_end(key)
+        except KeyError:
+            pass
+        return hit[1]
     cacheable = all(_is_static(c) for c in collectibles)
 
     total_stats = {}
@@ -64,8 +67,7 @@ def calculate_collectible_stats(collectibles, skill=None, location=None):
         for stat_name, stat_value in coll_stats.items():
             total_stats[stat_name] = total_stats.get(stat_name, 0.0) + stat_value
     
+    frozen = MappingProxyType(total_stats)
     if cacheable:
-        _TOTALS_CACHE[key] = ((collectibles, skill, location), dict(total_stats))
-        if len(_TOTALS_CACHE) > _TOTALS_CACHE_MAX:
-            _TOTALS_CACHE.popitem(last=False)
-    return total_stats
+        _TOTALS_CACHE.set(key, ((collectibles, skill, location), frozen))
+    return frozen

@@ -621,9 +621,10 @@ class ActivityInfo:
         if getattr(self, "single_completion", False):
             _completion_key = self.name.lower().replace(" ", "_")
             _cs = getattr(character, "custom_stats", None)
-            if not _cs:
-                # Worker threads / non-character call sites read the
-                # thread-local custom stats instead (see stats_report_worker).
+            if _cs is None:
+                # Only fall back to context-local custom stats when character
+                # has no custom_stats attribute at all (an explicit {} means no
+                # completions enabled).
                 try:
                     from util.walkscape_globals import get_custom_stats
                     _cs = get_custom_stats()
@@ -648,13 +649,15 @@ class ActivityInfo:
         # Check achievement points requirement
         required_ap = self.requirements.get("achievement_points", 0)
         if required_ap > 0:
-            try:
-                from util.walkscape_globals import ACHIEVEMENT_POINTS
-                if ACHIEVEMENT_POINTS < required_ap:
-                    return False
-            except Exception:
-                # If cant check AP, assume requirement is met
-                pass
+            char_ap = getattr(character, "achievement_points", None)
+            if char_ap is None:
+                try:
+                    from util.walkscape_globals import ACHIEVEMENT_POINTS
+                    char_ap = int(ACHIEVEMENT_POINTS)
+                except Exception:
+                    char_ap = None
+            if char_ap is not None and char_ap < required_ap:
+                return False
         
         # Check activity completion requirements
         for activity_name, required_count in self.requirements.get("activity_completions", {}).items():
@@ -1128,7 +1131,7 @@ class Activity:
         primary_skill='Fishing',
         locations=[Location.AZURAZERA],
         skill_requirements={'Fishing': 20},
-        requirements={'keyword_counts': {'fishing net': 1}, 'achievement_points': 0, 'reputation': {}, 'activity_completions': {}, 'item_requirements': [], 'keyword_level_requirements': []},
+        requirements={'keyword_counts': {'fishing net': 1}, 'achievement_points': 0, 'reputation': {'jarvonia': 100}, 'activity_completions': {}, 'item_requirements': [], 'keyword_level_requirements': []},
         drop_table=[
             DropEntry(item_name='Coins', item_ref="Currency.COIN", quantity=Quantity(min_qty=1, max_qty=10), no_drop_chance=0.75, row_weight=10, table_weight=30),
             DropEntry(item_name='Trash', item_ref="Material.TRASH", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0.75, row_weight=20, table_weight=30),
@@ -1935,7 +1938,7 @@ class Activity:
         primary_skill='Agility',
         locations=[Location.BILGEMONT_PORT, Location.BLACKSPELL_HARBOUR, Location.EVERHAVEN, Location.WARRENFIELD],
         skill_requirements={'Agility': 55},
-        requirements={'keyword_counts': {'weapon': 1, 'shield': 1, 'light source': 1}, 'achievement_points': 0, 'reputation': {}, 'activity_completions': {}, 'item_requirements': [], 'keyword_level_requirements': []},
+        requirements={'keyword_counts': {'weapon': 1, 'shield': 1, 'light source': 1}, 'achievement_points': 0, 'reputation': {'erdwise': 40}, 'activity_completions': {}, 'item_requirements': [], 'keyword_level_requirements': []},
         drop_table=[
             DropEntry(item_name='Coins', item_ref="Currency.COIN", quantity=Quantity(min_qty=1, max_qty=30), no_drop_chance=0, row_weight=10, table_weight=10),
         ],
@@ -2320,7 +2323,7 @@ class Activity:
         primary_skill='Foraging',
         locations=[Location.ELARAS_LAGOON],
         skill_requirements={'Foraging': 40},
-        requirements={'keyword_counts': {'diving gear': 3}, 'achievement_points': 0, 'reputation': {}, 'activity_completions': {}, 'item_requirements': [], 'keyword_level_requirements': []},
+        requirements={'keyword_counts': {'diving gear': 3}, 'achievement_points': 0, 'reputation': {'syrenthia': 10}, 'activity_completions': {}, 'item_requirements': [], 'keyword_level_requirements': []},
         drop_table=[
             DropEntry(item_name='Sea cabbage', item_ref="Material.SEA_CABBAGE", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0, row_weight=10, table_weight=37.5),
             DropEntry(item_name='Sea spinach', item_ref="Material.SEA_SPINACH", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0, row_weight=10, table_weight=37.5),
@@ -3296,6 +3299,24 @@ class Activity:
         max_efficiency=1.0,
     )
 
+    THICKET_CLEARING = ActivityInfo(
+        name='Thicket clearing',
+        primary_skill='Woodcutting',
+        locations=[Location.SALSFIRTH],
+        skill_requirements={'Woodcutting': 35},
+        requirements={'keyword_counts': {}, 'achievement_points': 0, 'reputation': {'trellin': 80}, 'activity_completions': {}, 'item_requirements': [], 'keyword_level_requirements': []},
+        drop_table=[
+            DropEntry(item_name='Root', item_ref="Material.ROOT", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0.90625, row_weight=12, table_weight=12),
+        ],
+        secondary_drop_table=[
+            DropEntry(item_name='Woodcutting chest', item_ref="Container.WOODCUTTING_CHEST", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0.996, row_weight=10, table_weight=10),
+        ],
+        base_steps=150,
+        base_xp=75,
+        max_efficiency=1.0,
+        faction_reputation_reward=FactionReward(name='Trellin', value=0.01),
+    )
+
     TINKERING = ActivityInfo(
         name='Tinkering',
         description="You scratch your chin as you think about how you can fix this junk. You come up with a thousand ways to do it, but for most of them you're missing components. You look around the workshop, searching for something specific. There it is! Let's get to work.",
@@ -3812,6 +3833,7 @@ ACTIVITIES_BY_NAME: Dict[str, ActivityInfo] = {
     'Surface swimming': Activity.SURFACE_SWIMMING,
     'Surface tin mining': Activity.SURFACE_TIN_MINING,
     'Swamp foraging': Activity.SWAMP_FORAGING,
+    'Thicket clearing': Activity.THICKET_CLEARING,
     'Tinkering': Activity.TINKERING,
     'Treasure hunt': Activity.TREASURE_HUNT,
     'Trellin dumpster diving': Activity.TRELLIN_DUMPSTER_DIVING,

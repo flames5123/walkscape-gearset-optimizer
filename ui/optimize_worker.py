@@ -1782,6 +1782,29 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                                budget_materials=0, budget_target=0, selected_location=None,
                                input_item=None, use_fine_inputs=False, hidden_items=None,
                                top_n=10):
+    """Serialized wrapper acquiring util.optimizer_lock.OPTIMIZER_LOCK so
+    in-process callers cannot race on optimizer module globals."""
+    from util.optimizer_lock import OPTIMIZER_LOCK
+    with OPTIMIZER_LOCK:
+        return _compute_slot_alternatives_unlocked(
+            final_gearset, character, opt_type,
+            activity=activity, recipe=recipe, service=service,
+            consumable=consumable, sorting_priority=sorting_priority,
+            sorting_weights=sorting_weights, target_item=target_item,
+            target_drop_rate=target_drop_rate, target_quality=target_quality,
+            budget_materials=budget_materials, budget_target=budget_target,
+            selected_location=selected_location, input_item=input_item,
+            use_fine_inputs=use_fine_inputs, hidden_items=hidden_items,
+            top_n=top_n,
+        )
+
+
+def _compute_slot_alternatives_unlocked(final_gearset, character, opt_type, activity=None, recipe=None, service=None,
+                               consumable=None, sorting_priority=None, sorting_weights=None,
+                               target_item=None, target_drop_rate=0, target_quality='Perfect',
+                               budget_materials=0, budget_target=0, selected_location=None,
+                               input_item=None, use_fine_inputs=False, hidden_items=None,
+                               top_n=10):
     """Compute ALL non-owned items that improve each slot, ranked by improvement.
     Also computes owned-but-locked items that would improve each slot.
     
@@ -1992,9 +2015,24 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
             # score, then restore. Mirrors stats_report_worker's
             # run_optimizer_for_job which sets TARGET_ITEM = job.chest_name.
             # No-op when target_item is None (xp/coins paths).
-            _saved_target = opt_mod.TARGET_ITEM
-            if target_item is not None:
-                opt_mod.TARGET_ITEM = target_item
+            _saved = (
+                opt_mod.TARGET_ITEM,
+                opt_mod.TARGET_DROP_RATE,
+                opt_mod.SELECTED_LOCATION,
+                opt_mod.INPUT_ITEM,
+                opt_mod.USE_FINE_INPUTS,
+                opt_mod.SORTING_PRIORITY,
+                opt_mod.SORTING_WEIGHTS,
+            )
+            opt_mod.TARGET_ITEM = target_item
+            opt_mod.TARGET_DROP_RATE = target_drop_rate
+            opt_mod.SELECTED_LOCATION = selected_location
+            opt_mod.INPUT_ITEM = input_item
+            opt_mod.USE_FINE_INPUTS = bool(use_fine_inputs)
+            if sorting_priority:
+                opt_mod.SORTING_PRIORITY = sorting_priority
+            if sorting_weights:
+                opt_mod.SORTING_WEIGHTS = sorting_weights
             try:
                 location = opt_mod._get_location(activity)
                 if not _scoring or _scoring[0] is not location:
@@ -2009,7 +2047,13 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
                     gs, activity, character, consumable=consumable,
                     item_stats=_scoring[1], score_cache=_scoring[2])
             finally:
-                opt_mod.TARGET_ITEM = _saved_target
+                (opt_mod.TARGET_ITEM,
+                 opt_mod.TARGET_DROP_RATE,
+                 opt_mod.SELECTED_LOCATION,
+                 opt_mod.INPUT_ITEM,
+                 opt_mod.USE_FINE_INPUTS,
+                 opt_mod.SORTING_PRIORITY,
+                 opt_mod.SORTING_WEIGHTS) = _saved
             return metrics
         
         from util.optimization_utils import validate_tool_keywords, gearset_meets_keyword_level_requirements
@@ -2089,10 +2133,19 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
             # SORTING_WEIGHTS for the duration of the score, then restore.
             _saved_sp = opt_mod.SORTING_PRIORITY
             _saved_sw = opt_mod.SORTING_WEIGHTS
+            _saved_loc = opt_mod.SELECTED_LOCATION
+            _saved_tq = opt_mod.TARGET_QUALITY
+            _saved_bm = opt_mod.BUDGET_MATERIALS
+            _saved_bt = opt_mod.BUDGET_TARGET
             if sorting_priority:
                 opt_mod.SORTING_PRIORITY = sorting_priority
             if sorting_weights:
                 opt_mod.SORTING_WEIGHTS = sorting_weights
+            if selected_location is not None:
+                opt_mod.SELECTED_LOCATION = selected_location
+            opt_mod.TARGET_QUALITY = target_quality
+            opt_mod.BUDGET_MATERIALS = budget_materials
+            opt_mod.BUDGET_TARGET = budget_target
             try:
                 location = service.location if service else opt_mod.SELECTED_LOCATION
                 if not _scoring or _scoring[0] is not location:
@@ -2113,6 +2166,10 @@ def compute_slot_alternatives(final_gearset, character, opt_type, activity=None,
             finally:
                 opt_mod.SORTING_PRIORITY = _saved_sp
                 opt_mod.SORTING_WEIGHTS = _saved_sw
+                opt_mod.SELECTED_LOCATION = _saved_loc
+                opt_mod.TARGET_QUALITY = _saved_tq
+                opt_mod.BUDGET_MATERIALS = _saved_bm
+                opt_mod.BUDGET_TARGET = _saved_bt
             return metrics
         
         def is_valid(gs):
@@ -3252,69 +3309,71 @@ def compute_tree_node_slot_alternatives(
     entries = _to_entries(sorting_priority)
 
     try:
-        if node_source_type in ('activity', 'chest'):
-            if activity is None:
-                return {}, {}, {}
-            import optimize_activity_gearsets as opt_mod
-            _saved = (opt_mod.SORTING_PRIORITY, opt_mod.SORTING_WEIGHTS,
-                      opt_mod.SELECTED_LOCATION, opt_mod.INPUT_ITEM,
-                      opt_mod.TARGET_ITEM)
-            try:
-                if entries:
-                    opt_mod.SORTING_PRIORITY = entries
-                opt_mod.SELECTED_LOCATION = location
-                opt_mod.INPUT_ITEM = input_item
-                # Resolve the headline target (cat:* -> drop-name) so the
-                # steps_per_reward_roll::<target> composite key is emitted by the
-                # scorer — mirrors the worker's activity/chest TARGET_ITEM setup.
-                _tgt = entries[0].target if entries else None
-                _tobj = None
-                if _tgt:
-                    if isinstance(_tgt, str) and _tgt.startswith('cat:'):
-                        _tobj = _resolve_category_target_for_activity(
-                            _tgt, activity, _worker_owned_collectible_names(character))
-                    else:
-                        _tobj = _tgt
-                    if _tobj in ('raw_rewards', _SKIP_METRIC_TARGET):
-                        _tobj = None
-                opt_mod.TARGET_ITEM = _tobj
-                return compute_slot_alternatives(
-                    gearset, character, 'activity',
-                    activity=activity, consumable=consumable,
-                    sorting_priority=entries or None,
-                    sorting_weights=getattr(opt_mod, 'SORTING_WEIGHTS', {}),
-                    target_item=_tobj, target_drop_rate=0,
-                    selected_location=location, input_item=input_item,
-                    use_fine_inputs=use_fine_inputs, hidden_items=hidden_items,
-                    top_n=top_n,
-                )
-            finally:
-                (opt_mod.SORTING_PRIORITY, opt_mod.SORTING_WEIGHTS,
-                 opt_mod.SELECTED_LOCATION, opt_mod.INPUT_ITEM,
-                 opt_mod.TARGET_ITEM) = _saved
-        elif node_source_type == 'recipe':
-            if recipe is None:
-                return {}, {}, {}
-            import optimize_craft_gearsets as opt_mod
-            _saved = (opt_mod.SORTING_PRIORITY, opt_mod.SORTING_WEIGHTS,
-                      opt_mod.SELECTED_LOCATION, opt_mod.TARGET_QUALITY)
-            try:
-                if entries:
-                    opt_mod.SORTING_PRIORITY = entries
-                opt_mod.SELECTED_LOCATION = location
-                opt_mod.TARGET_QUALITY = target_quality or 'Normal'
-                return compute_slot_alternatives(
-                    gearset, character, 'recipe',
-                    recipe=recipe, service=service, consumable=consumable,
-                    sorting_priority=entries or None,
-                    sorting_weights=getattr(opt_mod, 'SORTING_WEIGHTS', {}),
-                    target_quality=target_quality or 'Normal',
-                    selected_location=location, hidden_items=hidden_items,
-                    top_n=top_n,
-                )
-            finally:
-                (opt_mod.SORTING_PRIORITY, opt_mod.SORTING_WEIGHTS,
-                 opt_mod.SELECTED_LOCATION, opt_mod.TARGET_QUALITY) = _saved
+        from util.optimizer_lock import OPTIMIZER_LOCK
+        with OPTIMIZER_LOCK:
+            if node_source_type in ('activity', 'chest'):
+                if activity is None:
+                    return {}, {}, {}
+                import optimize_activity_gearsets as opt_mod
+                _saved = (opt_mod.SORTING_PRIORITY, opt_mod.SORTING_WEIGHTS,
+                          opt_mod.SELECTED_LOCATION, opt_mod.INPUT_ITEM,
+                          opt_mod.TARGET_ITEM)
+                try:
+                    if entries:
+                        opt_mod.SORTING_PRIORITY = entries
+                    opt_mod.SELECTED_LOCATION = location
+                    opt_mod.INPUT_ITEM = input_item
+                    # Resolve the headline target (cat:* -> drop-name) so the
+                    # steps_per_reward_roll::<target> composite key is emitted by the
+                    # scorer — mirrors the worker's activity/chest TARGET_ITEM setup.
+                    _tgt = entries[0].target if entries else None
+                    _tobj = None
+                    if _tgt:
+                        if isinstance(_tgt, str) and _tgt.startswith('cat:'):
+                            _tobj = _resolve_category_target_for_activity(
+                                _tgt, activity, _worker_owned_collectible_names(character))
+                        else:
+                            _tobj = _tgt
+                        if _tobj in ('raw_rewards', _SKIP_METRIC_TARGET):
+                            _tobj = None
+                    opt_mod.TARGET_ITEM = _tobj
+                    return compute_slot_alternatives(
+                        gearset, character, 'activity',
+                        activity=activity, consumable=consumable,
+                        sorting_priority=entries or None,
+                        sorting_weights=getattr(opt_mod, 'SORTING_WEIGHTS', {}),
+                        target_item=_tobj, target_drop_rate=0,
+                        selected_location=location, input_item=input_item,
+                        use_fine_inputs=use_fine_inputs, hidden_items=hidden_items,
+                        top_n=top_n,
+                    )
+                finally:
+                    (opt_mod.SORTING_PRIORITY, opt_mod.SORTING_WEIGHTS,
+                     opt_mod.SELECTED_LOCATION, opt_mod.INPUT_ITEM,
+                     opt_mod.TARGET_ITEM) = _saved
+            elif node_source_type == 'recipe':
+                if recipe is None:
+                    return {}, {}, {}
+                import optimize_craft_gearsets as opt_mod
+                _saved = (opt_mod.SORTING_PRIORITY, opt_mod.SORTING_WEIGHTS,
+                          opt_mod.SELECTED_LOCATION, opt_mod.TARGET_QUALITY)
+                try:
+                    if entries:
+                        opt_mod.SORTING_PRIORITY = entries
+                    opt_mod.SELECTED_LOCATION = location
+                    opt_mod.TARGET_QUALITY = target_quality or 'Normal'
+                    return compute_slot_alternatives(
+                        gearset, character, 'recipe',
+                        recipe=recipe, service=service, consumable=consumable,
+                        sorting_priority=entries or None,
+                        sorting_weights=getattr(opt_mod, 'SORTING_WEIGHTS', {}),
+                        target_quality=target_quality or 'Normal',
+                        selected_location=location, hidden_items=hidden_items,
+                        top_n=top_n,
+                    )
+                finally:
+                    (opt_mod.SORTING_PRIORITY, opt_mod.SORTING_WEIGHTS,
+                     opt_mod.SELECTED_LOCATION, opt_mod.TARGET_QUALITY) = _saved
     except Exception:
         return {}, {}, {}
     return {}, {}, {}
@@ -7432,7 +7491,7 @@ def main():
                         consumable=best_gearset.get('consumable'),
                         sorting_priority=getattr(optimize_activity_gearsets, 'SORTING_PRIORITY', None),
                         sorting_weights=getattr(optimize_activity_gearsets, 'SORTING_WEIGHTS', {}),
-                        target_item=None, target_drop_rate=0,
+                        target_item=_ct_target_obj, target_drop_rate=0,
                         selected_location=getattr(optimize_activity_gearsets, 'SELECTED_LOCATION', None),
                         input_item=getattr(optimize_activity_gearsets, 'INPUT_ITEM', None),
                         use_fine_inputs=use_fine_inputs,

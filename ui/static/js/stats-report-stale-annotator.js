@@ -204,6 +204,23 @@ function _annotate(data) {
             }
         }
     }
+
+    // fastest_craft (Steps per Recipe) — badge each stale craft chip. The WTO
+    // chips carry data-fccat-id="<chip_id>" + data-category="fastest_craft",
+    // and /stale-check returns the stale chip ids as chips['fastest_craft']
+    // (a chip is stale when any craftable item in it is stale). Exact-match
+    // the chip id (it is a stable slug, not a user-facing label).
+    const fcSubs = chips['fastest_craft'] || [];
+    for (const sub of fcSubs) {
+        const candidates = document.querySelectorAll(
+            `[data-fccat-id][data-category="fastest_craft"]`
+        );
+        for (const el of candidates) {
+            if ((el.getAttribute('data-fccat-id') || '') === sub) {
+                _addBadge(el, {staleCat: 'fastest_craft', staleSub: sub});
+            }
+        }
+    }
 }
 
 function _addBadge(parent, options = {}) {

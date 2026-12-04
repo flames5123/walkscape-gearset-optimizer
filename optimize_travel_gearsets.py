@@ -313,11 +313,15 @@ def meets_route_requirements(gearset_dict: dict, route: Tuple, character) -> boo
             if required_count <= 0:
                 continue
             
-            # Count items with this keyword
+            # Count items with this keyword. Effective keywords include any an
+            # item COUNTS AS (e.g. Bubble berries counts as diving gear underwater).
             count = sum(
                 1 for item in items
-                if hasattr(item, 'keywords') and
-                any(keyword.lower() in kw.lower() for kw in item.keywords)
+                if any(
+                    keyword.lower() in kw.lower()
+                    for kw in (list(getattr(item, 'keywords', None) or [])
+                               + list(getattr(item, 'counts_as_keywords', None) or []))
+                )
             )
             
             if count < required_count:
@@ -353,8 +357,9 @@ def meets_route_requirements(gearset_dict: dict, route: Tuple, character) -> boo
         elif requirement == 'diving_gear':
             diving_count = sum(
                 1 for item in items
-                if hasattr(item, 'keywords') and
-                any('diving gear' in kw.lower() for kw in item.keywords)
+                if any('diving gear' in kw.lower()
+                       for kw in (list(getattr(item, 'keywords', None) or [])
+                                  + list(getattr(item, 'counts_as_keywords', None) or [])))
             )
             return diving_count >= 3
         elif '2_light_sources' in requirement:
@@ -2925,17 +2930,13 @@ def compute_travel_gearset_stats(gearset_export: str, route_ids: list, character
     Returns:
         Dict with keys: we, da, steps_add, steps_percent
     """
+    import json as _json
     from util.gearset_utils import Gearset, aggregate_gearset_stats
     from util.character_export_util import Character
     from util.walkscape_constants import level_to_xp
 
-    try:
-        gs = Gearset(gearset_export)
-        items = [item for _, item in gs.get_all_items() if item is not None]
-    except Exception:
-        return {}
-
-    # Build character for stat calculation
+    # Build character FIRST so AchievementItem (e.g. Omni-tool) resolves against
+    # this character's achievement_points instead of ambient globals.
     character = None
     if character_config:
         try:
@@ -2952,16 +2953,34 @@ def compute_travel_gearset_stats(gearset_export: str, route_ids: list, character
                 "game_version": character_config.get('game_version', '1.0'),
                 "steps": character_config.get('steps', 0),
                 "achievement_points": character_config.get('achievement_points', 0),
-                "coins": 0,
+                "coins": character_config.get('coins', 0),
                 "skills": skills_data,
                 "reputation": character_config.get('reputation', {}),
                 "inventory": {},
                 "bank": {},
                 "collectibles": character_config.get('collectibles', []),
+                "custom_stats": character_config.get('custom_stats'),
             }
-            character = Character(minimal_export)
+            character = Character(_json.dumps(minimal_export))
+            if character_config.get('total_wealth') is not None:
+                character._total_wealth = int(character_config['total_wealth'])
+                from util import walkscape_globals as _wg
+                _wg.set_total_wealth(character._total_wealth)
+            elif character_config.get('inventory_value') is not None:
+                character._total_wealth = int(character_config.get('coins') or 0) + int(character_config['inventory_value'])
+                from util import walkscape_globals as _wg
+                _wg.set_total_wealth(character._total_wealth)
         except Exception:
             pass
+
+    if not character:
+        return {}
+
+    try:
+        gs = Gearset(gearset_export, achievement_points=character.achievement_points)
+        items = [item for _, item in gs.get_all_items() if item is not None]
+    except Exception:
+        return {}
 
     # Find the first route's starting location for location-aware stats
     start_location = None

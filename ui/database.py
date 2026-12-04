@@ -116,6 +116,8 @@ class DatabaseManager:
             for _alter in (
                 'ALTER TABLE "fastest_craft_results" '
                 'ADD COLUMN IF NOT EXISTS "node_services_json" text',
+                'ALTER TABLE "fastest_craft_results" '
+                'ADD COLUMN IF NOT EXISTS "slot_alternatives_json" text',
             ):
                 try:
                     cur.execute(_alter)
@@ -203,9 +205,11 @@ class DatabaseManager:
                 uuid TEXT PRIMARY KEY,
                 character_config TEXT,
                 ui_config TEXT,
-                last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                character_name TEXT
             )
         """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_sessions_character_name ON sessions(character_name)")
         
         # Gear sets table for storing saved gear configurations
         cursor.execute("""
@@ -244,6 +248,7 @@ class DatabaseManager:
                 base_dominance_bitmap TEXT,
                 base_scope_json TEXT,
                 node_services_json TEXT,
+                slot_alternatives_json TEXT,
                 last_computed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (session_uuid, item_ref, variant, quality)
             )
@@ -322,6 +327,15 @@ class DatabaseManager:
         
         try:
             cursor.execute("ALTER TABLE gear_sets ADD COLUMN suggest_dismissed INTEGER DEFAULT 0")
+        except:
+            pass  # Column already exists
+
+        # Denormalized character name for the admin sessions list (filter/search
+        # without json-casting the whole character_config blob).
+        try:
+            cursor.execute("ALTER TABLE sessions ADD COLUMN character_name TEXT")
+            cursor.execute("UPDATE sessions SET character_name = json_extract(character_config, '$.name') "
+                           "WHERE character_name IS NULL AND character_config IS NOT NULL")
         except:
             pass  # Column already exists
         
@@ -752,6 +766,11 @@ class DatabaseManager:
             # so the "Crafting tree" button can re-apply the FC solve's chosen
             # crafting service/location on each node and skip re-resolving it.
             "ALTER TABLE fastest_craft_results ADD COLUMN node_services_json TEXT",
+            # Per-item slot alternatives (gear upgrades) for THIS item's own
+            # craft gearset, so the FC preview slot popup reads them straight
+            # from the item's cell (reused in ANY tree) instead of recomputing
+            # "finding upgrades" on every reload.
+            "ALTER TABLE fastest_craft_results ADD COLUMN slot_alternatives_json TEXT",
         ):
             try:
                 cursor.execute(_alter)
@@ -1054,11 +1073,14 @@ class DatabaseManager:
         conn = self._get_connection()
         cursor = conn.cursor()
         
+        # Keep the denormalized character_name column in sync so the admin
+        # sessions list can filter/search without json-casting the whole blob.
+        character_name = (config or {}).get('name')
         cursor.execute("""
             UPDATE sessions
-            SET character_config = ?, last_updated = ?
+            SET character_config = ?, character_name = ?, last_updated = ?
             WHERE uuid = ?
-        """, (json.dumps(config), _utc_now(), session_uuid))
+        """, (json.dumps(config), character_name, _utc_now(), session_uuid))
         
         conn.commit()
         
@@ -2515,6 +2537,23 @@ class DatabaseManager:
         
         return reports
 
+    def get_bug_report_counts(self) -> Dict[str, int]:
+        """Return {total, reviewed, unreviewed} bug-report counts via COUNT(*).
+
+        Used by the admin list endpoint's stats header. Much cheaper than
+        fetching every report row (and json-parsing each screenshots_json)
+        only to count them.
+        """
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM bug_reports")
+        total = cursor.fetchone()[0] or 0
+        cursor.execute("SELECT COUNT(*) FROM bug_reports WHERE reviewed = 1")
+        reviewed = cursor.fetchone()[0] or 0
+        if not self._persistent_conn:
+            conn.close()
+        return {"total": total, "reviewed": reviewed, "unreviewed": total - reviewed}
+
     def get_bug_report(self, report_id: str) -> Optional[Dict[str, Any]]:
         """Get a specific bug report by ID.
         
@@ -3600,12 +3639,15 @@ class DatabaseManager:
         conn = self._get_connection()
         cursor = conn.cursor()
 
-        # Build query — filter to sessions that have a character_config with a name
-        base_where = "WHERE character_config IS NOT NULL AND json_extract(character_config, '$.name') IS NOT NULL"
+        # Filter + search on the denormalized character_name column (populated on
+        # write + backfilled). Avoids casting every row's full character_config
+        # blob to json just to read/scan the name — that json cast over the whole
+        # sessions table was the 2-3s list load and 10s+ search.
+        base_where = "WHERE character_name IS NOT NULL"
         params = []
 
         if search:
-            base_where += " AND (json_extract(character_config, '$.name') LIKE ? OR uuid LIKE ?)"
+            base_where += " AND (character_name LIKE ? OR uuid LIKE ?)"
             params.append(f'%{search}%')
             params.append(f'%{search}%')
 
@@ -3613,9 +3655,14 @@ class DatabaseManager:
         cursor.execute(f"SELECT COUNT(*) FROM sessions {base_where}", params)
         total = cursor.fetchone()[0]
 
-        # Get page of results
+        # Page of results. Only the fields the admin list actually renders
+        # (name, last_updated, derived char level from steps). We do NOT select
+        # the full character_config blob — transferring 20 large exports per
+        # page was a big chunk of the load time; steps is a tiny json_extract
+        # over just the 20 page rows.
         cursor.execute(f"""
-            SELECT uuid, character_config, last_updated
+            SELECT uuid, character_name, last_updated,
+                   json_extract(character_config, '$.steps') AS steps
             FROM sessions
             {base_where}
             ORDER BY last_updated DESC
@@ -3630,30 +3677,23 @@ class DatabaseManager:
         results = []
         for row in rows:
             try:
-                config = json.loads(row[1]) if row[1] else {}
-            except (json.JSONDecodeError, TypeError):
-                config = {}
-
-            # Calculate character level from steps
-            steps = config.get('steps', 0)
+                steps = int(row[3]) if row[3] is not None else 0
+            except (TypeError, ValueError):
+                steps = 0
             char_level = self._character_level_from_steps(steps)
-
-            # Get skill levels (convert XP to levels)
-            skills_xp = config.get('skills', {})
-            skill_levels = {}
-            for skill_name, xp in skills_xp.items():
-                skill_levels[skill_name] = self._xp_to_level(xp)
 
             results.append({
                 'uuid': row[0],
-                'name': config.get('name', 'Unknown'),
+                'name': row[1] or 'Unknown',
                 'steps': steps,
                 'last_updated': row[2],
                 'character_level': char_level,
-                'skill_levels': skill_levels,
-                'reputation': config.get('reputation', {}),
-                'achievement_points': config.get('achievement_points', 0),
-                'coins': config.get('coins', 0),
+                # Not rendered by the admin sessions list; kept in the response
+                # shape for compatibility without parsing the big blob.
+                'skill_levels': {},
+                'reputation': {},
+                'achievement_points': 0,
+                'coins': 0,
             })
 
         return results, total
@@ -6302,7 +6342,7 @@ class DatabaseManager:
                                     child_quantities=None, material_offsets=None,
                                     needed_owned_counts=None, subtree_scope_keys=None,
                                     base_dominance_bitmap=None, base_scope=None,
-                                    node_services=None):
+                                    node_services=None, slot_alternatives=None):
         """Insert/replace one (session, item, variant, quality) Fastest Craft row.
         JSON fields are serialized here; callers pass plain dicts/lists."""
         import json as _json
@@ -6314,14 +6354,15 @@ class DatabaseManager:
                  child_quantities_json, material_offsets_json,
                  needed_owned_counts_json, subtree_scope_keys_json,
                  base_dominance_bitmap, base_scope_json, node_services_json,
-                 last_computed_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, CURRENT_TIMESTAMP)
+                 slot_alternatives_json, last_computed_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, CURRENT_TIMESTAMP)
         """, (session_uuid, item_ref, variant, quality, base_gearset_export,
               total_steps, with_banked_steps, root_self_steps,
               _json.dumps(child_quantities or {}), _json.dumps(material_offsets or {}),
               _json.dumps(needed_owned_counts or {}), _json.dumps(subtree_scope_keys or []),
               base_dominance_bitmap, _json.dumps(base_scope) if base_scope is not None else None,
-              _json.dumps(node_services or {})))
+              _json.dumps(node_services or {}),
+              _json.dumps(slot_alternatives) if slot_alternatives is not None else None))
         conn.commit()
         if not self._persistent_conn:
             conn.close()
@@ -6339,7 +6380,7 @@ class DatabaseManager:
                 "total_steps_per_craft,with_banked_steps,root_self_steps,"
                 "child_quantities_json,material_offsets_json,needed_owned_counts_json,"
                 "subtree_scope_keys_json,base_dominance_bitmap,base_scope_json,"
-                "node_services_json,last_computed_at FROM fastest_craft_results "
+                "node_services_json,slot_alternatives_json,last_computed_at FROM fastest_craft_results "
                 f"WHERE session_uuid=? AND item_ref IN ({qs})",
                 (session_uuid, *item_refs))
         else:
@@ -6348,13 +6389,13 @@ class DatabaseManager:
                 "total_steps_per_craft,with_banked_steps,root_self_steps,"
                 "child_quantities_json,material_offsets_json,needed_owned_counts_json,"
                 "subtree_scope_keys_json,base_dominance_bitmap,base_scope_json,"
-                "node_services_json,last_computed_at FROM fastest_craft_results "
+                "node_services_json,slot_alternatives_json,last_computed_at FROM fastest_craft_results "
                 "WHERE session_uuid=?", (session_uuid,))
         cols = ("session_uuid", "item_ref", "variant", "quality", "base_gearset_export",
                 "total_steps_per_craft", "with_banked_steps", "root_self_steps",
                 "child_quantities", "material_offsets", "needed_owned_counts",
                 "subtree_scope_keys", "base_dominance_bitmap", "base_scope",
-                "node_services", "last_computed_at")
+                "node_services", "slot_alternatives", "last_computed_at")
 
         def _loads(v, default):
             try:
@@ -6370,6 +6411,7 @@ class DatabaseManager:
             d["subtree_scope_keys"] = _loads(d["subtree_scope_keys"], [])
             d["base_scope"] = _loads(d["base_scope"], None)
             d["node_services"] = _loads(d["node_services"], {})
+            d["slot_alternatives"] = _loads(d["slot_alternatives"], None)
             rows.append(d)
         if not self._persistent_conn:
             conn.close()
@@ -6407,6 +6449,25 @@ class DatabaseManager:
             "UPDATE fastest_craft_results SET with_banked_steps=?, needed_owned_counts_json=? "
             "WHERE session_uuid=? AND item_ref=? AND variant=? AND quality=?",
             (with_banked_steps, _json.dumps(needed_owned_counts or {}),
+             session_uuid, item_ref, variant, quality))
+        updated = cur.rowcount > 0
+        conn.commit()
+        if not self._persistent_conn:
+            conn.close()
+        return updated
+
+    def update_fastest_craft_slot_alternatives(self, session_uuid, item_ref,
+                                                variant, quality, slot_alternatives):
+        """Lazy-cache ONE row's slot alternatives (gear upgrades) after a popup
+        computed them on demand, so later opens (and reloads) read them straight
+        from the item's cell instead of recomputing. Mirrors the stats-report
+        path that writes endpoint results back into the row for reuse."""
+        import json as _json
+        conn = self._get_connection(); cur = conn.cursor()
+        cur.execute(
+            "UPDATE fastest_craft_results SET slot_alternatives_json=? "
+            "WHERE session_uuid=? AND item_ref=? AND variant=? AND quality=?",
+            (_json.dumps(slot_alternatives) if slot_alternatives is not None else None,
              session_uuid, item_ref, variant, quality))
         updated = cur.rowcount > 0
         conn.commit()

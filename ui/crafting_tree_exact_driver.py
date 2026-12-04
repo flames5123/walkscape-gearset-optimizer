@@ -60,6 +60,22 @@ def _build_character_from_config(character_config, ui_config=None):
         for q, qty in (quals or {}).items():
             en = f"{iid}{q2s.get(q, '_common')}"
             inv[en] = max(inv.get(en, 0), qty)
+    # owned_items lists each owned item ONCE (presence), so stackables end up at
+    # qty 1. The REAL totals live in owned_quantities (inventory + bank + gear
+    # per slug — the SAME map the display and the banked feature read). Raise
+    # each already-owned slug to its true count so quantity-sensitive logic sees
+    # real stock, not 1. This fixes the consumable "ignore if I own <= N" filter
+    # wrongly dropping e.g. 1001 cooked meat as "<= 20 owned" (it saw 1). Guarded
+    # to slugs already in inv so it never introduces a new item / changes gear
+    # availability — it only corrects counts.
+    for slug, qty in (cc.get('owned_quantities') or {}).items():
+        if slug in inv:
+            try:
+                _q = int(qty)
+            except (TypeError, ValueError):
+                continue
+            if _q > inv[slug]:
+                inv[slug] = _q
     export = {
         "name": cc.get('name', 'Player'), "game_version": cc.get('game_version', '1.0'),
         # steps drives get_character_level() -> tool_slots_for_level(): omitting it
@@ -225,19 +241,28 @@ def _build_gear_pools(character, character_config, ui_config, global_settings,
                 hidden_items = set()
             all_consumables = [it for it, qty in (getattr(character, 'items', {}) or {}).items()
                                if qty and getattr(it, 'duration', None) is not None]
-            _ce_use_hidden = (ui_config or {}).get('consumable_use_hidden', False) is True
+            # Consumable sub-options: the crafting-tree settings panel stores
+            # these in global_settings; prefer that, falling back to ui_config
+            # (the settings-modal consumable options) when the tree didn't set
+            # them.
+            def _cons_opt(key, default):
+                gs = global_settings or {}
+                if key in gs:
+                    return gs[key]
+                return (ui_config or {}).get(key, default)
+            _ce_use_hidden = _cons_opt('consumable_use_hidden', False) is True
             consumables = all_consumables if _ce_use_hidden else [it for it in all_consumables if it not in hidden_items]
             # Apply global Consumable Options (Include Fine Consumables +
             # "Ignore consumables I own X or less of").
             try:
                 from ui.optimize_worker import apply_consumable_option_filters
-                _ce_fine = (ui_config or {}).get('include_fine_consumables', True) is not False
-                _ce_min_en = (ui_config or {}).get('consumable_min_owned_enabled', False) is True
+                _ce_fine = _cons_opt('include_fine_consumables', True) is not False
+                _ce_min_en = _cons_opt('consumable_min_owned_enabled', False) is True
                 try:
-                    _ce_min = int((ui_config or {}).get('consumable_min_owned', 5))
+                    _ce_min = int(_cons_opt('consumable_min_owned', 5))
                 except (TypeError, ValueError):
                     _ce_min = 5
-                _ce_min_op = str((ui_config or {}).get('consumable_min_owned_operator', 'lt') or 'lt').lower()
+                _ce_min_op = str(_cons_opt('consumable_min_owned_operator', 'lt') or 'lt').lower()
                 consumables = apply_consumable_option_filters(
                     consumables, (getattr(character, 'items', {}) or {}),
                     include_fine=_ce_fine, min_owned_enabled=_ce_min_en, min_owned=_ce_min,
@@ -457,8 +482,138 @@ _DOM_GEAR_SLOTS = ('head', 'cape', 'back', 'chest', 'hands', 'legs', 'neck',
                    'feet', 'ring1', 'ring2')
 
 
+# Dummy-fill (empty-slot) axis sets.
+#   _FILL_CRAFT_AXES: every stat that can move craft STEPS. An item carrying any
+#     of these is NOT objective-neutral — the main solve already judged it, so
+#     the dummy pass never touches it.
+#   Beneficial = ANY positive stat OUTSIDE _FILL_CRAFT_AXES (item-finding, XP,
+#     inventory, etc.). An empty slot earns none of it; a craft-neutral item
+#     with one is strictly better than empty.
+_FILL_CRAFT_AXES = frozenset(_DOM_CRAFT_MORE | _DOM_LESS_IS_BETTER)
+# Slots the dummy pass may fill. Single-occupancy gear + the weapon/off-hand
+# pair; tools are set-dependent (keyword coverage) so they are left alone, and
+# pet/consumable are chosen by their own pools.
+_FILL_SLOTS = _DOM_GEAR_SLOTS + ('primary', 'secondary')
+
+
+def _fill_empty_slots_global(gear, skill, location, character, log, session_uuid,
+                             hidden_items=None):
+    """Dummy pass: fill each EMPTY equip slot with the best owned item that adds
+    a beneficial GLOBAL stat (item-finding / XP / inventory) and carries NO
+    craft-steps stat.
+
+    The craft solve's relevance filter drops items with no craft-relevant stat,
+    so a global-only item (e.g. an off-hand buckler with find chance) is never a
+    candidate and the slot stays empty. But an empty slot contributes nothing,
+    while such an item is free upside: it cannot change steps (no craft axis),
+    so equipping it is strictly >= empty. Owned + unlocked + non-hidden only,
+    matching what the solver could equip. Mutates and returns `gear`.
+
+    Only EMPTY slots are touched — a slot the real solve filled is never
+    overwritten. Rings never duplicate an already-equipped ring. Off-hand is
+    skipped when the main hand holds a two-handed item."""
+    if not isinstance(gear, dict):
+        return gear
+    hidden_items = hidden_items or set()
+
+    def _stats(item):
+        if item is None or not hasattr(item, 'get_stats_for_skill'):
+            return {}
+        try:
+            st = item.get_stats_for_skill(skill, location=location, character=character) or {}
+        except Exception:
+            return {}
+        return {k: float(v) for k, v in st.items() if v}
+
+    def _is_neutral_beneficial(item):
+        """(benefit_score, distinct_benefit_count) if the item is craft-neutral
+        (no craft-steps stat, so it cannot change steps) AND adds some positive
+        non-craft stat without a negative one, else None.
+
+        Beneficial = ANY positive stat outside the craft axes. That covers
+        every item-finding category (e.g. ItemFindingCategory.ADVENTURERS_GUILD_
+        TOKENS on the Adventuring buckler), global XP, inventory space, etc. —
+        exactly the 'global stats' an empty slot throws away."""
+        st = _stats(item)
+        if not st:
+            return None
+        # Any craft-axis stat => the solve owns this decision; skip.
+        if any(st.get(k) for k in _FILL_CRAFT_AXES):
+            return None
+        score = 0.0
+        cnt = 0
+        for k, v in st.items():
+            if k in _FILL_CRAFT_AXES:
+                continue
+            if v < 0:
+                return None  # net-harmful on some global axis — never equip
+            if v > 0:
+                score += v
+                cnt += 1
+        return (score, cnt) if score > 0 else None
+
+    # Owned, unlocked, non-hidden candidates bucketed per fill slot.
+    by_slot = {}
+    for it, qty in (getattr(character, 'items', {}) or {}).items():
+        if not qty or not hasattr(it, 'slot'):
+            continue
+        if it in hidden_items:
+            continue
+        if hasattr(it, 'is_unlocked'):
+            try:
+                if not it.is_unlocked(character, ignore_gear_requirements=True):
+                    continue
+            except Exception:
+                pass
+        sl = getattr(it, 'slot', None)
+        targets = (['ring1', 'ring2'] if sl in ('ring', 'rings') else [sl])
+        for t in targets:
+            if t in _FILL_SLOTS:
+                by_slot.setdefault(t, []).append(it)
+
+    # Off-hand guard: a two-handed main hand forbids a secondary item.
+    _primary = gear.get('primary')
+    _two_handed = bool(getattr(_primary, 'is_two_handed', False)
+                       or getattr(_primary, 'two_handed', False))
+    # Quantity-aware usage: never equip MORE copies of an owned item than the
+    # player has. The solve's own picks count against the budget first; then a
+    # second ring of the same type is allowed only if a second copy is owned.
+    owned_qty = {id(it): int(qty)
+                 for it, qty in (getattr(character, 'items', {}) or {}).items() if qty}
+    used = {}
+    for s in _FILL_SLOTS:
+        g = gear.get(s)
+        if g is not None:
+            used[id(g)] = used.get(id(g), 0) + 1
+
+    filled = []
+    for slot in _FILL_SLOTS:
+        if gear.get(slot) is not None:
+            continue  # only fill EMPTY slots
+        if slot == 'secondary' and _two_handed:
+            continue
+        best = None  # (score, cnt, name, item)
+        for cand in by_slot.get(slot, []):
+            if used.get(id(cand), 0) >= owned_qty.get(id(cand), 1):
+                continue  # all owned copies already worn
+            sc = _is_neutral_beneficial(cand)
+            if sc is None:
+                continue
+            key = (sc[0], sc[1], getattr(cand, 'name', '') or '')
+            if best is None or key > best[:3]:
+                best = (sc[0], sc[1], getattr(cand, 'name', '') or '', cand)
+        if best is not None:
+            gear[slot] = best[3]
+            used[id(best[3])] = used.get(id(best[3]), 0) + 1
+            filled.append(f"{slot}:{best[2]}")
+    if filled:
+        log(f"  [ct-exact] dummy-fill empty slots {filled}", session_uuid)
+    return gear
+
+
 def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
-                         more_axes=_DOM_MORE_IS_BETTER, less_axes=_DOM_LESS_IS_BETTER):
+                         more_axes=_DOM_MORE_IS_BETTER, less_axes=_DOM_LESS_IS_BETTER,
+                         activity=None):
     """Single-swap dominance guard (bug cccc3581 / 1f19d6da). The exact B&B can
     hit its node budget on a large pool (e.g. a 15-pet candidate set bloats the
     search) and return a NON-proof-optimal incumbent that leaves a strictly
@@ -488,7 +643,7 @@ def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
         if item is None or not hasattr(item, 'get_stats_for_skill'):
             return {}
         try:
-            st = item.get_stats_for_skill(skill, location=location, character=character) or {}
+            st = item.get_stats_for_skill(skill, location=location, activity=activity, character=character) or {}
         except Exception:
             return {}
         return {k: float(v) for k, v in st.items()
@@ -862,7 +1017,8 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
                             fast=_fast)
                         if gear:
                             gear = _dominance_swap_gear(
-                                gear, node_skill, loc or act_loc, character, log, session_uuid)
+                                gear, node_skill, loc or act_loc, character, log, session_uuid,
+                                activity=act)
                         # Cache the result (including an empty "no gear is best" or
                         # a None "infeasible" outcome): the expensive [MITM-ONLY]
                         # solve ran regardless, and reusing any deterministic
@@ -974,7 +1130,17 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
                         _svc_obj = _sv.get('service')
                         _sid = _sv.get('service_id')
                         _loc_name = _sv.get('location')
-                        _rl = loc if loc is not None else getattr(_svc_obj, 'location', None)
+                        # Solve EACH survivor's gear at ITS OWN location, not the
+                        # node's pre-resolved `loc`. On a tail-quality root re-solve
+                        # the node's selected_location_id is already the base cell's
+                        # location (e.g. Vastalume), and using it here scored every
+                        # candidate service there — so a service at a different
+                        # location (Saw-in-half mill @ Halfling Campgrounds) was
+                        # evaluated at the wrong place and a location-conditional
+                        # ring (Fingersaw's +2% DR, GDTE-only) could never win. Use
+                        # the survivor's own location so each service is judged where
+                        # it actually runs.
+                        _rl = _loc_name if _loc_name is not None else getattr(_svc_obj, 'location', None)
                         _g, _pcm, _ppm = _solve_recipe_once(_svc_obj, _rl)
                         # Score this survivor by the node's REAL cumulative steps,
                         # with the service pinned so the metric folds in its stats.
@@ -995,7 +1161,9 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
                     _b_steps, gear, _b_sid, _b_loc, _svc, _pin_cons_meta, _pin_pet_meta = _best
                     n['selected_service_id'] = _b_sid
                     n['selected_location_id'] = _b_loc
-                    _rec_loc = loc if loc is not None else getattr(_svc, 'location', None)
+                    # Winner's OWN location (not the node's base `loc`) for any
+                    # pinned re-solve below — same reason as the per-survivor fix.
+                    _rec_loc = _b_loc if _b_loc is not None else getattr(_svc, 'location', None)
                     log(f"  [ct-exact] node {nid} frontier picked service={_b_sid} "
                         f"@ {_b_loc} from {len(_survivors)} survivor(s), steps={_b_steps}",
                         session_uuid)
@@ -1026,6 +1194,19 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
         gear = None
     dt = time.perf_counter() - t0
     if gear:
+        # Dummy pass (recipe nodes only): fill any slot the craft solve left
+        # EMPTY with the best owned global-stat item (item-find / XP / inventory
+        # off-hand like a buckler). It carries no craft axis, so steps are
+        # unchanged and an empty slot is strictly worse. Best-effort — never let
+        # it break the solve.
+        if ut == 'recipe' and global_settings.get('_fc_fill_empty_slots'):
+            try:
+                _fill_loc = _resolve_alt_location(n.get('selected_location_id'), [None])
+                _fill_empty_slots_global(gear, node_skill, _fill_loc, character,
+                                         log, session_uuid, hidden_items=hidden_items)
+            except Exception as _fill_err:  # noqa: BLE001
+                log(f"  [ct-exact] node {nid} dummy-fill failed: {_fill_err!r}",
+                    session_uuid)
         gc = n.setdefault('gear_config', {})
         gc['optimized_export'] = encode_gearset(gear)
         gc['optimized_stats'] = None
@@ -1060,11 +1241,40 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
         _pet_obj = gear.get('pet')
         if _pet_obj is not None:
             _pname = getattr(_pet_obj, 'name', '') or ''
+            # Record whether THIS solve actually BENEFITS from the pet's ability
+            # on the craft objective (steps). The ability must contribute a
+            # CRAFT-relevant stat (WE/DA/DR/NMC/QO/steps) under a matching skill
+            # category — NOT merely "apply" to the skill. A pet whose only ability
+            # is a finding stat (e.g. the Pixie's global +find_collectibles) does
+            # nothing for a craft's steps, so its "Use ability" box must stay
+            # unchecked. Stored so the crafting tree's per-pet checkbox reflects
+            # the solve's real decision instead of the sticky global flag.
+            _use_ab = False
+            try:
+                if global_settings.get('use_pet_ability', True) and getattr(_pet_obj, 'abilities', None):
+                    from util.walkscape_constants import Skill as _Skill
+                    _sk = getattr(_Skill, str(node_skill).upper(), None) if node_skill else None
+                    for _ab in (getattr(_pet_obj, 'abilities', None) or []):
+                        for _astk, _locs in (_ab.get('ability_stats') or {}).items():
+                            # Skip ability stats gated to an unrelated skill. When
+                            # node_skill doesn't resolve, don't gate (lenient).
+                            if _sk is not None and not _sk.matches_skill(_astk):
+                                continue
+                            for _statvals in (_locs or {}).values():
+                                if any(_s in _FILL_CRAFT_AXES for _s in (_statvals or {})):
+                                    _use_ab = True
+                                    break
+                            if _use_ab:
+                                break
+                        if _use_ab:
+                            break
+            except Exception:
+                _use_ab = False
             _pet_meta = {
                 'itemId': _pname.lower().replace(' ', '_'), 'name': _pname,
                 'level': int(getattr(_pet_obj, 'level', 0) or 0),
                 'variant': getattr(_pet_obj, 'variant', None) or 'normal',
-                'rarity': 'common', 'type': 'pet',
+                'rarity': 'common', 'type': 'pet', 'useAbility': _use_ab,
             }
         _cons_meta = None
         _cons_obj = gear.get('consumable')
@@ -1550,6 +1760,64 @@ def _node_cumulative_steps(n, ut, uid, children, cum, character, session_data,
     r = RECIPES_BY_NAME.get(uid)
     if r is None:
         return 0.0
+    # Score recipe survivors with the REAL tree calc (calculate_node_metrics):
+    # it resolves the gear stats WITH game_data, folds the service, and returns
+    # the exact per-child input_ratios — so the frontier's service ranking
+    # matches the crafting tree. The local re-derivation below passed
+    # game_data=None to _get_gear_stats and got EMPTY gear stats (NMC/DR=0),
+    # which doubled the downstream material count and picked the wrong station
+    # on a near-tie (Saw-in-half over Underwater). We roll the downstream up
+    # from the children's cum exactly like calculate_tree's cascade.
+    try:
+        from ui.crafting_tree import (calculate_node_metrics as _cnm,
+                                      _load_game_data as _ld_m)
+        _gdm = _ld_m()
+        # Dropdown guard: calculate_node_metrics populates available_services
+        # (loops every service for icons) only when the node has none with an
+        # icon. That list is irrelevant to scoring, so pre-seed a sentinel to
+        # skip the enumeration inside this tight per-survivor loop, then restore
+        # so the real dropdown still builds on the final render.
+        _saved_as = n.get('available_services', '__unset__')
+        n['available_services'] = [{'id': '__best__'}, {'id': '_score_skip_', 'icon': '_'}]
+        try:
+            _cmetrics = [(_c.get('metrics') or {}) for _c in children]
+            _m = _cnm(n, list(children), _cmetrics, _gdm, session_data,
+                      global_settings,
+                      is_root=bool(n.get('_lp_is_root') or n.get('parent_id') in (None, '')))
+        finally:
+            if _saved_as == '__unset__':
+                n.pop('available_services', None)
+            else:
+                n['available_services'] = _saved_as
+        _self = _m.get('steps_per_item')
+        if _self is not None and _self != float('inf'):
+            _irs = _m.get('input_ratios') or {}
+            _down = 0.0
+            for _c in children:
+                _down += (float(_irs.get(_c['node_id'], 0.0))
+                          * float(cum.get(_c['node_id'], 0.0)))
+            return float(_self) + _down
+    except Exception:
+        pass
+    # Fallback (real calc failed): local re-derivation.
+    # Fold the SELECTED service's own stats on top of the gear stats, exactly
+    # like the display (ui.crafting_tree.calculate_node_metrics). Without this,
+    # the gear export carries only gear stats, so every candidate service scored
+    # IDENTICALLY — the service-frontier survivor loop then tied on steps and
+    # kept the first (Sawmill of Barbantok), ignoring a Saw-in-half / Underwater
+    # station whose own step bonus is actually better. Service stats are what
+    # break that tie, so the frontier now picks the cheapest station.
+    try:
+        if r.service and str(r.service).lower() != 'none':
+            from ui.crafting_tree import (_get_best_service_stats as _gbss,
+                                          _load_game_data as _ld_svc)
+            _svc_stats, _ = _gbss(r, r.skill, _ld_svc(), session_data,
+                                  n.get('selected_service_id'),
+                                  n.get('selected_location_id'))
+            for _k, _v in (_svc_stats or {}).items():
+                stats[_k] = stats.get(_k, 0.0) + _v
+    except Exception:
+        pass
     DA = min(1.0, stats.get('double_action', 0.0)); DR = min(1.0, stats.get('double_rewards', 0.0))
     NMC = min(0.99, stats.get('no_materials_consumed', 0.0)); WE = stats.get('work_efficiency', 0.0)
     QO = stats.get('quality_outcome', 0.0); flat = int(stats.get('steps_add', 0)); pct = stats.get('steps_percent', 0.0)

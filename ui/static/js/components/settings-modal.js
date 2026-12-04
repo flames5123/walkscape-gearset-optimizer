@@ -131,7 +131,27 @@ class SettingsModal extends Component {
         // localStorage so load-time code (gearset import, gear-slot grid) sees
         // the right value before the async backend load completes.
         this.unlockAll = this.loadBoolSetting('unlockAll', false);
-        this.runLocalOptimization = false;
+        // "Run locally" is a PER-DEVICE preference: run local on a phone/tablet
+        // but use the server on a laptop. So it lives in THIS browser's
+        // localStorage, not on the account. The accessor makes every read/write
+        // of settingsModal.runLocalOptimization (column 3, crafting tree, goals
+        // report) hit localStorage. _runLocalSeed is the account value, used
+        // only until this device picks a value.
+        this._runLocalSeed = false;
+        Object.defineProperty(this, 'runLocalOptimization', {
+            configurable: true,
+            get() {
+                try {
+                    const v = localStorage.getItem('runLocalOptimization');
+                    if (v !== null) return v === 'true';
+                } catch (_) { /* ignore */ }
+                return this._runLocalSeed;
+            },
+            set(on) {
+                this._runLocalSeed = !!on;
+                try { localStorage.setItem('runLocalOptimization', on ? 'true' : 'false'); } catch (_) { /* non-fatal */ }
+            },
+        });
         this.finishOnServerOnLeave = false;
         // Percentage of CPU cores local optimization may use (dropdown in
         // Settings > Optimization). Default/min 50%. Stored in localStorage so
@@ -255,7 +275,10 @@ class SettingsModal extends Component {
                 localStorage.setItem('usePetAbility', this.usePetAbility ? 'true' : 'false');
                 localStorage.setItem('unlockAll', this.unlockAll ? 'true' : 'false');
             } catch (_) { /* non-fatal */ }
-            this.runLocalOptimization = response.run_local_optimization || false;
+            // Per-device: localStorage wins. The account value only seeds a
+            // device that has never chosen. Set the seed directly so we never
+            // clobber this device's localStorage choice.
+            this._runLocalSeed = response.run_local_optimization || false;
             this.finishOnServerOnLeave = response.finish_on_server_on_leave || false;
             // Cross-device: server-stored core percentage wins; mirror to
             // localStorage so the compute path reads it synchronously.

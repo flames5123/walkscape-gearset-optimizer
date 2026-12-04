@@ -23,6 +23,7 @@ class RecipeInstance:
     base_steps: int
     max_efficiency: float
     drop_table: Optional[List] = None
+    visibility_requirements: Optional[List] = None
 
     def get_output_item_object(self):
         """Resolve output_item string reference to actual object."""
@@ -3615,6 +3616,25 @@ APPRENTICE_HANDWEAR = RecipeInstance(
     ],
 )
 
+BUBBLE_BERRIES = RecipeInstance(
+    name='Make bubble berries',
+    output_item='Consumable.BUBBLE_BERRIES',
+    skill='Cooking',
+    level=50,
+    service='None',
+    quantity=1,
+    materials=[
+        [(2, Material.BERRIES), (1, Material.CORAL)],
+        [(2, Material.BERRIES), (1, Material.SEA_SPINACH)],
+    ],
+    base_xp=123.0,
+    base_steps=133,
+    max_efficiency=1.0,
+    visibility_requirements=[
+        {'type': 'unlocked', 'item_id': 'bubble_berries_blueprint', 'item_ref': 'Blueprint.BUBBLE_BERRIES_BLUEPRINT', 'item_name': 'Bubble berries blueprint'},
+    ],
+)
+
 CRAB_ROLLS = RecipeInstance(
     name='Make crab rolls',
     output_item='Consumable.CRAB_ROLLS',
@@ -5082,6 +5102,7 @@ class Recipe:
     BRONZE_PICKAXE = RECIPES_BY_NAME['Craft a bronze pickaxe']
     BRONZE_SAW = RECIPES_BY_NAME['Craft a bronze saw']
     BRONZE_WRENCH = RECIPES_BY_NAME['Craft a bronze wrench']
+    BUBBLE_BERRIES = RECIPES_BY_NAME['Make bubble berries']
     CARP = RECIPES_BY_NAME['Fry a carp']
     CHOCOLATE_MILK = RECIPES_BY_NAME['Mix chocolate milk']
     COMFY_FISHING_CHAIR = RECIPES_BY_NAME['Craft comfy fishing chair']

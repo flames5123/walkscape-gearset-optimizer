@@ -403,6 +403,15 @@ def filter_items_by_stats(
     filtered = []
     
     for item in items:
+        # Keep items carrying activity-gated stats: their bonus may apply only
+        # while doing a specific activity (e.g. Greenwood hacker's -10 steps at
+        # thicket_clearing), so they look statless here but matter when the
+        # optimizer scores them for that activity. Don't prune them.
+        _g = getattr(item, 'gated_stats', None)
+        if isinstance(_g, dict) and _g.get('activity'):
+            filtered.append(item)
+            continue
+
         stats = item.get_stats_for_skill(skill, location=location, character=character)
         
         if not stats:
@@ -1041,11 +1050,15 @@ def meets_activity_requirements(gearset_dict: dict, activity, character, input_i
         if required_count <= 0:
             continue
         
-        # Count items with this keyword
+        # Count items with this keyword. An item's effective keywords include
+        # any it COUNTS AS (e.g. Bubble berries counts as diving gear underwater).
         count = sum(
             1 for item in items
-            if hasattr(item, "keywords") and
-            any(keyword.lower() in kw.lower() for kw in item.keywords)
+            if any(
+                keyword.lower() in kw.lower()
+                for kw in (list(getattr(item, "keywords", None) or [])
+                           + list(getattr(item, "counts_as_keywords", None) or []))
+            )
         )
         
         # Input item (e.g. arrows) can satisfy keyword requirements

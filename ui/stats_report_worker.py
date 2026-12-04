@@ -27,12 +27,20 @@ import argparse
 import signal
 import threading
 import traceback
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import List, Optional, Dict, Any
 
 # Add parent directory to path so we can import util.*
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from util.optimizer_lock import (
+    OPTIMIZER_LOCK as _OPTIMIZER_LOCK,
+    ACTIVITY_OPT_ATTRS as _ACTIVITY_OPT_ATTRS,
+    CRAFT_OPT_ATTRS as _CRAFT_OPT_ATTRS,
+    locked_optimizer_globals as _locked_optimizer_globals,
+)
 
 # ============================================================================
 # CONFIGURATION
@@ -77,7 +85,10 @@ DB_WRITE_RETRY_DELAY = 1.0            # Seconds between retries
 # Long-term fix is to refactor optimize_activity_gearsets to take the
 # config as parameters instead of module globals — out of scope for
 # this CR.
-_OPTIMIZER_LOCK = threading.Lock()
+# _OPTIMIZER_LOCK, _ACTIVITY_OPT_ATTRS, _CRAFT_OPT_ATTRS, and
+# _locked_optimizer_globals are imported from util.optimizer_lock above so
+# lightweight callers (e.g. ui.optimize_worker) can share the lock without
+# importing stats_report_worker.
 
 # Run-scoped MITM frontier cache for recipe-chest exact solves. The tool/gear/
 # ring Pareto frontiers depend only on (character, skill, location, reqs, pools)
@@ -240,9 +251,9 @@ def _reapply_character_thread_local_globals(character):
     _tsl = getattr(character, '_total_skill_level', None)
     if _tsl is not None:
         _wg.set_total_skill_level(_tsl)
-    _cs = getattr(character, 'custom_stats', None)
-    if _cs is not None:
-        _wg.set_custom_stats(_cs)
+    # Always write custom_stats (even when None) so a reused thread never
+    # inherits a prior user's toggles.
+    _wg.set_custom_stats(getattr(character, 'custom_stats', None))
     # Prefer the raw export list length (matches character_export_util) so
     # brand-new/unknown collectibles still count; fall back to the parsed list.
     _cr = getattr(character, '_collectibles_raw', None)
@@ -250,6 +261,9 @@ def _reapply_character_thread_local_globals(character):
         _cr = getattr(character, 'collectibles', None)
     if _cr is not None:
         _wg.set_total_collectibles(len(_cr))
+    _tw = getattr(character, '_total_wealth', None)
+    if _tw is not None:
+        _wg.set_total_wealth(_tw)
 
 
 def _reset_stale_memo():
@@ -413,11 +427,19 @@ def _activity_first_accessible_location(activity):
     helper fixes that without changing how single-location activities
     are handled.
     """
+    return first_accessible_location(
+        activity,
+        globals().get('_UNLOCKED_REGIONS'),
+        globals().get('_LOCKED_LOCATIONS') or set(),
+    )
+
+
+def first_accessible_location(activity, unlocked, locked):
+    """`_activity_first_accessible_location` for explicit region access, as
+    returned by `compute_region_access` / `region_access_from_config`."""
     locs = getattr(activity, "locations", None) or []
     if not locs:
         return None
-    unlocked = globals().get('_UNLOCKED_REGIONS')
-    locked = globals().get('_LOCKED_LOCATIONS') or set()
     if unlocked is None:
         # Fallback when precompute failed — preserve old behavior
         return locs[0]
@@ -445,11 +467,18 @@ def _activity_accessible_locations(activity):
     failed) returns the single fallback `[locations[0]]` to preserve prior
     single-location behavior exactly.
     """
+    return accessible_locations(
+        activity,
+        globals().get('_UNLOCKED_REGIONS'),
+        globals().get('_LOCKED_LOCATIONS') or set(),
+    )
+
+
+def accessible_locations(activity, unlocked, locked):
+    """`_activity_accessible_locations` for explicit region access."""
     locs = getattr(activity, "locations", None) or []
     if not locs:
         return []
-    unlocked = globals().get('_UNLOCKED_REGIONS')
-    locked = globals().get('_LOCKED_LOCATIONS') or set()
     if unlocked is None:
         return [locs[0]]
     out = []
@@ -1677,7 +1706,7 @@ def build_target_items_jobs(run_id: str, session_uuid: str, character,
                     st = it.get_stats_for_skill(skill, location=loc_obj, character=character)
                 except Exception:
                     st = None
-                if not isinstance(st, dict):
+                if not isinstance(st, Mapping):
                     continue
                 for cat, key in _TI_IFC_STAT.items():
                     val = st.get(key)
@@ -2707,7 +2736,7 @@ def run_optimizer_for_job(job: ReportJob, character,
     # Lock is held only for the global-mutating + optimizer + final-
     # metrics window. Everything after (DB writes, log writes, metric
     # extraction from local final_metrics) runs lock-free.
-    with _OPTIMIZER_LOCK:
+    with _locked_optimizer_globals(optimize_activity_gearsets, _ACTIVITY_OPT_ATTRS):
         # Configure optimizer for this job's category.
         # Full deep local search: greedy + 1-swap + 2-swap + 4-swap, 100 iterations.
         # On Pi hardware this is ~20-40s per activity — that's correct, not a bug.
@@ -4487,7 +4516,7 @@ def run_recipe_optimizer_for_job(job: ReportJob, character,
     # time across all 4 worker threads. That's correct, and the perf
     # cost is small because CPython's GIL was already serializing the
     # pure-Python heavy lifting anyway.
-    with _OPTIMIZER_LOCK:
+    with _locked_optimizer_globals(optimize_craft_gearsets, _CRAFT_OPT_ATTRS):
         # Configure crafting optimizer
         optimize_craft_gearsets.RECIPE = recipe
         optimize_craft_gearsets.SERVICE = service
@@ -6357,7 +6386,16 @@ def compute_region_access(session_uuid, db_path=None):
     try:
         from ui.database import DatabaseManager as _DB
         _session = _DB(db_path).get_session(session_uuid) or {}
-        _cc = _session.get('character_config') or {}
+    except Exception as e:
+        print(f'[stats_report_worker] compute_region_access failed: {e}')
+        return None, set()
+    return region_access_from_config(_session.get('character_config') or {})
+
+
+def region_access_from_config(character_config):
+    """`compute_region_access` for an already-loaded character config."""
+    try:
+        _cc = character_config or {}
         if isinstance(_cc, str):
             _cc = json.loads(_cc)
         from optimize_travel_gearsets import detect_unlocked_regions, detect_locked_locations
@@ -6653,7 +6691,7 @@ def generate_missing_target_items_rows(session_uuid: str, db_path: str,
         _cmo_op = str(_uic.get('consumable_min_owned_operator', 'lt') or 'lt').lower()
         if _cmo_op not in ('lt', 'lte'):
             _cmo_op = 'lt'
-        globals()['_USE_HIDDEN_CONSUMABLES'] = bool(_uic.get('consumable_use_hidden', False))
+        _use_hidden_cons = bool(_uic.get('consumable_use_hidden', False))
         pet_items_pool = (_build_pet_items(session_uuid, db_path, _use_pet_ability)
                           if _inc_pets else [])
         consumable_items_pool = _collect_owned_consumables(
@@ -6690,10 +6728,16 @@ def generate_missing_target_items_rows(session_uuid: str, db_path: str,
                         'gearset_export': None, 'metrics_json': _ti_extras,
                     }
                 else:
-                    _opt = run_optimizer_for_job(
-                        job, character, pet_items_pool=pet_items_pool,
-                        consumable_items_pool=consumable_items_pool,
-                        hidden_items=hidden_items)
+                    with _OPTIMIZER_LOCK:
+                        _prev_uhc = globals().get('_USE_HIDDEN_CONSUMABLES', False)
+                        globals()['_USE_HIDDEN_CONSUMABLES'] = _use_hidden_cons
+                        try:
+                            _opt = run_optimizer_for_job(
+                                job, character, pet_items_pool=pet_items_pool,
+                                consumable_items_pool=consumable_items_pool,
+                                hidden_items=hidden_items)
+                        finally:
+                            globals()['_USE_HIDDEN_CONSUMABLES'] = _prev_uhc
                     _omj = _opt.get('metrics_json')
                     _omj = {**_ti_extras, **_omj} if isinstance(_omj, dict) else _ti_extras
                     _om = _opt.get('metric_value')

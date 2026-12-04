@@ -745,10 +745,21 @@ class TreeNodeCard extends Component {
             // it the node showed a big FMF with no visible cause and no way to
             // turn it off. Mirrors the settings-panel "Use pet abilities" box.
             mode = 'global';
-            const gs = store.get('ui.crafting_tree.global_settings') || {};
-            checked = gs.use_pet_ability !== undefined
-                ? !!gs.use_pet_ability
-                : !!(window.isUsePetAbilityEnabled && window.isUsePetAbilityEnabled());
+            // Prefer the optimizer's per-node decision: the FC/exact solve now
+            // stores optimized_pet.useAbility = whether it actually used this
+            // pet's ability for THIS node (ability applicable to the node's
+            // skill AND the setting on). So an FC-opened tree shows the box
+            // checked only when the solve used the ability — not merely because
+            // the sticky global flag was on. Falls back to the global flag when
+            // the pet carries no explicit decision (older data / non-FC opens).
+            if (nodePet && nodePet.useAbility !== undefined) {
+                checked = !!nodePet.useAbility;
+            } else {
+                const gs = store.get('ui.crafting_tree.global_settings') || {};
+                checked = gs.use_pet_ability !== undefined
+                    ? !!gs.use_pet_ability
+                    : !!(window.isUsePetAbilityEnabled && window.isUsePetAbilityEnabled());
+            }
         }
         this._treeAbilityToggleMode = mode;
         this._treeAbilityPopoverHtml = this._buildTreeAbilityPopoverHtml(ability);
@@ -966,6 +977,14 @@ class TreeNodeCard extends Component {
                     variant: isObj ? info.variant : undefined,
                     max_level: isObj ? info.max_level : undefined,
                     type: (fullItem && fullItem.type) || (isObj && info.type) || undefined,
+                    // Carry the optimizer's per-pet ability decision through the
+                    // slot rebuild so the "Use ability" checkbox reflects it (the
+                    // solve sets optimized_pet.useAbility; without this the field
+                    // was dropped here and the box fell back to the sticky global
+                    // flag — e.g. the Pixie stayed checked though its find-
+                    // collectibles ability is inert for a craft).
+                    useAbility: (isObj && info.useAbility !== undefined)
+                        ? info.useAbility : undefined,
                 };
             }
         } catch (_) { /* non-fatal — overlay is best-effort */ }
@@ -1573,12 +1592,19 @@ class TreeNodeCard extends Component {
                         // of this (non-root) node's demand, show a
                         // "N total, M owned" note next to the reduced ×qty so
                         // the user sees why the number dropped. Root is never
-                        // reduced, so it never shows the note.
+                        // reduced, so it never shows the note. GATED on the
+                        // "Use banked materials" (use_owned_quantities) setting:
+                        // when it's OFF the tree plans from scratch and does NOT
+                        // deduct owned, so a "M owned" note is misleading (the
+                        // ×qty is the full amount). The node may still carry
+                        // owned_quantity from the import, so check the flag, not
+                        // just the count. Default ON (!== false).
+                        const _useBanked = (this.props.globalSettings || {}).use_owned_quantities !== false;
                         const ownedQty = Number(node.owned_quantity || 0);
                         const totalQty = (node.total_quantity != null)
                             ? node.total_quantity : eff;
                         let ownedNote = '';
-                        if (!isRootChip && ownedQty > 0
+                        if (_useBanked && !isRootChip && ownedQty > 0
                                 && totalQty != null && totalQty !== Infinity) {
                             const totalStr = Math.round(Math.ceil(totalQty)).toLocaleString();
                             const ownedStr = Math.round(ownedQty).toLocaleString();
@@ -2356,6 +2382,9 @@ class TreeNodeCard extends Component {
             e.stopPropagation();
             const nodeId = $(this).data('node-id');
             if (!nodeId) return;
+            if (!confirm('Reset this node? This unequips all its gear and clears every lock on it. The rest of the tree is not affected.')) {
+                return;
+            }
             if (typeof self.props.onTreeNodeReset === 'function') {
                 self.props.onTreeNodeReset(nodeId);
             }
@@ -2702,6 +2731,11 @@ class TreeNodeCard extends Component {
                         // or showing every owned pet/consumable). Bug 9ce474f8.
                         skill: _treeNodeSkill,
                         sourceType: _treeNodeSourceType,
+                        // The node's OWN displayed total steps, so the popup can
+                        // anchor each alternative's step value to it instead of
+                        // the optimizer's inflated per-slot craft-cost score
+                        // (which read e.g. 2.4M for a ~380K craft).
+                        nodeDisplaySteps: Number(targetNode?.metrics?.total_steps),
                         // The tree node's effective location (worker-resolved
                         // or user-pinned), expanded to its region tags so
                         // region-scoped gear (Quickdraw map's per-realm WE/DA,

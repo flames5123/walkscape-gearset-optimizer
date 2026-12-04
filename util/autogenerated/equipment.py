@@ -179,27 +179,33 @@ class Item:
     """All equipment items"""
 
     @classmethod
-    def by_uuid(cls, uuid: str, quality: str = None):
+    def by_uuid(cls, uuid: str, quality: str = None, achievement_points: Optional[int] = None):
         """Look up item by UUID and optional quality"""
-        if not hasattr(cls, "_uuid_map"):
-            cls._uuid_map = {}
+        uuid_map = getattr(cls, "_uuid_map", None)
+        if uuid_map is None:
+            built = {}
             for attr_name in dir(cls):
                 if attr_name.startswith("_"):
                     continue
                 attr = getattr(cls, attr_name)
                 if isinstance(attr, (ItemInstance, CraftedItem, AchievementItem)):
-                    cls._uuid_map[attr.uuid] = (attr_name, attr)
-        if uuid not in cls._uuid_map:
+                    built[attr.uuid] = (attr_name, attr)
+            cls._uuid_map = built
+            uuid_map = built
+        if uuid not in uuid_map:
             return None
-        attr_name, item = cls._uuid_map[uuid]
+        attr_name, item = uuid_map[uuid]
         if isinstance(item, CraftedItem) and quality:
             quality_map = {"common": "NORMAL", "uncommon": "GOOD", "rare": "GREAT",
                           "epic": "EXCELLENT", "legendary": "PERFECT", "ethereal": "ETERNAL"}
             quality_attr = quality_map.get(quality.lower(), "NORMAL")
             return getattr(item, quality_attr)
         if isinstance(item, AchievementItem):
-            import util.walkscape_globals
-            ap = int(util.walkscape_globals.ACHIEVEMENT_POINTS)
+            if achievement_points is not None:
+                ap = int(achievement_points)
+            else:
+                import util.walkscape_globals
+                ap = int(util.walkscape_globals.ACHIEVEMENT_POINTS)
             return item[ap]
         return item
 
@@ -2785,6 +2791,19 @@ class Item:
         requirements=[]
     )
 
+    GREENWOOD_HACKER = ItemInstance(
+        name='Greenwood hacker',
+        uuid='a0bb5d59-465a-43e0-af80-342ed61d28ec',
+        stats={'global': {'gdte': {'work_efficiency': 8.0}}},
+        slot='tools',
+        keywords=['Faction Reward', 'Regional', 'Trellin'],
+        value=0,
+        rarity='epic',
+        location_reqs=[],
+        gated_stats={'activity': {'thicket_clearing': {'global': {'global': {'steps_add': -10.0}}}}},
+        requirements=[{'type': 'character_level', 'level': 40}]
+    )
+
     GRIPPY_GLOVES = ItemInstance(
         name='Grippy gloves',
         uuid='item-grippy_gloves-f2095946-3e35-420d-a1a0-ae32770e7e69',
@@ -5220,11 +5239,11 @@ class Item:
     SHELL_SNATCHER = ItemInstance(
         name='Shell snatcher',
         uuid='item-shell_snatcher-05e4387c-1bdc-446c-bf35-b4efce67997f',
-        stats={'foraging': {'global': {'work_efficiency': 12.0, 'chest_finding': 15.0, 'fine_material_finding': 15.0}}, 'global': {'global': {'ItemFindingCategory.SEA_SHELLS': 5.0}}},
+        stats={'foraging': {'syrenthia': {'work_efficiency': 12.0, 'chest_finding': 15.0, 'fine_material_finding': 15.0}}, 'global': {'global': {'ItemFindingCategory.SEA_SHELLS': 5.0}}},
         slot='tools',
-        keywords=['Foraging'],
-        value=90,
-        rarity='legendary',
+        keywords=['Faction Reward', 'Regional', 'Foraging', 'Syrenthia'],
+        value=0,
+        rarity='epic',
         location_reqs=[],
         gated_stats={},
         requirements=[]
@@ -6218,11 +6237,11 @@ class Item:
     TENTACLE_CROWN = ItemInstance(
         name='Tentacle crown',
         uuid='item-tentacle_crown-b6af228b-c8f5-4c99-8b0c-207360cdf776',
-        stats={'global': {'underwater': {'chest_finding': 30.0, 'fine_material_finding': 40.0}}},
+        stats={'global': {'syrenthia': {'chest_finding': 30.0, 'fine_material_finding': 40.0}}},
         slot='head',
-        keywords=['Expert Diving Gear', 'Advanced Diving Gear', 'Diving Gear', 'Aquatic'],
-        value=100,
-        rarity='legendary',
+        keywords=['Expert Diving Gear', 'Advanced Diving Gear', 'Diving Gear', 'Aquatic', 'Faction Reward', 'Regional', 'Syrenthia'],
+        value=0,
+        rarity='epic',
         location_reqs=[],
         gated_stats={},
         requirements=[]

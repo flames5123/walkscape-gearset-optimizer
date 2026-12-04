@@ -897,8 +897,8 @@ ACHIEVEMENTS = {
         'difficulty': 'easy',
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/treasure_hunter.png',
-        'cardBackImage': 'assets/achievements/card_backs/brown_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardBackImage': 'assets/achievements/card_backs/yellow_easy.png',
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
     },
     'trench_explorer': {
         'id': 'trench_explorer',

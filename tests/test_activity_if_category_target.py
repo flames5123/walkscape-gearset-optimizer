@@ -392,9 +392,9 @@ def test_chest_shell_values_includes_coral_sunken_syrenthia():
     known shell-bearing chests must appear with linear-expectation
     values (4 rolls × chance × avg_qty × 1.09 fine factor)."""
     from util.shell_value import CHEST_SHELL_VALUES
-    # Coral chest: 4 × 0.27143 × 9 × 1.09 ≈ 10.65
+    # Coral chest: 4 × 0.265714 × 9 × 1.09 ≈ 10.43
     assert 'Container.CORAL_CHEST' in CHEST_SHELL_VALUES
-    assert abs(CHEST_SHELL_VALUES['Container.CORAL_CHEST'] - 10.65) < 0.05
+    assert abs(CHEST_SHELL_VALUES['Container.CORAL_CHEST'] - 10.43) < 0.05
     # Sunken chest: 4 × 0.10172 × 4 × 1.09 ≈ 1.77
     assert 'Container.SUNKEN_CHEST' in CHEST_SHELL_VALUES
     assert abs(CHEST_SHELL_VALUES['Container.SUNKEN_CHEST'] - 1.77) < 0.02

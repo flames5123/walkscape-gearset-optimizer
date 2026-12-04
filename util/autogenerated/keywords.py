@@ -142,6 +142,14 @@ KEYWORDS = {
             'search'
         ]
     },
+    'blueprint': {
+        'id': 'blueprint',
+        'name': 'Blueprint',
+        'bannedKeywords': [],
+        'requirementText': 'Requires something <object id="blueprint" />.',
+        'types': [],
+        'icon': 'assets/icons/keywords/blueprint.png'
+    },
     'bug_catching_net': {
         'id': 'bug_catching_net',
         'name': 'Bug catching net',

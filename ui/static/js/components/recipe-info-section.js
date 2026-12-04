@@ -1625,6 +1625,47 @@ class RecipeInfoSection extends Component {
         `;
     }
 
+    /**
+     * Render visibility requirements (e.g. a blueprint that unlocks this recipe).
+     * Shown as a red/green tile like the material requirements: green when the
+     * character owns it (here: has the source faction reputation), red otherwise.
+     * Clicking it reveals the source (e.g. "Syrenthia reputation 150").
+     */
+    renderVisibilityRequirements() {
+        const vreqs = (this.recipe && this.recipe.visibility_requirements) || [];
+        if (!vreqs.length) return '';
+        const rep = (store.state.character && store.state.character.reputation) || {};
+        let tiles = '';
+        for (const vr of vreqs) {
+            const owned = vr.source_faction
+                ? (Number(rep[vr.source_faction] || 0) >= Number(vr.source_reputation || 0))
+                : false;
+            const haveClass = owned ? 'material-have-enough' : 'material-have-not-enough';
+            const icon = vr.icon_path || '';
+            const name = vr.item_name || 'Blueprint';
+            const src = vr.source_text || '';
+            tiles += `
+                <div class="material-item blueprint-req-item ${haveClass}"
+                     style="cursor:pointer;"
+                     data-blueprint-source="${this._escapeHtml(src)}"
+                     data-blueprint-name="${this._escapeHtml(name)}"
+                     data-bp-faction="${this._escapeHtml(vr.source_faction_display || '')}"
+                     data-bp-tier="${this._escapeHtml(vr.source_tier_title || '')}"
+                     data-bp-rep="${this._escapeHtml(String(vr.source_reputation ?? ''))}"
+                     title="${this._escapeHtml(name)} — ${owned ? 'unlocked' : 'locked'}">
+                    <img src="${icon}" alt="${this._escapeHtml(name)}" class="material-icon" />
+                </div>`;
+        }
+        return `
+            <div class="recipe-section">
+                <div class="section-header">BLUEPRINT REQUIRED</div>
+                <div class="materials-list">
+                    <div class="materials-grid">${tiles}</div>
+                    <div class="blueprint-source-dropdown" style="display: none;"></div>
+                </div>
+            </div>`;
+    }
+
     renderStatsSection() {
         const stats = this.calculateCurrentStats();
         if (!stats) {
@@ -2609,6 +2650,7 @@ class RecipeInfoSection extends Component {
             const contentHtml = `
                 ${this.renderFineCheckbox()}
                 ${this.renderMaterialsSection()}
+                ${this.renderVisibilityRequirements()}
                 ${this.renderStatsSection()}
                 ${servicesHtml}
                 ${locationsHtml}
@@ -2841,6 +2883,42 @@ class RecipeInfoSection extends Component {
         });
 
         // Material item click - toggle sources dropdown with page-slide animation
+        // Blueprint requirement tile — toggle its source line (e.g. where the
+        // blueprint is obtained: "Syrenthia reputation 150").
+        this.$element.on('click', '.blueprint-req-item', (e) => {
+            e.stopPropagation();
+            const $item = $(e.currentTarget);
+            const $dd = $item.closest('.materials-list').find('.blueprint-source-dropdown');
+            // Render the blueprint's source in the SAME style as the material
+            // source dropdown: a "Faction reputation" group via the shared
+            // reward-source renderer (matches the owned-items Sources panel —
+            // "Syrenthia — Master of the Ocean / 150 reputation").
+            const faction = $item.data('bp-faction') || '';
+            const tier = $item.data('bp-tier') || '';
+            const repRaw = $item.data('bp-rep');
+            const rep = (repRaw !== undefined && repRaw !== '') ? Number(repRaw) : null;
+            let inner = '';
+            if (faction) {
+                inner = rewardSourceGroupsHtml([{
+                    type: 'faction_reward',
+                    faction: faction,
+                    tier_title: tier,
+                    reputation: rep,
+                }]);
+            }
+            if (!inner) {
+                const name = $item.data('blueprint-name') || 'Blueprint';
+                const src = $item.data('blueprint-source') || '';
+                inner = `<div class="source-empty">${src ? `${name} — source: ${src}` : `${name} — source unknown`}</div>`;
+            }
+            const html = `<div class="source-dropdown-list">${inner}</div>`;
+            if ($dd.is(':visible')) {
+                $dd.slideUp(120);
+            } else {
+                $dd.html(html).slideDown(120);
+            }
+        });
+
         this.$element.on('click', '.material-item-clickable', (e) => {
             e.stopPropagation();
             const $item = $(e.currentTarget);

@@ -48,11 +48,12 @@ def client(tmp_path, monkeypatch):
 
 
 # Endpoints that should all be cacheable by DATA_VERSION (no per-session content).
+# Note: /api/activities weights level-based drop rates by the caller's session
+# skills, so it is tested separately below for private + skill-hashed ETag.
 STATIC_ENDPOINTS = [
     ("/api/items", "items"),
     ("/api/catalog", "catalog"),
     ("/api/skills", "skills"),
-    ("/api/activities", "activities"),
     ("/api/locations", "locations"),
     ("/api/recipes", "recipes"),
     ("/api/services", "services"),
@@ -119,4 +120,46 @@ def test_endpoint_no_if_none_match_returns_full(client, endpoint, _etag_prefix):
     """Sanity: a request with no If-None-Match header always returns 200."""
     r = client.get(endpoint)
     assert r.status_code == 200
-    assert r.json()  # truthy
+    assert r.json()
+
+
+def test_activities_private_cache_and_skill_hashed_etag(client):
+    """/api/activities personalizes level-based drop rates using session skills,
+    so it MUST be cached `private` (never `public`) with an ETag that changes
+    when the session's skills change."""
+    from ui import app as app_module
+
+    r1 = client.get("/api/activities")
+    assert r1.status_code == 200
+    etag1 = r1.headers.get("ETag", "")
+    cc = r1.headers.get("Cache-Control", "")
+    assert etag1.startswith('"activities-') and etag1.endswith('"')
+    assert "private" in cc and "public" not in cc
+    assert "must-revalidate" in cc
+    assert "Cookie" in r1.headers.get("Vary", "")
+
+    # Unchanged skills → 304
+    r2 = client.get("/api/activities", headers={"If-None-Match": etag1})
+    assert r2.status_code == 304
+    assert r2.headers.get("ETag") == etag1
+    assert "private" in r2.headers.get("Cache-Control", "")
+
+    # Update this session's skills → ETag changes, matching old ETag gets 200
+    sid = r1.cookies.get("session_uuid")
+    assert sid
+    db = app_module.get_db()
+    db.create_session(sid)
+    db.update_character_config(
+        sid,
+        {"name": "Skilled", "skills": {"mining": 99, "fishing": 99}},
+    )
+    r3 = client.get("/api/activities", headers={"If-None-Match": etag1})
+    assert r3.status_code == 200
+    etag3 = r3.headers.get("ETag", "")
+    assert etag3 != etag1
+    assert etag3.startswith('"activities-')
+
+    # Matching new ETag → 304
+    r4 = client.get("/api/activities", headers={"If-None-Match": etag3})
+    assert r4.status_code == 304
+    assert r4.headers.get("ETag") == etag3  # truthy

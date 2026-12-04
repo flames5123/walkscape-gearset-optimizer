@@ -635,7 +635,30 @@ def optimize_crafting_tree(
                     and _equipped_pet_cfg.get("itemId")
                     else ''
                 )
-                cache_key = (node_source_type, node_recipe_id or node_activity_id, node_location or '', node_service_id or '', _locked_key, _include_pets_for_cache, _include_consumables_for_cache, node_chest_target or '', _use_ability_pet_key, _use_pet_ability_for_cache)
+                # Consumable sub-options: the crafting-tree settings panel stores
+                # Include fine / Ignore ≤N owned / Use hidden in global_settings;
+                # fall back to ui_config (settings-modal consumable options). These
+                # ride the request top-level below (so optimize_worker's _get/
+                # consumable_use_hidden_flag pick them up) and join the cache key so
+                # toggling one recomputes the node instead of returning a stale set.
+                def _cons_opt(key, default):
+                    if key in global_settings:
+                        return global_settings[key]
+                    return ui_config.get(key, default)
+                _cons_fine = _cons_opt("include_fine_consumables", True) is not False
+                _cons_min_en = _cons_opt("consumable_min_owned_enabled", False) is True
+                try:
+                    _cons_min = int(_cons_opt("consumable_min_owned", 5))
+                except (TypeError, ValueError):
+                    _cons_min = 5
+                _cons_min_op = str(_cons_opt("consumable_min_owned_operator", "lt") or "lt").lower()
+                _cons_use_hidden = _cons_opt("consumable_use_hidden", False) is True
+                # Only part of the cache identity when consumables are actually on.
+                _cons_opts_key = (
+                    (_cons_fine, _cons_min_en, _cons_min, _cons_min_op, _cons_use_hidden)
+                    if _include_consumables_for_cache else ()
+                )
+                cache_key = (node_source_type, node_recipe_id or node_activity_id, node_location or '', node_service_id or '', _locked_key, _include_pets_for_cache, _include_consumables_for_cache, node_chest_target or '', _use_ability_pet_key, _use_pet_ability_for_cache, _cons_opts_key)
                 if cache_key in _optimization_cache:
                     cached = _optimization_cache[cache_key]
                     node["gear_config"]["optimized_export"] = cached.get("gearset_export")
@@ -772,6 +795,14 @@ def optimize_crafting_tree(
                     # effect on tree optimization.
                     "include_consumables": _include_consumables_for_cache,
                     "include_pets": _include_pets_for_cache,
+                    # Consumable sub-options from the tree settings panel
+                    # (top-level so optimize_worker's _get + consumable_use_hidden_flag
+                    # read them ahead of ui_config). Default-preserving.
+                    "include_fine_consumables": _cons_fine,
+                    "consumable_min_owned_enabled": _cons_min_en,
+                    "consumable_min_owned": _cons_min,
+                    "consumable_min_owned_operator": _cons_min_op,
+                    "consumable_use_hidden": _cons_use_hidden,
                     # "Use pet abilities" global setting (default True): the
                     # optimizer merges each candidate pet's active ability stats
                     # onto the pet when on. optimize_worker reads this via

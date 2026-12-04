@@ -83,7 +83,7 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
 
         # Discover ItemFindingCategory.* axes that actually appear on owned gear
         # for this skill/location (named find axes are always candidates).
-        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location)
+        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location, activity)
 
         C0 = coins_step({})
         self._C0 = C0

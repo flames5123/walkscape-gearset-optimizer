@@ -38,12 +38,29 @@ _CATEGORY_DIRS = {
     'container': 'containers',
     'currency': 'currencies',
     'egg': 'pet_eggs',
+    'blueprint': 'blueprints',
 }
 _BATCH = 100
+
+# Misc one-off icons pulled from the tools API by their raw asset path (not
+# tied to an item/ability/location row). Each entry is (api_icon_path,
+# dest_svg_relative_to_repo_root). Add UI-chip icons sourced from game art here.
+_MISC_API_ICONS = [
+    # Spoiler-protection chip: a closed-eye face art, converted to a UI icon.
+    ('assets/pfp/human_a/eyes/eyes_2.png', 'assets/icons/ui/spoiler_protection.svg'),
+]
 
 
 def _repo_root() -> Path:
     return Path(__file__).resolve().parent.parent.parent
+
+
+def _collect_misc_api_icons(root: Path, rescrape: bool,
+                            to_fetch: Dict[str, List[Path]]) -> int:
+    n = 0
+    for icon, dest_rel in _MISC_API_ICONS:
+        n += _add_dest(to_fetch, icon, root / dest_rel, rescrape)
+    return n
 
 
 def _category_dir(detail: Dict[str, Any]) -> Optional[str]:
@@ -253,8 +270,9 @@ def run(client: ToolsAPIClient, *, use_cache: bool = True, rescrape: bool = Fals
     nl = _collect_location_icons(root, rescrape, to_fetch)
     nv = _collect_activity_icons(root, rescrape, to_fetch)
     npet = _collect_pet_icons(root, rescrape, to_fetch)
+    nm = _collect_misc_api_icons(root, rescrape, to_fetch)
     print(f'  [icons] to fetch: items={ni} abilities={na} locations={nl} '
-          f'activities={nv} pets={npet} ({len(to_fetch)} unique icon paths)')
+          f'activities={nv} pets={npet} misc={nm} ({len(to_fetch)} unique icon paths)')
     if not to_fetch:
         return 0
     written = _batch_convert(client, to_fetch)

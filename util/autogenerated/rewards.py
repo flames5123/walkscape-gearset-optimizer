@@ -1223,6 +1223,33 @@ REWARDS = {
             }
         ]
     },
+    'reward_progress-syrenthia_lvl_10': {
+        'id': 'reward_progress-syrenthia_lvl_10',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_syrenthia',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 10
+            },
+            {
+                'type': 'item',
+                'id': 'bubble_berries_blueprint',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 1
+            },
+            {
+                'type': 'item',
+                'id': 'bubble_berries',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 5
+            }
+        ]
+    },
     'reward_progress-syrenthia_lvl_2': {
         'id': 'reward_progress-syrenthia_lvl_2',
         'keywords': [],
@@ -1321,6 +1348,114 @@ REWARDS = {
             }
         ]
     },
+    'reward_progress-syrenthia_lvl_6': {
+        'id': 'reward_progress-syrenthia_lvl_6',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_syrenthia',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 6
+            },
+            {
+                'type': 'item',
+                'id': 'salty_hops',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 3
+            },
+            {
+                'type': 'item',
+                'id': 'saltrum',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 3
+            }
+        ]
+    },
+    'reward_progress-syrenthia_lvl_7': {
+        'id': 'reward_progress-syrenthia_lvl_7',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_syrenthia',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 7
+            },
+            {
+                'type': 'item',
+                'id': 'coral_bait',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 3
+            },
+            {
+                'type': 'item',
+                'id': 'shell_snatcher',
+                'quality': 'epic',
+                'tag': None,
+                'quantity': 1
+            }
+        ]
+    },
+    'reward_progress-syrenthia_lvl_8': {
+        'id': 'reward_progress-syrenthia_lvl_8',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_syrenthia',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 8
+            },
+            {
+                'type': 'item',
+                'id': 'coral_bait',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 3
+            }
+        ]
+    },
+    'reward_progress-syrenthia_lvl_9': {
+        'id': 'reward_progress-syrenthia_lvl_9',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_syrenthia',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 9
+            },
+            {
+                'type': 'item',
+                'id': 'underwater_salad',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 5
+            },
+            {
+                'type': 'item',
+                'id': 'kelp_rolls',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 5
+            },
+            {
+                'type': 'item',
+                'id': 'tentacle_crown',
+                'quality': 'epic',
+                'tag': 'none',
+                'quantity': 1
+            }
+        ]
+    },
     'reward_progress-trellin_lvl_1': {
         'id': 'reward_progress-trellin_lvl_1',
         'keywords': [],
@@ -1339,6 +1474,26 @@ REWARDS = {
                 'quality': 'common',
                 'tag': None,
                 'quantity': 3
+            }
+        ]
+    },
+    'reward_progress-trellin_lvl_10': {
+        'id': 'reward_progress-trellin_lvl_10',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_trellin',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 10
+            },
+            {
+                'type': 'item',
+                'id': 'trellin_logging_badge',
+                'quality': 'common',
+                'tag': None,
+                'quantity': 1
             }
         ]
     },
@@ -1451,6 +1606,121 @@ REWARDS = {
                 'quality': 'common',
                 'tag': None,
                 'quantity': 10
+            }
+        ]
+    },
+    'reward_progress-trellin_lvl_6': {
+        'id': 'reward_progress-trellin_lvl_6',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_trellin',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 6
+            },
+            {
+                'type': 'item',
+                'id': 'schnitzel',
+                'quality': 'common',
+                'tag': None,
+                'quantity': 1
+            },
+            {
+                'type': 'item',
+                'id': 'cooked_swordfish',
+                'quality': 'common',
+                'tag': None,
+                'quantity': 10
+            }
+        ]
+    },
+    'reward_progress-trellin_lvl_7': {
+        'id': 'reward_progress-trellin_lvl_7',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_trellin',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 7
+            },
+            {
+                'type': 'item',
+                'id': 'schnitzel',
+                'quality': 'common',
+                'tag': None,
+                'quantity': 3
+            },
+            {
+                'type': 'item',
+                'id': 'schnitzel',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 1
+            }
+        ]
+    },
+    'reward_progress-trellin_lvl_8': {
+        'id': 'reward_progress-trellin_lvl_8',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_trellin',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 8
+            },
+            {
+                'type': 'item',
+                'id': 'salmon_pie',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 5
+            },
+            {
+                'type': 'item',
+                'id': 'woodcutting_memosphere',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 10
+            },
+            {
+                'type': 'item',
+                'id': 'greenwood_hacker',
+                'quality': 'epic',
+                'tag': 'none',
+                'quantity': 1
+            }
+        ]
+    },
+    'reward_progress-trellin_lvl_9': {
+        'id': 'reward_progress-trellin_lvl_9',
+        'type': 'factionReputation',
+        'rewardItems': [
+            {
+                'type': 'item',
+                'id': 'chest_of_trellin',
+                'quality': 'common',
+                'tag': 'none',
+                'quantity': 9
+            },
+            {
+                'type': 'item',
+                'id': 'spicy_moray',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 10
+            },
+            {
+                'type': 'item',
+                'id': 'circular_root_trinket',
+                'quality': 'common',
+                'tag': 'fine',
+                'quantity': 1
             }
         ]
     }

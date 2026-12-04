@@ -163,9 +163,16 @@ CRAFTED_CATEGORY_META = {
 
 CONSUMABLE_TRAVEL = 'Traveling'
 CONSUMABLE_GLOBAL = 'Global'
+CONSUMABLE_AQUATIC = 'Aquatic'
+CONSUMABLE_MEMOSPHERE = 'Memosphere'
 _CONSUMABLE_SPECIAL_META = {
     CONSUMABLE_TRAVEL: ('travel', 'Travel', 'text/sprite_20_icons/tools_maps.svg', '#00BCD4'),
     CONSUMABLE_GLOBAL: ('global', 'Global', 'text/sprite_20_icons/tools_global.svg', '#9aa4b2'),
+    # Non-skill consumable affinities (own tabs) use their keyword icon — mirrors
+    # the frontend SKILL_META. Without these the 'Aquatic' / 'Memosphere' chips
+    # in Steps-per-Recipe rendered with no icon (skill-icon fallback misses them).
+    CONSUMABLE_AQUATIC: ('aquatic', 'Aquatic', 'keywords/aquatic.svg', '#5BD1E6'),
+    CONSUMABLE_MEMOSPHERE: ('memosphere', 'Memosphere', 'keywords/memosphere.svg', '#C9A0DC'),
 }
 _SKILL_COLORS = {
     'agility': '#F05FBE', 'carpentry': '#F18C62', 'cooking': '#F0AD5F',
@@ -537,6 +544,16 @@ def _reset_ti_scope_index():
     _TI_FINE_SCOPE_INDEX = None
 
 
+def _is_gather_node(n) -> bool:
+    """A gather (activity) leaf, whether its source is PINNED (source_type
+    'activity') or AUTO-picked (source_type 'best' with underlying_source_type
+    'activity'). The 'best' case was previously missed, so an auto-sourced
+    gather leaf — the common case — never had its steps pinned or its stored
+    target-items gearset transplanted, and rendered BLANK. Mirrors the craft
+    predicate, which already reads (underlying_source_type or source_type)."""
+    return (n.get('underlying_source_type') or n.get('source_type')) == 'activity'
+
+
 def pin_gather_reuse(nodes, gather_reuse, use_fine: bool = False) -> int:
     """fc-preopt A — make FC's gather leaves SHOW the Fastest Target Items
     number instead of the crafting-tree's own gather formula (the two diverge:
@@ -558,7 +575,7 @@ def pin_gather_reuse(nodes, gather_reuse, use_fine: bool = False) -> int:
     fidx = _target_items_fine_scope_index()   # ref -> (group, fine_item_slug)
     pinned = 0
     for n in nodes:
-        if n.get('source_type') != 'activity':
+        if not _is_gather_node(n):
             continue
         ref = n.get('item_id')
         if not ref:
@@ -777,6 +794,12 @@ def _fc_settings(quality: str, use_fine: bool, ui_config: dict = None,
           # _record_cell masks as None -> blank cell (pine planks/toolboxes).
           # Force it OFF so total_steps is the true from-scratch cost.
           'use_owned_quantities': False,
+          # Dummy pass: after the craft solve, fill any EMPTY equip slot with
+          # the best owned global-stat item (item-find / XP / inventory, e.g. an
+          # off-hand buckler). Craft-neutral, so steps never change; an empty
+          # slot just throws the stat away. FC-only flag — the standalone
+          # crafting tree (shared exact driver) is unaffected.
+          '_fc_fill_empty_slots': True,
           'fast': bool(fast)}
     # fc-preopt A: carry the native target-items gather-steps map (set by
     # run_fastest_craft into ui_config) onto gs so _record_cell can pin gather
@@ -840,8 +863,34 @@ def _record_cell(nodes, gs, gd, session_data, with_details):
             'child_quantities': child_q,
             'subtree_scope_keys': subtree_scope_keys_for_tree(nodes),
             'node_services': _capture_node_services(nodes),
+            # THIS item's own craft slot alternatives (gear upgrades), captured
+            # from the solved ROOT node so the FC preview popup can read them
+            # straight from the item's stored cell (reused in any tree) instead
+            # of recomputing. Computed by the exact driver when the cell solve
+            # ran with compute_alternatives=True; None otherwise.
+            'slot_alternatives': _capture_root_slot_alternatives(nodes),
         }
     return total, detail
+
+
+def _capture_root_slot_alternatives(nodes):
+    """{alternatives, locked_alternatives, hidden_alternatives} from the solved
+    ROOT node's gear_config.slot_alternatives — THIS item's own craft gear
+    upgrades. None when the solve did not compute them (reuse/seed paths pass
+    compute_alternatives=False)."""
+    root = next((n for n in (nodes or []) if n.get('parent_id') in (None, '')), None)
+    if root is None:
+        return None
+    sa = (root.get('gear_config') or {}).get('slot_alternatives')
+    if not isinstance(sa, dict):
+        return None
+    # Only keep a non-empty wrapper so a bare {} doesn't masquerade as computed.
+    if not (sa.get('alternatives') or sa.get('locked_alternatives')
+            or sa.get('hidden_alternatives')):
+        return None
+    return {'alternatives': sa.get('alternatives') or {},
+            'locked_alternatives': sa.get('locked_alternatives') or {},
+            'hidden_alternatives': sa.get('hidden_alternatives') or {}}
 
 
 def _cell_degenerate(cell) -> bool:
@@ -1179,6 +1228,17 @@ def solve_item_all_qualities(output_ref: str, session_data: dict,
             except Exception:
                 pass
 
+        # The tail re-solve (optimize_root_only) reuses the base cell's solved
+        # gear and only re-optimizes the ROOT at the new quality. That is valid
+        # only while the root resolves to the SAME service/location as the base:
+        # a ring's location-conditional bonus (e.g. Fingersaw's +2% DR only at a
+        # GDTE location like Halfling Campgrounds) is wrong if the base solved at
+        # a different location (Vastalume underwater). When the tail quality's
+        # best service/location differs from the base's, the carried gear is for
+        # the wrong location, so full-solve that cell instead (the oracle).
+        _base_root = next((n for n in nodes if n.get('parent_id') in (None, '')), None) if nodes else None
+        _base_svc = (_base_root or {}).get('selected_service_id')
+        _base_loc = (_base_root or {}).get('selected_location_id')
         for quality in tail_qualities:
             if not _want(variant, quality):
                 continue
@@ -1191,6 +1251,18 @@ def solve_item_all_qualities(output_ref: str, session_data: dict,
                                           compute_alternatives=False,
                                           leaf_memo=leaf_memo) is not None:
                         cell = _record_cell(nodes, gs, gd, session_data, with_details)
+                        # Service/location changed vs the base -> the reused gear
+                        # is for the wrong location; re-solve this cell fully.
+                        _tr = next((n for n in nodes if n.get('parent_id') in (None, '')), None)
+                        if (cell is not None and not _cell_degenerate(cell)
+                                and ((_tr or {}).get('selected_service_id') != _base_svc
+                                     or (_tr or {}).get('selected_location_id') != _base_loc)):
+                            log(f"[fastest-craft] {output_ref} {variant}/{quality}: "
+                                f"best service changed vs base "
+                                f"({_base_svc}@{_base_loc} -> "
+                                f"{(_tr or {}).get('selected_service_id')}@"
+                                f"{(_tr or {}).get('selected_location_id')}); full re-solve")
+                            cell = _full(variant, quality)
                 except Exception as e:  # noqa: BLE001
                     log(f"[fastest-craft] root re-solve failed {output_ref} "
                         f"{variant}/{quality}, full solve instead: {e!r}")
@@ -1315,7 +1387,8 @@ def persist_fastest_craft(db, session_uuid, item_ref, details, owned_counts=None
                 material_offsets=offsets, needed_owned_counts=needed_owned,
                 subtree_scope_keys=d.get('subtree_scope_keys'),
                 base_dominance_bitmap=base_bitmap, base_scope=base_scope,
-                node_services=d.get('node_services'))
+                node_services=d.get('node_services'),
+                slot_alternatives=d.get('slot_alternatives'))
             written += 1
     return written
 
@@ -1405,9 +1478,15 @@ def build_preview_tree(output_ref: str, session_data: dict,
     gd = _load_game_data()
     nodes = build_crafting_tree(output_ref, gd, session_data or {})
     _force_auto(nodes)
+    _puc = ui_config or {}
     gs = {'target_quality': quality, 'use_fine': (variant == 'fine'),
-          'skip_shops': True, 'skip_chests': True, 'optimize_pets': False,
-          'optimize_consumables': False, 'target_quantity': 1,
+          'skip_shops': True, 'skip_chests': True,
+          # Honor the goals-report pet/consumable selection (threaded onto
+          # ui_config) so the preview's gear matches the grid. Default off.
+          'optimize_pets': bool(_puc.get('optimize_pets')),
+          'optimize_consumables': bool(_puc.get('optimize_consumables')),
+          'use_pet_ability': _puc.get('use_pet_ability', True),
+          'target_quantity': 1,
           'buffer_percentage': 0.0,
           # From-scratch preview (owned ignored) so the breakdown matches the
           # grid's from-scratch total and shows the full material requirement
@@ -1436,6 +1515,7 @@ def build_preview_tree(output_ref: str, session_data: dict,
             qty = float(n.get('effective_quantity')) if n.get('effective_quantity') is not None else None
         except (TypeError, ValueError):
             qty = None
+        gc = n.get('gear_config') or {}
         return {
             'item_ref': n.get('item_id'),
             'name': n.get('item_name'),
@@ -1443,6 +1523,12 @@ def build_preview_tree(output_ref: str, session_data: dict,
             'qty': qty,
             'steps_per_item': spi,
             'source_type': n.get('source_type'),
+            # Per-node gear so the preview's "Gear ▸" toggle can show the same
+            # mini gearset the report shows elsewhere. pet/consumable are kept
+            # separately (the export string can't carry them).
+            'gearset_export': gc.get('optimized_export'),
+            'optimized_pet': gc.get('optimized_pet'),
+            'optimized_consumable': gc.get('optimized_consumable'),
             'children': [_node(c) for c in by_parent.get(n.get('node_id'), [])],
         }
     return _node(root)
@@ -1534,6 +1620,24 @@ def preview_tree_from_stored(session_uuid: str, item_ref: str, variant: str,
         _cellcache[ref] = c
         return c
 
+    # Per-node loadout from the root cell's node_services (captured over the
+    # whole solved tree, keyed by item_ref) so the preview's "Gear" toggle can
+    # show each node's solved gear + pet + consumable. The root's gear is its
+    # base_gearset_export; descendants' gear is node_services[ref].gear_export.
+    _ns = row.get('node_services') or {}
+    # GATHER leaves aren't in node_services (the craft solve pins their STEPS,
+    # not their loadout), so fall back to the Fastest Target Items gearset +
+    # pet/consumable for any ref that maps to a target-items scope key — the
+    # same source the "Crafting tree" button's gather transplant uses.
+    _use_fine = (want_v == 'fine')
+    _gexp = {}
+    _gload = {}
+    try:
+        _gexp = _gather_gearset_export_map(db, session_uuid)
+        _gload = _gather_loadout_map(db, session_uuid)
+    except Exception:
+        _gexp, _gload = {}, {}
+
     def _emit(ref, qty, is_root, seen):
         steps = root_self if is_root else _num((offs.get(ref) or {}).get('cum'))
         children = []
@@ -1543,6 +1647,18 @@ def preview_tree_from_stored(session_uuid: str, item_ref: str, variant: str,
             cq = (cell.get('child_quantities') if cell else None) or {}
             for cref, cneeded in cq.items():
                 children.append(_emit(cref, _num(cneeded), False, seen))
+        _ld = _ns.get(ref) or {}
+        _gear = row.get('base_gearset_export') if is_root else _ld.get('gear_export')
+        _pet = _ld.get('pet')
+        _cons = _ld.get('consumable')
+        if not _gear:
+            # gather leaf -> target-items gearset + pet/consumable
+            _k = _gather_scope_key(ref, _use_fine)
+            if _k:
+                _gear = _gexp.get(_k) or _gear
+                _tl = _gload.get(_k) or {}
+                _pet = _pet or _tl.get('pet')
+                _cons = _cons or _tl.get('consumable')
         return {
             'item_ref': ref,
             'name': _nm(ref),
@@ -1550,6 +1666,9 @@ def preview_tree_from_stored(session_uuid: str, item_ref: str, variant: str,
             'qty': 1.0 if is_root else qty,
             'steps_per_item': steps,
             'source_type': None,
+            'gearset_export': _gear,
+            'optimized_pet': _pet,
+            'optimized_consumable': _cons,
             'children': children,
         }
     return _emit(item_ref, 1.0, True, set())
@@ -1769,6 +1888,206 @@ def _material_usage_tree_catalog(item_ref: str, session_data: dict) -> List[Dict
     return [_emit(c) for c in by_parent.get(root.get('node_id'), [])]
 
 
+def _decode_export_to_item_slots(export_string):
+    """Decode a gearset export to {slot: EquipmentItem} (gear slots only), for
+    on-demand slot-alternative scoring. Returns {} on any failure."""
+    import json as _json
+    from util.gearset_utils import decode_gearset
+    from util.autogenerated.equipment import Item as _Item
+    out = {}
+    if not export_string:
+        return out
+    try:
+        dec = decode_gearset(export_string)
+    except Exception:
+        return out
+    for e in (dec.get('items') or []):
+        itm = e.get('item')
+        if not itm or itm == 'null':
+            continue
+        st = e.get('type', '') or ''
+        idx = e.get('index', 0) or 0
+        slot = f'ring{idx + 1}' if st == 'ring' else (f'tool{idx}' if st == 'tool' else st)
+        try:
+            d = _json.loads(itm) if isinstance(itm, str) else itm
+            obj = _Item.by_uuid(d.get('id'), quality=d.get('quality'))
+            if obj is not None:
+                out[slot] = obj
+        except Exception:
+            continue
+    return out
+
+
+def _compute_tree_aware_craft_alternatives(nodes, gs, gd, session_data, ui_config,
+                                           quality, use_fine, db, session_uuid,
+                                           want_v, log, per_slot_cap=4):
+    """Populate each CRAFT node's slot_alternatives with TREE-AWARE upgrades so
+    the crafting tree's "Non-owned/Locked/Hidden Upgrades" section fills after
+    the "Crafting tree" button.
+
+    The FC exact path only produces per-node LOCAL (steps_for_target) alts, which
+    the summary aggregator drops for any node with children (they overstate
+    savings). Here we take the local candidate list, then RE-SCORE each candidate
+    by swapping it into the node's gear and re-running calculate_tree to read the
+    node's true SUBTREE total-step change — the same `total_tree_steps_for_target`
+    semantics the heuristic path emits, which the aggregator trusts. One
+    calculate_tree per candidate (cheap arithmetic, no branch-and-bound); capped
+    per slot. Caches the result to the FC cell. Requires a baseline calculate_tree
+    to have run first (reads node.metrics.total_steps)."""
+    from ui.crafting_tree import calculate_tree
+    from ui.crafting_tree_exact_driver import (
+        _build_character_from_config, _node_sorting_priority, _resolve_alt_location)
+    from ui.optimize_worker import (compute_tree_node_slot_alternatives,
+                                    build_hidden_items_set)
+    from util.autogenerated.recipes import RECIPES_BY_NAME
+    from util.autogenerated.equipment import Item as _Item
+    from util.gearset_utils import encode_gearset
+    character = _build_character_from_config(session_data, ui_config)
+    try:
+        hidden_items = build_hidden_items_set(ui_config) or set()
+    except Exception:
+        hidden_items = set()
+    # Snapshot each node's baseline subtree total BEFORE any probe mutates it.
+    base_total = {}
+    for n in nodes:
+        try:
+            base_total[n.get('node_id')] = float((n.get('metrics') or {}).get('total_steps'))
+        except (TypeError, ValueError):
+            base_total[n.get('node_id')] = None
+
+    def _recalc_node_total(n):
+        calculate_tree(nodes, gs, gd, session_data, refresh_sources=False)
+        try:
+            return float((n.get('metrics') or {}).get('total_steps'))
+        except (TypeError, ValueError):
+            return None
+
+    def _sa_is_tree_aware(_sa):
+        if not isinstance(_sa, dict):
+            return False
+        for _grp in ('alternatives', 'locked_alternatives', 'hidden_alternatives'):
+            for _lst in (_sa.get(_grp) or {}).values():
+                for _alt in (_lst or []):
+                    _pm = str((_alt or {}).get('primary_metric') or '')
+                    if _pm.split('::', 1)[0] == 'total_tree_steps_for_target':
+                        return True
+        return False
+
+    for n in nodes:
+        gc = n.get('gear_config') or {}
+        # Skip only when the node ALREADY has TREE-AWARE alts in the summary
+        # field. We write to `tree_slot_alternatives` (NOT slot_alternatives),
+        # so the full per-slot LOCAL list stays intact for the slot popups.
+        if _sa_is_tree_aware(gc.get('tree_slot_alternatives')):
+            continue
+        if (n.get('underlying_source_type') or n.get('source_type')) != 'recipe':
+            continue  # gather leaves get alts from the Target Items solve
+        uid = n.get('underlying_source_id') or n.get('source_id')
+        r = RECIPES_BY_NAME.get(uid)
+        exp0 = gc.get('optimized_export')
+        base = base_total.get(n.get('node_id'))
+        if r is None or not exp0 or not base or base <= 0:
+            continue
+        gearset0 = _decode_export_to_item_slots(exp0)
+        if not gearset0:
+            continue
+        _is_root = n.get('parent_id') in (None, '')
+        tq = (quality if (_is_root and str(n.get('item_id') or '').startswith('Item.'))
+              else 'Normal')
+        sp = _node_sorting_priority(n, 'recipe', None, use_fine, quality)
+        alt_loc = _resolve_alt_location(n.get('selected_location_id'), [None])
+        try:
+            _alts, _locked, _hidden = compute_tree_node_slot_alternatives(
+                gearset0, character, 'recipe', recipe=r, service=None,
+                location=alt_loc, sorting_priority=sp, target_quality=tq,
+                consumable=gearset0.get('consumable'), hidden_items=hidden_items)
+        except Exception as e:  # noqa: BLE001
+            log(f"  [fc-build] alt enumerate failed {n.get('item_id')}: {e!r}", session_uuid)
+            continue
+        metric = 'total_tree_steps_for_target::' + str(tq)
+
+        # Flatten every (group, slot, alt) candidate and keep only the most
+        # promising by the worker's LOCAL delta (most-negative first). Each
+        # re-score is a full calculate_tree on a large tree, so we bound the
+        # count per node (node_budget) instead of re-scoring every slot — the
+        # local ranking is a good proxy for which candidates are worth the
+        # tree-aware check, and the result is cached to the FC cell afterward.
+        def _local_delta(_a):
+            try:
+                return float(_a.get('delta'))
+            except (TypeError, ValueError):
+                return 0.0
+        flat = []
+        for _gname, _group in (('alternatives', _alts),
+                               ('locked_alternatives', _locked),
+                               ('hidden_alternatives', _hidden)):
+            for slot, lst in (_group or {}).items():
+                for alt in (lst or [])[:per_slot_cap]:
+                    if alt.get('uuid'):
+                        flat.append((_local_delta(alt), _gname, slot, alt))
+        flat.sort(key=lambda t: t[0])  # most-negative local delta first
+        node_budget = 16
+        out = {'alternatives': {}, 'locked_alternatives': {},
+               'hidden_alternatives': {}}
+        scored = 0
+        for _ld, _gname, slot, alt in flat:
+            if scored >= node_budget:
+                break
+            _uuid = alt.get('uuid')
+            _rar = alt.get('rarity') or alt.get('quality')
+            try:
+                cand = _Item.by_uuid(_uuid, quality=_rar)
+            except Exception:
+                cand = None
+            if cand is None:
+                continue
+            trial = dict(gearset0)
+            trial[slot] = cand
+            try:
+                gc['optimized_export'] = encode_gearset(trial)
+            except Exception:
+                continue
+            new_total = _recalc_node_total(n)
+            scored += 1
+            if new_total is None:
+                continue
+            delta = new_total - base
+            # Keep only genuine TREE-AWARE improvements. A candidate the LOCAL
+            # scorer liked can be a net LOSS once downstream material cost is
+            # counted (bug 1612aa0a); its tree-aware delta is then >= 0.
+            # Dropping it keeps the section honest (only real non-owned/
+            # locked/hidden upgrades show).
+            if delta >= -1e-6:
+                continue
+            na = dict(alt)
+            na['primary_metric'] = metric
+            na['old_value'] = base
+            na['new_value'] = new_total
+            na['delta'] = delta
+            na['delta_pct'] = (delta / base * 100.0) if base else 0.0
+            out[_gname].setdefault(slot, []).append(na)
+        new_alts = out['alternatives']
+        new_locked = out['locked_alternatives']
+        new_hidden = out['hidden_alternatives']
+        gc['optimized_export'] = exp0  # restore the node's real gear
+        if new_alts or new_locked or new_hidden:
+            full = {'alternatives': new_alts, 'locked_alternatives': new_locked,
+                    'hidden_alternatives': new_hidden}
+            # Write to a SEPARATE field read only by the summary aggregator.
+            # NOT slot_alternatives — that holds the full per-slot LOCAL list
+            # the slot popups render, and clobbering it with this budget-
+            # limited tree-aware subset made popups show "No better
+            # alternatives". Do NOT persist to the DB either: build-tree is
+            # transient by design, and writing this subset into the shared FC
+            # cell corrupts the goals-report popups (which read that cell).
+            n.setdefault('gear_config', {})['tree_slot_alternatives'] = full
+    # Restore baseline metrics (the last probe left mutated metrics behind).
+    try:
+        calculate_tree(nodes, gs, gd, session_data, refresh_sources=False)
+    except Exception:
+        pass
+
+
 def build_fastest_craft_tree(output_ref: str, session_data: dict,
                              ui_config: Optional[dict] = None, *,
                              quality: str = 'Normal', variant: str = 'normal',
@@ -1801,18 +2120,42 @@ def build_fastest_craft_tree(output_ref: str, session_data: dict,
     nodes = build_crafting_tree(output_ref, gd, session_data or {})
     _force_auto(nodes)
     use_fine = (variant == 'fine')
+    _buc = ui_config or {}
     gs = {'target_quality': quality, 'use_fine': use_fine, 'target_quantity': 1,
-          'buffer_percentage': 0.0}
+          'buffer_percentage': 0.0,
+          # When the stored-cell assembly bails and we re-solve (fallback), honor
+          # the goals-report pet/consumable selection so the opened tree doesn't
+          # silently drop pets/consumables. Default off (plain re-solve).
+          'optimize_pets': bool(_buc.get('optimize_pets')),
+          'optimize_consumables': bool(_buc.get('optimize_consumables')),
+          'use_pet_ability': _buc.get('use_pet_ability', True),
+          # Open the FC crafting tree FROM-SCRATCH (banked off): show the full
+          # per-node quantities, not owned-reduced ones. calculate_tree defaults
+          # use_owned_quantities TRUE, which silently reduced ×qty (e.g. pine
+          # plank ×7 instead of ×20, pine logs ×0) even though the tree's
+          # "Use banked materials" toggle was off. gs becomes the view's
+          # global_settings too, so the toggle opens off to match. The user can
+          # turn banked on in the tree to re-reduce.
+          'use_owned_quantities': False,
+          # Dummy pass: fill empty equip slots with free global-stat gear (see
+          # _fc_settings). FC-only — the standalone crafting tree is unaffected.
+          '_fc_fill_empty_slots': True}
     # Decide gather-pull eligibility: need the stored gather steps (gather_reuse)
     # AND a stored gearset for EVERY gather leaf (so none renders blank).
     gather_exports = None
+    gather_loadout = None
     if gather_reuse and db is not None and session_uuid:
         try:
             gather_exports = _gather_gearset_export_map(db, session_uuid)
             if not _all_gathers_have_stored_gearset(nodes, gather_exports, use_fine):
                 gather_exports = None
+            else:
+                # Gather leaves' pet + consumable (the export string can't carry
+                # them) so the opened tree shows them, not just the gear.
+                gather_loadout = _gather_loadout_map(db, session_uuid)
         except Exception:
             gather_exports = None
+            gather_loadout = None
     # FULL STORED-CELL ASSEMBLY (no re-solve): the goals-report solve already
     # picked every node's gearset / service / consumables / pets and stored
     # them, so pin each CRAFT node from its OWN stored FC cell and each GATHER
@@ -1826,7 +2169,8 @@ def build_fastest_craft_tree(output_ref: str, session_data: dict,
     assembled = False
     try:
         assembled = _assemble_tree_from_stored(
-            nodes, db, session_uuid, want_v, quality, gather_exports, use_fine, log)
+            nodes, db, session_uuid, want_v, quality, gather_exports, use_fine, log,
+            gather_loadout=gather_loadout)
     except Exception as _e:  # noqa: BLE001
         log(f"  [fc-build] stored-cell assembly failed ({_e!r}); solving instead",
             session_uuid)
@@ -1852,10 +2196,32 @@ def build_fastest_craft_tree(output_ref: str, session_data: dict,
     # (solve) path's skipped gathers still need it.
     if gather_exports is not None and not assembled:
         try:
-            _transplant_gather_gearsets(nodes, gather_exports, use_fine)
+            _transplant_gather_gearsets(nodes, gather_exports, use_fine,
+                                        loadout_map=gather_loadout)
         except Exception:
             pass
+    # Attach each node's STORED slot alternatives onto gear_config BEFORE the
+    # view reads the tree, so the crafting tree's "Non-owned/Locked/Hidden
+    # Upgrades" section populates on open (it aggregates every node's
+    # gear_config.slot_alternatives). Craft nodes pull from their own FC cell;
+    # gather leaves from the Target Items solve. Pure read — nodes with nothing
+    # stored yet fill in as the user opens their slots (lazy compute + persist).
+    try:
+        _attach_stored_slot_alternatives(nodes, db, session_uuid, want_v, quality)
+    except Exception as _att_e:  # noqa: BLE001 — never block the tree open
+        log(f"  [fc-build] attach stored alternatives failed: {_att_e!r}", session_uuid)
     calc = calculate_tree(nodes, gs, gd, session_data or {})
+    # Fill the "Non-owned/Locked/Hidden Upgrades" section for craft nodes that
+    # had no stored alts: compute TREE-AWARE upgrades (re-scored through
+    # calculate_tree) so the aggregator keeps them. Needs the baseline calc
+    # above; re-aggregates the summary after. Best-effort — never block.
+    try:
+        _compute_tree_aware_craft_alternatives(
+            nodes, gs, gd, session_data or {}, ui_config or {}, quality, use_fine,
+            db, session_uuid, want_v, log)
+        calc = calculate_tree(nodes, gs, gd, session_data or {})
+    except Exception as _ta_e:  # noqa: BLE001 — never block the tree open
+        log(f"  [fc-build] tree-aware alternatives failed: {_ta_e!r}", session_uuid)
     summary = calc.get('summary') if isinstance(calc, dict) else None
     try:
         obj = _resolve_item_ref(output_ref)
@@ -1868,8 +2234,281 @@ def build_fastest_craft_tree(output_ref: str, session_data: dict,
             'name': label, 'target_item_id': output_ref}
 
 
+def recalc_fc_node(output_ref: str, node_ref: str, gearset_export: str,
+                   session_data: dict, ui_config: Optional[dict] = None, *,
+                   quality: str = 'Normal', variant: str = 'normal',
+                   db=None, session_uuid: Optional[str] = None,
+                   gather_reuse: Optional[dict] = None, log=None) -> Optional[Dict]:
+    """Recompute ONE node's steps/item (and the root total) after the user swaps
+    THAT node's gear in the preview — the craft-cell / gather-cell recalc behind
+    the clickable preview gear slots.
+
+    Rebuilds the item's assembled tree (every other node keeps its solved gear),
+    forces node_ref's gear to `gearset_export`, drops any gather-steps pin so the
+    swapped gear actually moves the number, then runs calculate_tree (cheap, NO
+    re-optimize) and returns {node_ref, steps_per_item, root_total_steps,
+    gearset_export}. None when node_ref isn't in the tree."""
+    from ui.crafting_tree import calculate_tree, _load_game_data
+    built = build_fastest_craft_tree(
+        output_ref, session_data, ui_config, quality=quality, variant=variant,
+        log=log, gather_reuse=gather_reuse, db=db, session_uuid=session_uuid)
+    nodes = built['tree_data']['nodes']
+    gs = dict(built['tree_data'].get('global_settings') or {})
+    hit = False
+    for n in nodes:
+        if n.get('item_id') == node_ref:
+            gc = n.setdefault('gear_config', {})
+            gc['optimized_export'] = gearset_export
+            gc['mode'] = 'manual'
+            gc.pop('optimized_stats', None)        # force re-derive from export
+            n.pop('_fc_pinned_steps_per_item', None)  # unpin so gear drives steps
+            hit = True
+    if not hit:
+        return None
+    # Recalc WITHOUT the gather-steps pin so the new gear changes the number
+    # (the pin would otherwise hold the stored target-items value).
+    gs.pop('_fc_gather_reuse', None)
+    gs['_fc_skip_pinned_gather_solve'] = False
+    gd = _load_game_data()
+    calculate_tree(nodes, gs, gd, session_data or {}, refresh_sources=False)
+    root = next((n for n in nodes if n.get('parent_id') in (None, '')), None)
+    out = {
+        'node_ref': node_ref,
+        'gearset_export': gearset_export,
+        'root_total_steps': ((root.get('metrics') or {}).get('total_steps')
+                             if root else None),
+    }
+    for n in nodes:
+        if n.get('item_id') == node_ref:
+            out['steps_per_item'] = (n.get('metrics') or {}).get('steps_per_item')
+            break
+    return out
+
+
+def fc_node_slot_alternatives(output_ref: str, node_ref: str, gearset: dict,
+                              session_data: dict, ui_config: Optional[dict] = None,
+                              *, quality: str = 'Normal', variant: str = 'normal',
+                              slot: Optional[str] = None, db=None,
+                              session_uuid: Optional[str] = None,
+                              gather_reuse: Optional[dict] = None,
+                              log=None) -> Optional[Dict]:
+    """Rank item UPGRADES for one preview CRAFT node's gear slot(s) — the data
+    behind the clickable preview gear slot popup's "better alternatives" list.
+
+    `gearset` is the node's CURRENT gear as a {slot: Item/Consumable/Pet} dict
+    (built by app._fc_gearset_dict_from_slots from the live preview slots).
+    Mirrors the exact driver's recipe-branch alternatives pass: resolve the
+    node's recipe + skill + location, build the character, then delegate to
+    compute_tree_node_slot_alternatives (which locks the other slots and scores
+    every non-owned candidate for each slot). Returns
+    {alternatives, locked_alternatives, hidden_alternatives} (each {slot: [...]}),
+    optionally narrowed to one `slot`. None when node_ref isn't in the tree; a
+    wrapper of empty dicts for a non-craft (gather/bank) node.
+
+    Alternatives are scored RELATIVE to the gearset passed in, so they reflect
+    exactly what the user currently sees in the preview. Cheap: build_fastest_
+    craft_tree reuses the stored-cell assembly (no B&B); only the single-slot
+    candidate sweep runs."""
+    if log is None:
+        def log(*_a, **_k):
+            pass
+    _empty = {'alternatives': {}, 'locked_alternatives': {}, 'hidden_alternatives': {}}
+    try:
+        from ui.crafting_tree_exact_driver import (
+            _build_character_from_config, _node_sorting_priority,
+            _resolve_alt_location)
+        from ui.optimize_worker import (compute_tree_node_slot_alternatives,
+                                        build_hidden_items_set)
+        from util.autogenerated.recipes import RECIPES_BY_NAME
+    except Exception as e:  # noqa: BLE001
+        log(f"[fc-alts] import failed: {e!r}", session_uuid)
+        return _empty
+    use_fine = (variant == 'fine')
+
+    def _narrow(d):
+        if not slot:
+            return d
+        return {'alternatives': {slot: (d.get('alternatives') or {}).get(slot, [])},
+                'locked_alternatives': {slot: (d.get('locked_alternatives') or {}).get(slot, [])},
+                'hidden_alternatives': {slot: (d.get('hidden_alternatives') or {}).get(slot, [])}}
+
+    # FAST PATH — serve STORED alternatives straight from the DB with NO tree
+    # build. Rebuilding the craft tree on every popup open is the "it optimizes
+    # before the popup" slowness; a reopen or reload must never pay it. Only a
+    # FIRST-time craft node with nothing stored yet falls through to the tree
+    # build + live compute below (which then caches, so it's one-time).
+    if db is not None and session_uuid:
+        # Gather leaf -> the item's stored Fastest Target Items alternatives.
+        try:
+            gkey = _gather_scope_key(node_ref, use_fine)
+            if gkey:
+                got = _gather_alts_map(db, session_uuid).get(gkey)
+                if got:
+                    return _narrow(got)
+        except Exception as e:  # noqa: BLE001
+            log(f"[fc-alts] fast gather lookup failed {node_ref}: {e!r}", session_uuid)
+        # Craft node -> this item's own stored FC-cell alternatives (any tree).
+        try:
+            rows = db.get_fastest_craft_results(session_uuid, [node_ref]) or []
+            best = None
+            for row in rows:
+                sa = row.get('slot_alternatives')
+                if not sa:
+                    continue
+                score = ((2 if row.get('variant') == variant else 0)
+                         + (1 if row.get('quality') == quality else 0))
+                if best is None or score > best[0]:
+                    best = (score, sa)
+            if best is not None:
+                return _narrow(best[1])
+        except Exception as e:  # noqa: BLE001
+            log(f"[fc-alts] fast craft lookup failed {node_ref}: {e!r}", session_uuid)
+
+    built = build_fastest_craft_tree(
+        output_ref, session_data, ui_config, quality=quality, variant=variant,
+        log=log, gather_reuse=gather_reuse, db=db, session_uuid=session_uuid)
+    nodes = built['tree_data']['nodes']
+    gs = dict(built['tree_data'].get('global_settings') or {})
+    n = next((x for x in nodes if x.get('item_id') == node_ref), None)
+    if n is None:
+        return None
+    ut = n.get('underlying_source_type') or n.get('source_type')
+    # Gather (activity) leaf. The FAST PATH above already returned the STORED
+    # Target Items alternatives when present. Reaching here means NOTHING was
+    # stored yet (the user opened the gather node BEFORE its Target Items row
+    # computed its alts), so COMPUTE them on demand the SAME way the Target
+    # Items row does — the activity scorer — instead of showing nothing.
+    if ut != 'recipe':
+        if _is_gather_node(n):
+            try:
+                from ui.crafting_tree_exact_driver import (
+                    _node_sorting_priority as _nsp, _resolve_alt_location as _ral)
+                from util.autogenerated.activities import ACTIVITIES_BY_NAME
+                aid = n.get('underlying_source_id') or n.get('source_id')
+                act = ACTIVITIES_BY_NAME.get(aid)
+                if act is not None:
+                    character = _build_character_from_config(session_data or {}, ui_config)
+                    try:
+                        hidden_items = build_hidden_items_set(ui_config or {}) or set()
+                    except Exception:
+                        hidden_items = set()
+                    _sp = _nsp(n, 'activity', None, use_fine,
+                               gs.get('target_quality', quality))
+                    _alt_loc = _ral(n.get('selected_location_id'),
+                                    getattr(act, 'locations', None) or [None])
+                    _a, _l, _h = compute_tree_node_slot_alternatives(
+                        gearset, character, 'activity', activity=act,
+                        location=_alt_loc, input_item=None, sorting_priority=_sp,
+                        consumable=(gearset or {}).get('consumable'),
+                        hidden_items=hidden_items,
+                        use_fine_inputs=bool((ui_config or {}).get('use_fine_inputs', False)))
+                    return _narrow({'alternatives': _a or {},
+                                    'locked_alternatives': _l or {},
+                                    'hidden_alternatives': _h or {}})
+            except Exception as e:  # noqa: BLE001
+                log(f"[fc-alts] gather compute failed for {node_ref}: {e!r}",
+                    session_uuid)
+        return _empty
+    # CRAFT node: prefer THIS item's OWN stored craft alternatives (persisted
+    # per FC cell by persist_fastest_craft). They're a property of the item's
+    # craft gearset, so bamboo plank's upgrades are read from the bamboo plank
+    # cell whether it's standalone or nested under a toolbox — no rebuild, no
+    # recompute, instant after a reload. Falls through to a live compute only
+    # when the cell has none stored (pre-feature rows, or a reuse-path cell
+    # solved without alternatives).
+    if db is not None and session_uuid:
+        try:
+            rows = db.get_fastest_craft_results(session_uuid, [node_ref]) or []
+            best = None  # (score, slot_alternatives)
+            for row in rows:
+                sa = row.get('slot_alternatives')
+                if not sa:
+                    continue
+                score = ((2 if row.get('variant') == variant else 0)
+                         + (1 if row.get('quality') == quality else 0))
+                if best is None or score > best[0]:
+                    best = (score, sa)
+            if best is not None:
+                sa = best[1]
+                alts = sa.get('alternatives') or {}
+                locked = sa.get('locked_alternatives') or {}
+                hidden = sa.get('hidden_alternatives') or {}
+                if slot:
+                    alts = {slot: alts.get(slot, [])}
+                    locked = {slot: locked.get(slot, [])}
+                    hidden = {slot: hidden.get(slot, [])}
+                return {'alternatives': alts, 'locked_alternatives': locked,
+                        'hidden_alternatives': hidden}
+        except Exception as e:  # noqa: BLE001
+            log(f"[fc-alts] stored craft alts lookup failed for {node_ref}: {e!r}",
+                session_uuid)
+    uid = n.get('underlying_source_id') or n.get('source_id')
+    r = RECIPES_BY_NAME.get(uid)
+    if r is None:
+        log(f"[fc-alts] no recipe for node {node_ref} uid={uid!r}", session_uuid)
+        return _empty
+    try:
+        character = _build_character_from_config(session_data or {}, ui_config)
+    except Exception as e:  # noqa: BLE001
+        log(f"[fc-alts] character build failed: {e!r}", session_uuid)
+        return _empty
+    use_fine = (variant == 'fine')
+    # Per-node target quality mirrors the driver: the root Item is scored at the
+    # opened quality; quality-inert materials/consumables at Normal.
+    _is_root = n.get('parent_id') in (None, '')
+    tq = (gs.get('target_quality', quality) if (_is_root and str(node_ref).startswith('Item.'))
+          else 'Normal')
+    sp = _node_sorting_priority(n, 'recipe', None, use_fine,
+                                gs.get('target_quality', quality))
+    try:
+        hidden_items = build_hidden_items_set(ui_config or {}) or set()
+    except Exception:
+        hidden_items = set()
+    alt_loc = _resolve_alt_location(n.get('selected_location_id'), [None])
+    try:
+        alts, locked, hidden = compute_tree_node_slot_alternatives(
+            gearset, character, 'recipe', recipe=r, service=None,
+            location=alt_loc, sorting_priority=sp, target_quality=tq,
+            consumable=(gearset or {}).get('consumable'),
+            hidden_items=hidden_items)
+    except Exception as e:  # noqa: BLE001 — never break the popup
+        log(f"[fc-alts] compute failed for {node_ref}: {e!r}", session_uuid)
+        return _empty
+    alts = alts or {}
+    locked = locked or {}
+    hidden = hidden or {}
+    full = {'alternatives': alts, 'locked_alternatives': locked,
+            'hidden_alternatives': hidden}
+    # Lazy-cache the FULL (all-slot) map onto THIS item's own FC cell so later
+    # opens — including after a reload, and anywhere this item appears in
+    # another tree — read it straight from the row with no recompute. Writes to
+    # the row best matching (variant, quality); best-effort, never blocks the
+    # popup. (The grid solve skips alternatives for speed, so this is where the
+    # item's craft alternatives first get persisted.)
+    if db is not None and session_uuid and (alts or locked or hidden):
+        try:
+            rows = db.get_fastest_craft_results(session_uuid, [node_ref]) or []
+            best = None  # (score, variant, quality)
+            for row in rows:
+                score = ((2 if row.get('variant') == variant else 0)
+                         + (1 if row.get('quality') == quality else 0))
+                if best is None or score > best[0]:
+                    best = (score, row.get('variant'), row.get('quality'))
+            if best is not None:
+                db.update_fastest_craft_slot_alternatives(
+                    session_uuid, node_ref, best[1], best[2], full)
+        except Exception as e:  # noqa: BLE001 — caching is best-effort
+            log(f"[fc-alts] cache write failed for {node_ref}: {e!r}", session_uuid)
+    if slot:
+        return {'alternatives': {slot: alts.get(slot, [])},
+                'locked_alternatives': {slot: locked.get(slot, [])},
+                'hidden_alternatives': {slot: hidden.get(slot, [])}}
+    return full
+
+
 def _assemble_tree_from_stored(nodes, db, session_uuid, want_v: str, quality: str,
-                               gather_exports, use_fine: bool, log) -> bool:
+                               gather_exports, use_fine: bool, log,
+                               gather_loadout=None) -> bool:
     """Pin every CRAFT node's gear from its OWN stored FC cell and every GATHER
     leaf's gear from the stored target-items solve, so the opened crafting tree
     REUSES the goals-report gearsets / services / consumables / pets with NO
@@ -1893,7 +2532,7 @@ def _assemble_tree_from_stored(nodes, db, session_uuid, want_v: str, quality: st
                    and n.get('item_id')]
     if not craft_nodes:
         return False
-    has_gathers = any(n.get('source_type') == 'activity' and n.get('item_id')
+    has_gathers = any(_is_gather_node(n) and n.get('item_id')
                       for n in nodes)
     if has_gathers and (gather_exports is None
                         or not _all_gathers_have_stored_gearset(nodes, gather_exports, use_fine)):
@@ -1967,11 +2606,12 @@ def _assemble_tree_from_stored(nodes, db, session_uuid, want_v: str, quality: st
     # come from the loadout too.
     if gather_exports is not None:
         try:
-            _transplant_gather_gearsets(nodes, gather_exports, use_fine)
+            _transplant_gather_gearsets(nodes, gather_exports, use_fine,
+                                        loadout_map=gather_loadout)
         except Exception:
             pass
     for n in nodes:
-        if n.get('source_type') != 'activity' or not n.get('item_id'):
+        if not _is_gather_node(n) or not n.get('item_id'):
             continue
         ld = _apply_loadout(n, n['item_id'])
         gc = n.setdefault('gear_config', {})
@@ -1998,7 +2638,14 @@ def _gather_gearset_export_map(db, session_uuid: str) -> Dict[tuple, str]:
         item = row.get('chest_name')     # OVERLOADED: item_slug
         exp = row.get('gearset_export')
         if grp is not None and item is not None and exp:
-            out[(grp, item)] = exp
+            # An item with several producing activities (e.g. pine logs =
+            # Cut pine trees OR Trellin dumpster diving) has ONE row per
+            # activity under the SAME (grp, item) key. The rows arrive
+            # best-first (query sorts target_items ascending by steps), so
+            # keep the FIRST (best activity's) gearset — the one the gather
+            # node itself selects. Last-write-wins here transplanted the
+            # WORST activity's gear onto a node showing the best's steps.
+            out.setdefault((grp, item), exp)
     return out
 
 
@@ -2017,7 +2664,7 @@ def _all_gathers_have_stored_gearset(nodes, export_map, use_fine: bool) -> bool:
     """True only if EVERY gather (activity) leaf in the tree has a stored
     target-items gearset in export_map — the guard that keeps gather-pull from
     ever rendering a gather with no gear. False when there are no gathers."""
-    gathers = [n for n in nodes if n.get('source_type') == 'activity' and n.get('item_id')]
+    gathers = [n for n in nodes if _is_gather_node(n) and n.get('item_id')]
     if not gathers:
         return False
     for n in gathers:
@@ -2027,20 +2674,157 @@ def _all_gathers_have_stored_gearset(nodes, export_map, use_fine: bool) -> bool:
     return True
 
 
-def _transplant_gather_gearsets(nodes, export_map, use_fine: bool) -> int:
+def _gather_alts_map(db, session_uuid: str) -> Dict[tuple, dict]:
+    """{(group_slug, item_slug): {alternatives, locked_alternatives,
+    hidden_alternatives}} from each stored Fastest Target Items row's
+    metrics_json. These are the SAME slot upgrades the Target Items slot popup
+    shows, so a FC gather leaf (e.g. bamboo logs under a toolbox) can display
+    the EXACT SAME alternatives as its standalone Target Items row instead of
+    recomputing (or showing none). Keyed like _gather_gearset_export_map."""
+    import json as _json
+    out: Dict[tuple, dict] = {}
+    try:
+        res = db.get_stats_report_results_latest_per_scope(session_uuid) or {}
+    except Exception:
+        return out
+    for row in (res.get('target_items') or []):
+        grp = row.get('skill_name')      # OVERLOADED: group_slug
+        item = row.get('chest_name')     # OVERLOADED: item_slug
+        if grp is None or item is None:
+            continue
+        mj = row.get('metrics_json')
+        meta = mj if isinstance(mj, dict) else {}
+        if mj and not meta:
+            try:
+                meta = _json.loads(mj)
+            except Exception:
+                meta = {}
+        alts = meta.get('_slot_alternatives') or {}
+        locked = meta.get('_slot_locked_alternatives') or {}
+        hidden = meta.get('_slot_hidden_alternatives') or {}
+        if alts or locked or hidden:
+            # Best-first per (grp, item): keep the best activity's alts (see
+            # _gather_gearset_export_map) — a multi-activity item must not show
+            # the worst activity's upgrades.
+            out.setdefault((grp, item), {'alternatives': alts,
+                                         'locked_alternatives': locked,
+                                         'hidden_alternatives': hidden})
+    return out
+
+
+def _attach_stored_slot_alternatives(nodes, db, session_uuid, variant: str, quality: str):
+    """Set gear_config.slot_alternatives on each node from STORED data, so the
+    crafting tree's upgrades section is populated the moment the tree opens.
+    Craft nodes pull from their own FC cell (best (variant, quality) match);
+    gather leaves from the Target Items solve. Pure read, best-effort; a node
+    with nothing stored is simply left without alternatives (it fills in when
+    the user opens that slot, which computes + persists)."""
+    if db is None or not session_uuid or not nodes:
+        return
+    try:
+        gmap = _gather_alts_map(db, session_uuid)
+    except Exception:
+        gmap = {}
+    craft_refs = [n.get('item_id') for n in nodes
+                  if (n.get('underlying_source_type') or n.get('source_type')) == 'recipe'
+                  and n.get('item_id')]
+    cell_alts: Dict[str, tuple] = {}  # ref -> (score, slot_alternatives)
+    if craft_refs:
+        try:
+            for row in (db.get_fastest_craft_results(session_uuid, craft_refs) or []):
+                sa = row.get('slot_alternatives')
+                if not sa:
+                    continue
+                ref = row.get('item_ref')
+                score = ((2 if row.get('variant') == variant else 0)
+                         + (1 if row.get('quality') == quality else 0))
+                prev = cell_alts.get(ref)
+                if prev is None or score > prev[0]:
+                    cell_alts[ref] = (score, sa)
+        except Exception:
+            pass
+    for n in nodes:
+        ut = n.get('underlying_source_type') or n.get('source_type')
+        ref = n.get('item_id')
+        if not ref:
+            continue
+        sa = None
+        if ut == 'recipe':
+            got = cell_alts.get(ref)
+            sa = got[1] if got else None
+        elif _is_gather_node(n):
+            try:
+                key = _gather_scope_key(ref, variant == 'fine')
+                if key:
+                    sa = gmap.get(key)
+            except Exception:
+                sa = None
+        if sa:
+            gc = n.setdefault('gear_config', {})
+            gc['slot_alternatives'] = {
+                'alternatives': sa.get('alternatives') or {},
+                'locked_alternatives': sa.get('locked_alternatives') or {},
+                'hidden_alternatives': sa.get('hidden_alternatives') or {},
+            }
+
+
+def _gather_loadout_map(db, session_uuid: str) -> Dict[tuple, dict]:
+    """{(group_slug, item_slug): {'pet':.., 'consumable':..}} from each stored
+    Fastest Target Items gearset's metrics_json — the pet + consumable the
+    target-items solve picked for that gather. The gearset EXPORT string can't
+    carry pet/consumable, so a gather leaf needs these to SHOW them (the FC
+    craft solve pins the gather's steps but does not re-pick its pet/consumable,
+    so node_services has none for it). Keyed like _gather_gearset_export_map."""
+    import json as _json
+    out: Dict[tuple, dict] = {}
+    try:
+        res = db.get_stats_report_results_latest_per_scope(session_uuid) or {}
+    except Exception:
+        return out
+    for row in (res.get('target_items') or []):
+        grp = row.get('skill_name')      # OVERLOADED: group_slug
+        item = row.get('chest_name')     # OVERLOADED: item_slug
+        if grp is None or item is None:
+            continue
+        mj = row.get('metrics_json')
+        meta = mj if isinstance(mj, dict) else {}
+        if mj and not meta:
+            try:
+                meta = _json.loads(mj)
+            except Exception:
+                meta = {}
+        pet = meta.get('optimized_pet')
+        cons = meta.get('optimized_consumable')
+        if pet or cons:
+            # Best-first per (grp, item): keep the best activity's pet +
+            # consumable (see _gather_gearset_export_map).
+            out.setdefault((grp, item), {'pet': pet, 'consumable': cons})
+    return out
+
+
+def _transplant_gather_gearsets(nodes, export_map, use_fine: bool,
+                                loadout_map=None) -> int:
     """Set each gather (activity) leaf's optimized_export to its STORED
-    target-items gearset so the opened tree shows the gear the Fastest Target
-    Items run picked (the skipped solve left it empty). Returns the count set."""
+    target-items gearset — and its pet / consumable from loadout_map — so the
+    opened tree shows the gear + pet + consumable the Fastest Target Items run
+    picked (the skipped solve left them empty). Returns the count set."""
+    loadout_map = loadout_map or {}
     done = 0
     for n in nodes:
-        if n.get('source_type') != 'activity' or not n.get('item_id'):
+        if not _is_gather_node(n) or not n.get('item_id'):
             continue
         key = _gather_scope_key(n.get('item_id'), use_fine)
         exp = export_map.get(key) if key else None
-        if exp:
+        ld = loadout_map.get(key) if key else None
+        if exp or ld:
             gc = n.setdefault('gear_config', {})
-            gc['optimized_export'] = exp
-            gc.setdefault('mode', 'auto')
+            if exp:
+                gc['optimized_export'] = exp
+                gc.setdefault('mode', 'auto')
+            if ld and ld.get('pet'):
+                gc['optimized_pet'] = ld['pet']
+            if ld and ld.get('consumable'):
+                gc['optimized_consumable'] = ld['consumable']
             done += 1
     return done
     summary = calc.get('summary') if isinstance(calc, dict) else None
@@ -2058,14 +2842,23 @@ def _transplant_gather_gearsets(nodes, export_map, use_fine: bool) -> int:
 def build_and_save_tree(db, session_uuid: str, output_ref: str, session_data: dict,
                         ui_config: Optional[dict] = None, *,
                         quality: str = 'Normal', variant: str = 'normal',
-                        name: Optional[str] = None, log=None) -> Dict:
+                        name: Optional[str] = None, gather_reuse: Optional[dict] = None,
+                        log=None) -> Dict:
     """Build + optimize the crafting tree for one item at a (quality, variant)
     and persist it to saved_crafting_trees in the SAME shape the crafting-tree
     view saves/loads ({nodes, global_settings, summary}) so it opens natively
-    (task 5.9). Returns {tree_id, name}."""
+    (task 5.9). Returns {tree_id, name}.
+
+    Forwards db / session_uuid / gather_reuse to build_fastest_craft_tree so
+    Save produces the IDENTICAL tree the "Crafting tree" button opens (stored-
+    cell assembly + pinned gathers). Without them the save re-solved with
+    unpinned gathers, and the service frontier picked a different (wrong)
+    station than the one the user saw."""
     built = build_fastest_craft_tree(output_ref, session_data, ui_config,
                                      quality=quality, variant=variant,
-                                     name=name, log=log)
+                                     name=name, log=log,
+                                     db=db, session_uuid=session_uuid,
+                                     gather_reuse=gather_reuse)
     tree_id = db.save_crafting_tree(session_uuid, built['name'], output_ref,
                                     built['tree_data'])
     return {'tree_id': tree_id, 'name': built['name']}

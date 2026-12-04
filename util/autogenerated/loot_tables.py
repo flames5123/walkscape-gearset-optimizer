@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Loot tables - drop tables referenced by activities/items/recipes.
+Loot tables — drop tables referenced by activities/items/recipes.
 DO NOT EDIT MANUALLY
 """
 
@@ -3113,6 +3113,18 @@ LOOT_TABLES = {
                 'rowMaximumAmount': 5,
                 'minWeightScale': 0.05,
                 'requirementsBonuses': []
+            },
+            {
+                'rowItemID': 'coral_bait',
+                'name': 'Coral bait',
+                'icon': 'assets/icons/items/syrenthia/coral_bait.png',
+                'isMoney': False,
+                'linearWeightScaling': True,
+                'rowWeight': 0.7527,
+                'rowMinimumAmount': 1,
+                'rowMaximumAmount': 1,
+                'minWeightScale': None,
+                'requirementsBonuses': None
             }
         ],
         'subTables': [
@@ -6770,6 +6782,18 @@ LOOT_TABLES = {
                 'rowMinimumAmount': 1,
                 'rowMaximumAmount': 1,
                 'minWeightScale': 0,
+                'requirementsBonuses': None
+            },
+            {
+                'rowItemID': 'coral_bait',
+                'name': 'Coral bait',
+                'icon': 'assets/icons/items/syrenthia/coral_bait.png',
+                'isMoney': False,
+                'linearWeightScaling': True,
+                'rowWeight': 20,
+                'rowMinimumAmount': 1,
+                'rowMaximumAmount': 1,
+                'minWeightScale': None,
                 'requirementsBonuses': None
             }
         ],
@@ -13428,6 +13452,27 @@ LOOT_TABLES = {
                 'tableRows': []
             }
         ]
+    },
+    'thatchet_clearing': {
+        'id': 'thatchet_clearing',
+        'name': 'thatchet clearing',
+        'category': 'normal',
+        'noDropChance': 0.90625,
+        'tableRows': [
+            {
+                'rowItemID': 'root',
+                'name': 'Root',
+                'icon': 'assets/icons/items/materials/plants/roots.png',
+                'isMoney': False,
+                'linearWeightScaling': True,
+                'rowWeight': 12,
+                'rowMinimumAmount': 1,
+                'rowMaximumAmount': 1,
+                'minWeightScale': 0.05,
+                'requirementsBonuses': []
+            }
+        ],
+        'subTables': []
     },
     'tinkering': {
         'id': 'tinkering',

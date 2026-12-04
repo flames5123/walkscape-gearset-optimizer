@@ -57,15 +57,15 @@ def test_chest_shell_values_includes_three_known_chests():
 
 
 def test_coral_chest_uses_linear_expectation_math():
-    """Coral chest sea shell drop is 27.143% per roll, qty 6-12 (avg 9),
-    4 rolls per chest, fine fold factor 1.09 → ~10.65 shells/chest.
+    """Coral chest sea shell drop is 26.5714% per roll, qty 6-12 (avg 9),
+    4 rolls per chest, fine fold factor 1.09 → ~10.43 shells/chest.
 
     Formula matches util/coin_value's chest computation (linear
     expectation across rolls), NOT the compound 'at least one drop'
     probability. Confirmed in design discussion.
     """
     from util.shell_value import CHEST_SHELL_VALUES
-    expected = 4 * 0.27143 * 9 * (0.99 + 0.01 * 10)  # = 10.6509
+    expected = 4 * 0.265714 * 9 * (0.99 + 0.01 * 10)  # = 10.4266
     actual = CHEST_SHELL_VALUES['Container.CORAL_CHEST']
     assert abs(actual - expected) < 0.001
 

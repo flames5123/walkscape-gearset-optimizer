@@ -571,6 +571,16 @@ class CraftingTreeView extends Component {
                 }
                 this.summary = d.summary || null;
                 this._currentPresetId = null;
+                // The FC build already aggregated the whole-tree "Non-owned/
+                // Locked/Hidden Upgrades" from each node's stored
+                // slot_alternatives. Keep a copy: the _calculateOnly recompute
+                // below can drop per-node slot_alternatives on the /calculate
+                // round-trip, which empties summary.tree_upgrades and hides the
+                // section. We restore it afterwards if the recompute lost it.
+                const _fcTreeUpgrades = (this.summary
+                    && Array.isArray(this.summary.tree_upgrades)
+                    && this.summary.tree_upgrades.length)
+                    ? this.summary.tree_upgrades.slice() : null;
                 window._craftingTreeShowHolisticDetails =
                     !!(this.globalSettings && this.globalSettings.show_holistic_details);
                 store.update('ui.crafting_tree.target_item_id',
@@ -579,6 +589,34 @@ class CraftingTreeView extends Component {
                 store.update('ui.crafting_tree.global_settings', this.globalSettings);
                 if (this.summary) store.update('ui.crafting_tree.summary', this.summary);
                 this._renderTree();
+                // Recompute the summary from the rendered nodes, exactly like
+                // the saved-tree load path and the build-tree fallback both do.
+                // The server stashes the FC solve's own summary, which differs
+                // from the canonical calculate_tree result the crafting tree
+                // view shows (e.g. banked-off pine toolbox = 978). Without this
+                // recalc the tree opened via the FC button showed the FC number
+                // until a manual page reload (which runs this same recalc).
+                // preserveUI=true since we just rendered — avoids a flicker.
+                // EXCEPT when banked is on: the per-node ×qty + "N total,
+                // M owned" note live in the node BODY, which the preserveUI
+                // recalc does not rebuild (it only mutates metric spans). The
+                // server build opens banked-OFF, so a preserveUI recalc leaves
+                // the from-scratch quantities and no owned note until a reload.
+                // Force a full re-render when banked is on so the owned counts
+                // show immediately on FC-open.
+                const _bankedOn = !!(this.globalSettings && this.globalSettings.use_owned_quantities);
+                this._calculateOnly(true, !_bankedOn).then(() => {
+                    // Restore the FC-built upgrades rollup if the recompute
+                    // emptied it, so the "Non-owned/Locked/Hidden Upgrades"
+                    // section shows on FC-open without a manual Rerun Summary.
+                    if (_fcTreeUpgrades && this.summary
+                        && (!Array.isArray(this.summary.tree_upgrades)
+                            || this.summary.tree_upgrades.length === 0)) {
+                        this.summary.tree_upgrades = _fcTreeUpgrades;
+                        try { store.update('ui.crafting_tree.summary', this.summary); } catch (_) { /* ignore */ }
+                        this._rebuildSummaryDashboardOnly().catch(() => { /* non-fatal */ });
+                    }
+                }).catch(err => console.warn('FC-open recalc failed (non-fatal):', err));
                 return;
             } catch (e) {
                 console.warn('[crafting-tree] FC inline tree load failed; falling back', e);
@@ -795,6 +833,26 @@ class CraftingTreeView extends Component {
             this._optimizingNodeIds = new Set();
             this._updateMainOptimizeButtonState();
         }
+    }
+
+    /** Rebuild ONLY the SummaryDashboard child from this.summary, leaving every
+     *  per-node card untouched. Used to restore the FC-built tree_upgrades
+     *  rollup after an FC-open recompute (same destroy+recreate the preserveUI
+     *  path and the Rerun-Summary button use). */
+    async _rebuildSummaryDashboardOnly() {
+        const summaryContainer = this.$element.find('.crafting-tree-summary-container');
+        if (!this.summary || !summaryContainer.length) return;
+        this.childComponents = this.childComponents.filter(c => {
+            if (c && c.constructor && c.constructor.name === 'SummaryDashboard') {
+                try { c.destroy && c.destroy(); } catch (_) { /* ignore */ }
+                return false;
+            }
+            return true;
+        });
+        const SummaryDashboard = (await import('./crafting-tree-summary.js')).default;
+        const summaryDash = new SummaryDashboard(summaryContainer[0], { summary: this.summary });
+        this.childComponents.push(summaryDash);
+        try { this._syncSummaryRefreshVisibility(); } catch (_) { /* ignore */ }
     }
 
     async _calculateOnly(suppressButtonReset = false, preserveUI = false) {
@@ -1412,12 +1470,20 @@ class CraftingTreeView extends Component {
         // tree node + the summary dashboard. User re-runs
         // 'Calculate & Optimize All' to refresh — no auto-recalc here,
         // per explicit request: invalidate the whole tree on change.
+        // use_owned_quantities is handled separately below (recalc, not blank).
         const INVALIDATING_KEYS = ['target_quality', 'target_quantity', 'buffer_percentage'];
         const prev = this.globalSettings || {};
         const changedInvalidating = INVALIDATING_KEYS.some(k => prev[k] !== settings[k]);
+        // "Use banked materials" (use_owned_quantities) only changes quantity
+        // math (owned stock deducted) at each node, NOT gear choice. So instead
+        // of blanking + waiting for a manual re-optimize, recalc now so every
+        // node's "N total, M owned" shows immediately on toggle.
+        const bankedChanged = prev.use_owned_quantities !== settings.use_owned_quantities;
         this.globalSettings = settings;
         if (changedInvalidating) {
             this._invalidateTreeMetrics();
+        } else if (bankedChanged) {
+            this._calculateOnly(true).catch(err => console.warn('[ct] banked recalc failed (non-fatal):', err));
         }
         this._debounceSave();
     }

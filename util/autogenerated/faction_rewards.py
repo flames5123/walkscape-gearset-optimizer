@@ -65,7 +65,7 @@ ERDWISE = FactionRewardTrack(
         FactionTier(reputation_required=45, title='Aspiring Merchant', rewards=[
             FactionRewardEntry('Chest of Erdwise', 5, 'Container', 'Container.CHEST_OF_ERDWISE'),
             FactionRewardEntry('Proper shirt', 1, 'Loot', 'Item.PROPER_SHIRT'),
-            FactionRewardEntry('Creme brulee', 1, 'Consumable', 'Consumable.CREME_BRULEE'),
+            FactionRewardEntry('Creme brulee (Fine)', 1, 'Consumable', 'Consumable.CREME_BRULEE_FINE'),
             FactionRewardEntry('Trinketry chest', 1, 'Container', 'Container.TRINKETRY_CHEST'),
         ]),
     ]
@@ -135,26 +135,26 @@ JARVONIA = FactionRewardTrack(
         ]),
         FactionTier(reputation_required=60, title='Ally of Frost', rewards=[
             FactionRewardEntry('Chest of Jarvonia', 6, 'Container', 'Container.CHEST_OF_JARVONIA'),
-            FactionRewardEntry('Frozen bait', 1, 'Consumable', 'Consumable.FROZEN_BAIT'),
+            FactionRewardEntry('Frozen bait (Fine)', 1, 'Consumable', 'Consumable.FROZEN_BAIT_FINE'),
         ]),
         FactionTier(reputation_required=80, title='Faithful of Snow', rewards=[
             FactionRewardEntry('Chest of Jarvonia', 7, 'Container', 'Container.CHEST_OF_JARVONIA'),
             FactionRewardEntry('Zippy kicksled', 1, 'Loot', 'Item.ZIPPY_KICKSLED'),
-            FactionRewardEntry('Dynamite', 4, 'Consumable', 'Consumable.DYNAMITE'),
+            FactionRewardEntry('Dynamite (Fine)', 4, 'Consumable', 'Consumable.DYNAMITE_FINE'),
         ]),
         FactionTier(reputation_required=100, title='Disciple of Frost', rewards=[
             FactionRewardEntry('Chest of Jarvonia', 8, 'Container', 'Container.CHEST_OF_JARVONIA'),
-            FactionRewardEntry('Spicy pumpkin juice', 1, 'Consumable', 'Consumable.SPICY_PUMPKIN_JUICE'),
+            FactionRewardEntry('Spicy pumpkin juice (Fine)', 1, 'Consumable', 'Consumable.SPICY_PUMPKIN_JUICE_FINE'),
         ]),
         FactionTier(reputation_required=125, title='Master of Ice', rewards=[
             FactionRewardEntry('Chest of Jarvonia', 9, 'Container', 'Container.CHEST_OF_JARVONIA'),
             FactionRewardEntry('Sigil of the Ordained', 1, 'Collectible', 'Collectible.SIGIL_OF_THE_ORDAINED'),
-            FactionRewardEntry('Fried fish sandwich', 5, 'Consumable', 'Consumable.FRIED_FISH_SANDWICH'),
-            FactionRewardEntry('Spicy pumpkin juice', 1, 'Consumable', 'Consumable.SPICY_PUMPKIN_JUICE'),
+            FactionRewardEntry('Fried fish sandwich (Fine)', 5, 'Consumable', 'Consumable.FRIED_FISH_SANDWICH_FINE'),
+            FactionRewardEntry('Spicy pumpkin juice (Fine)', 1, 'Consumable', 'Consumable.SPICY_PUMPKIN_JUICE_FINE'),
         ]),
         FactionTier(reputation_required=150, title='Lord of Blizzard', rewards=[
             FactionRewardEntry('Chest of Jarvonia', 10, 'Container', 'Container.CHEST_OF_JARVONIA'),
-            FactionRewardEntry('Jarvonian pastry', 2, 'Consumable', 'Consumable.JARVONIAN_PASTRY'),
+            FactionRewardEntry('Jarvonian pastry (Fine)', 2, 'Consumable', 'Consumable.JARVONIAN_PASTRY_FINE'),
         ]),
     ]
 )
@@ -186,6 +186,31 @@ SYRENTHIA = FactionRewardTrack(
             FactionRewardEntry('Chest of Syrenthia', 5, 'Container', 'Container.CHEST_OF_SYRENTHIA'),
             FactionRewardEntry('Mark of the deep one', 1, 'Collectible', 'Collectible.MARK_OF_THE_DEEP_ONE'),
         ]),
+        FactionTier(reputation_required=60, title='Wave Whisperer', rewards=[
+            FactionRewardEntry('Chest of Syrenthia', 6, 'Container', 'Container.CHEST_OF_SYRENTHIA'),
+            FactionRewardEntry('Salty hops (Fine)', 3, 'Material', 'Material.SALTY_HOPS_FINE'),
+            FactionRewardEntry('Saltrum (Fine)', 3, 'Consumable', 'Consumable.SALTRUM_FINE'),
+        ]),
+        FactionTier(reputation_required=80, title='Navigator of the Current', rewards=[
+            FactionRewardEntry('Chest of Syrenthia', 7, 'Container', 'Container.CHEST_OF_SYRENTHIA'),
+            FactionRewardEntry('Coral bait', 3, 'Consumable', 'Consumable.CORAL_BAIT'),
+            FactionRewardEntry('Shell snatcher', 1, 'Loot', 'Item.SHELL_SNATCHER'),
+        ]),
+        FactionTier(reputation_required=100, title='Ally of the Sirens', rewards=[
+            FactionRewardEntry('Chest of Syrenthia', 8, 'Container', 'Container.CHEST_OF_SYRENTHIA'),
+            FactionRewardEntry('Coral bait (Fine)', 3, 'Consumable', 'Consumable.CORAL_BAIT_FINE'),
+        ]),
+        FactionTier(reputation_required=125, title='Deep Sea Voyager', rewards=[
+            FactionRewardEntry('Chest of Syrenthia', 9, 'Container', 'Container.CHEST_OF_SYRENTHIA'),
+            FactionRewardEntry('Underwater salad (Fine)', 5, 'Consumable', 'Consumable.UNDERWATER_SALAD_FINE'),
+            FactionRewardEntry('Kelp rolls (Fine)', 5, 'Consumable', 'Consumable.KELP_ROLLS_FINE'),
+            FactionRewardEntry('Tentacle crown', 1, 'Loot', 'Item.TENTACLE_CROWN'),
+        ]),
+        FactionTier(reputation_required=150, title='Master of the Ocean', rewards=[
+            FactionRewardEntry('Chest of Syrenthia', 10, 'Container', 'Container.CHEST_OF_SYRENTHIA'),
+            FactionRewardEntry('Bubble berries blueprint', 1, 'Blueprint', 'Blueprint.BUBBLE_BERRIES_BLUEPRINT'),
+            FactionRewardEntry('Bubble berries', 5, 'Consumable', 'Consumable.BUBBLE_BERRIES'),
+        ]),
     ]
 )
 
@@ -216,6 +241,31 @@ TRELLIN = FactionRewardTrack(
             FactionRewardEntry('Chest of Trellin', 5, 'Container', 'Container.CHEST_OF_TRELLIN'),
             FactionRewardEntry('Circular root trinket', 1, 'Material', 'Material.CIRCULAR_ROOT_TRINKET'),
             FactionRewardEntry('Cooked shark', 10, 'Consumable', 'Consumable.COOKED_SHARK'),
+        ]),
+        FactionTier(reputation_required=60, title='Frog Whisperer', rewards=[
+            FactionRewardEntry('Chest of Trellin', 6, 'Container', 'Container.CHEST_OF_TRELLIN'),
+            FactionRewardEntry('Schnitzel', 1, 'Consumable', 'Consumable.SCHNITZEL'),
+            FactionRewardEntry('Cooked swordfish', 10, 'Consumable', 'Consumable.COOKED_SWORDFISH'),
+        ]),
+        FactionTier(reputation_required=80, title='Warden of the Fen', rewards=[
+            FactionRewardEntry('Chest of Trellin', 7, 'Container', 'Container.CHEST_OF_TRELLIN'),
+            FactionRewardEntry('Schnitzel', 3, 'Consumable', 'Consumable.SCHNITZEL'),
+            FactionRewardEntry('Schnitzel (Fine)', 1, 'Consumable', 'Consumable.SCHNITZEL_FINE'),
+        ]),
+        FactionTier(reputation_required=100, title='Ally of the Swamp Spirits', rewards=[
+            FactionRewardEntry('Chest of Trellin', 8, 'Container', 'Container.CHEST_OF_TRELLIN'),
+            FactionRewardEntry('Salmon pie (Fine)', 5, 'Consumable', 'Consumable.SALMON_PIE_FINE'),
+            FactionRewardEntry('Woodcutting memosphere', 10, 'Consumable', 'Consumable.WOODCUTTING_MEMOSPHERE'),
+            FactionRewardEntry('Greenwood hacker', 1, 'Loot', 'Item.GREENWOOD_HACKER'),
+        ]),
+        FactionTier(reputation_required=125, title='Bog Explorer', rewards=[
+            FactionRewardEntry('Chest of Trellin', 9, 'Container', 'Container.CHEST_OF_TRELLIN'),
+            FactionRewardEntry('Spicy moray (Fine)', 10, 'Consumable', 'Consumable.SPICY_MORAY_FINE'),
+            FactionRewardEntry('Circular root trinket (Fine)', 1, 'Material', 'Material.CIRCULAR_ROOT_TRINKET_FINE'),
+        ]),
+        FactionTier(reputation_required=150, title='Swamp Sage', rewards=[
+            FactionRewardEntry('Chest of Trellin', 10, 'Container', 'Container.CHEST_OF_TRELLIN'),
+            FactionRewardEntry('Trellin logging badge', 1, 'Collectible', 'Collectible.TRELLIN_LOGGING_BADGE'),
         ]),
     ]
 )

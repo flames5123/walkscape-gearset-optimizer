@@ -1370,9 +1370,12 @@ class ItemSelectionPopup extends Component {
             // "Fishing rod rest" / "Fishing cage" as satisfying a "fishing rod"
             // requirement. Must mirror util/walkscape_constants.py:item_has_keyword.
             const requiredKeywords = css.currentRequiredKeywords || [];
-            if (requiredKeywords.length > 0 && item.keywords && item.keywords.length > 0) {
+            // Effective keywords include any the item COUNTS AS (e.g. Bubble
+            // berries counts as diving gear underwater).
+            const effItemKws = (item.keywords || []).concat(item.counts_as_keywords || []);
+            if (requiredKeywords.length > 0 && effItemKws.length > 0) {
                 const hasRequiredKeyword = requiredKeywords.some(reqKw =>
-                    item.keywords.some(kw => kw.toLowerCase() === reqKw.toLowerCase())
+                    effItemKws.some(kw => kw.toLowerCase() === reqKw.toLowerCase())
                 );
                 if (hasRequiredKeyword) return true;
             }
@@ -2704,11 +2707,17 @@ class ItemSelectionPopup extends Component {
             gatedHtml = this.renderGatedStats(item.gated_stats, item);
         }
 
-        // If the item has no always-on stats but DOES have renderable gated
-        // stats (e.g. Map of Arenum's item_ownership per-region DA), drop the
-        // misleading "No stats" placeholder so the gated rows stand alone.
+        // Counts-as lines (e.g. Bubble berries "+1 to Expert Diving Gear
+        // count"). The buff has no numeric stat, so the normal variant would
+        // otherwise show only "No stats".
+        const countsAsHtml = this.renderCountsAsStats(item);
+
+        // If the item has no always-on stats but DOES have renderable gated or
+        // counts-as rows (e.g. Map of Arenum's item_ownership per-region DA, or
+        // Bubble berries' diving-gear counts-as), drop the misleading "No
+        // stats" placeholder so those rows stand alone.
         const baseStatsEmpty = !stats || Object.keys(stats).length === 0;
-        const statsHtmlDisplay = (baseStatsEmpty && gatedHtml) ? '' : statsHtml;
+        const statsHtmlDisplay = (baseStatsEmpty && (gatedHtml || countsAsHtml)) ? '' : statsHtml;
 
         // Render pet ability info if present
         let abilityHtml = '';
@@ -2811,6 +2820,7 @@ class ItemSelectionPopup extends Component {
                 ${wikiAndKeywordsHtml}
                 ${renderRequirementsRow(item.requirements)}
                 ${petReqHtml}
+                ${countsAsHtml}
                 ${statsHtmlDisplay}
                 ${consumableDurationHtml(item, { variant: item.is_fine ? 'fine' : 'normal' })}
                 ${gatedHtml}
@@ -2871,6 +2881,31 @@ class ItemSelectionPopup extends Component {
     }
 
     /**
+     * Render the "counts as" line for items whose counts-as buff carries no
+     * numeric stat (e.g. Bubble berries counts as Expert Diving Gear
+     * underwater): "+1 to <Keyword> count", scoped by counts_as_location.
+     * Only the PRIMARY (first) tier is shown — in-game it implies the lower
+     * diving-gear tiers. Normal and fine are already separate popup rows, so
+     * this renders one row for whichever variant is shown. Built directly
+     * (lowercase game text "to ... count") rather than through formatStatName.
+     * @param {Object} item - Item to render the counts-as line for
+     * @returns {string} HTML for the counts-as stat row
+     */
+    renderCountsAsStats(item) {
+        const kws = (item && item.counts_as_keywords) || [];
+        if (!kws.length) return '';
+        const loc = item.counts_as_location || 'global';
+        const condition = formatCondition('global', loc);
+        return `
+            <div class="popup-stat-row">
+                <span class="stat-value-positive">+1</span>
+                <span class="popup-stat-name">to ${kws[0]} count</span>
+                <span class="popup-stat-condition">${condition}</span>
+            </div>
+        `;
+    }
+
+    /**
      * Render stats from a stats object
      * @param {Object} stats - Stats object {skill: {location: {stat: value}}}
      * @returns {string} HTML for stats
@@ -2915,6 +2950,42 @@ class ItemSelectionPopup extends Component {
      * @returns {string} HTML for gated stats
      */
     renderGatedStats(gatedStats, item) {
+        // Activity-gated stats render FIRST, as a condition (not a pass/fail
+        // gate): the bonus applies only while doing a specific activity, e.g.
+        // Zippy kicksled's -5 steps while doing Sledding.
+        let actHtml = '';
+        if (gatedStats && gatedStats.activity) {
+            const rows = [];
+            for (const [activityName, actStats] of Object.entries(gatedStats.activity)) {
+                let label = String(activityName).replace(/_/g, ' ');
+                label = label.charAt(0).toUpperCase() + label.slice(1);
+                for (const [skill, locationStats] of Object.entries(actStats)) {
+                    for (const [location, statsByLocation] of Object.entries(locationStats)) {
+                        for (const [statName, statValue] of Object.entries(statsByLocation)) {
+                            const formatted = this.formatStatName(statName);
+                            const valueStr = this.formatStatValue(statName, statValue);
+                            const valueClass = this.getStatValueClass(statName, statValue);
+                            const baseCond = formatCondition(skill, location);
+                            const cond = (baseCond && baseCond !== 'Global')
+                                ? `${baseCond}, while doing <strong>${label}</strong> activity`
+                                : `While doing <strong>${label}</strong> activity`;
+                            rows.push(`
+                                <div class="popup-stat-row">
+                                    <span class="${valueClass}">${valueStr}</span>
+                                    <span class="popup-stat-name">${formatted}</span>
+                                    <span class="popup-stat-condition">${cond}</span>
+                                </div>
+                            `);
+                        }
+                    }
+                }
+            }
+            actHtml = rows.join('');
+        }
+        return actHtml + this._renderGatedStatsInner(gatedStats, item);
+    }
+
+    _renderGatedStatsInner(gatedStats, item) {
         const statsHtml = [];
 
         // Achievement Points requirements
@@ -3813,8 +3884,12 @@ class ItemSelectionPopup extends Component {
         } else if (fullItem.gated_stats) {
             gatedHtml = this.renderGatedStats(fullItem.gated_stats, fullItem);
         }
+        // Counts-as lines (e.g. equipped Bubble berries "+1 to Expert Diving
+        // Gear count") — the buff has no numeric stat, so the normal variant
+        // would otherwise show only "No stats".
+        const countsAsHtml = this.renderCountsAsStats(fullItem);
         const baseStatsEmpty = !stats || Object.keys(stats).length === 0;
-        const statsHtmlDisplay = (baseStatsEmpty && gatedHtml) ? '' : statsHtml;
+        const statsHtmlDisplay = (baseStatsEmpty && (gatedHtml || countsAsHtml)) ? '' : statsHtml;
 
         console.log('Rendering current item with stats, statsHtml length:', statsHtml.length);
 
@@ -3880,6 +3955,7 @@ class ItemSelectionPopup extends Component {
                     ${qualityChipsHtml}
                     ${wikiAndKeywordsHtml}
                     ${renderRequirementsRow(fullItem.requirements)}
+                    ${countsAsHtml}
                     ${statsHtmlDisplay}
                     ${consumableDurationHtml(fullItem, { variant: (currentSlotItem.is_fine || (currentSlotItem.name && currentSlotItem.name.includes('(Fine)'))) ? 'fine' : 'normal' })}
                     ${gatedHtml}
@@ -4285,6 +4361,9 @@ class ItemSelectionPopup extends Component {
                     oldDisp = liveOldValue;
                 }
             }
+            // Tree-node recipe alts: anchor step values to the node's real
+            // displayed total (fix the inflated/inconsistent per-slot number).
+            [oldDisp, newDisp] = this._ctAnchorTreeSteps(alt, oldDisp, newDisp);
 
             const _parts = this._upgradeValueParts(alt, oldDisp, newDisp);
             if (_parts.isList) {
@@ -4451,6 +4530,33 @@ class ItemSelectionPopup extends Component {
      *              drops grouped with names joined by "/", drops-style
      *              rounding. Falls back to average when no component_values.
      */
+    /** Re-anchor a tree-node recipe alternative's old/new STEP values to the
+     *  node's own displayed total steps. The optimizer scores recipe-node
+     *  alternatives in a per-slot craft-cost objective that is inflated and
+     *  INCONSISTENT across slots (the same gearset gave a different "current"
+     *  total for the head slot vs a tool slot) and far above the tree's summary
+     *  total — so a popup showed e.g. 2.4M when the craft is ~380K. The RELATIVE
+     *  improvement (delta_pct) is valid, so we keep it and anchor old -> the
+     *  node's real steps, scaling new by the same ratio. No-op (returns the
+     *  inputs unchanged) unless the context carries a finite nodeDisplaySteps
+     *  and the alt's metric is actually a step metric. */
+    _ctAnchorTreeSteps(alt, oldV, newV) {
+        const ctx = this._treeNodeContext;
+        const base = ctx && Number(ctx.nodeDisplaySteps);
+        if (!ctx || !Number.isFinite(base) || base <= 0) return [oldV, newV];
+        const pm = String((alt && alt.primary_metric) || '');
+        const bm = pm.indexOf('::') >= 0 ? pm.slice(0, pm.indexOf('::')) : pm;
+        const STEP_METRICS = new Set(['total_tree_steps_for_target', 'steps_for_target', 'total_steps']);
+        if (!STEP_METRICS.has(bm)) return [oldV, newV];
+        let ratio = null;
+        if (alt.delta_pct != null && Number.isFinite(Number(alt.delta_pct))) {
+            ratio = 1 + Number(alt.delta_pct) / 100;
+        } else if (alt.old_value && alt.new_value != null && Number(alt.old_value) !== 0) {
+            ratio = Number(alt.new_value) / Number(alt.old_value);
+        }
+        return (ratio == null) ? [base, base] : [base, base * ratio];
+    }
+
     _upgradeValueParts(alt, oldDisp, newDisp) {
         const mode = this._nonOwnedDisplayMode();
         const comp = alt && alt.component_values;
@@ -6236,6 +6342,9 @@ class ItemSelectionPopup extends Component {
                             displayLabel = 'Steps for crafting tree';
                         }
                     }
+                    // Tree-node recipe alts: anchor step values to the node's
+                    // real displayed total (fix the 2.4M-vs-380K mismatch).
+                    [oldVal, newVal] = this._ctAnchorTreeSteps(alt, oldVal, newVal);
                     const _parts = this._upgradeValueParts(alt, oldVal, newVal);
                     if (_parts.isList) {
                         metricHtml = `<div class="alt-metric-detail">${displayLabel}:`

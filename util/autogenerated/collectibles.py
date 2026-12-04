@@ -210,6 +210,10 @@ COLLECTIBLES = [
         _stats={'global': {'global': {'find_collectibles': 2.0}}}
     ),
     CollectibleInstance(
+        name='Trellin logging badge',
+        _stats={'woodcutting': {'global': {'double_rewards': 1.0}}}
+    ),
+    CollectibleInstance(
         name='Underwater map',
         _stats={}
     ),
@@ -287,6 +291,7 @@ class Collectible:
     TERRIFYING_FOSSIL = COLLECTIBLES_BY_NAME['Terrifying fossil']
     TINY_SWAN_ICE_SCULPTURE = COLLECTIBLES_BY_NAME['Tiny swan ice sculpture']
     TREASURE_HUNTER_TOKEN = COLLECTIBLES_BY_NAME['Treasure hunter token']
+    TRELLIN_LOGGING_BADGE = COLLECTIBLES_BY_NAME['Trellin logging badge']
     UNDERWATER_MAP = COLLECTIBLES_BY_NAME['Underwater map']
     VERY_SHINY_STONE = COLLECTIBLES_BY_NAME['Very shiny stone']
     WALRUS_TUSK = COLLECTIBLES_BY_NAME['Walrus tusk']

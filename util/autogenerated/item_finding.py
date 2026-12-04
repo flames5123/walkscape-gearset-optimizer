@@ -92,8 +92,9 @@ class ItemFindingCategory:
     FISHING_BAIT = CategoryInstance(
         name='Fishing Bait',
         drops=[
-            DropEntry(item_name='Bug bait', item_ref='Consumable.BUG_BAIT', quantity=Quantity(min_qty=1, max_qty=1), chance_percent=50.0),
-            DropEntry(item_name='Frozen bait', item_ref='Consumable.FROZEN_BAIT', quantity=Quantity(min_qty=1, max_qty=1), chance_percent=50.0),
+            DropEntry(item_name='Bug bait', item_ref='Consumable.BUG_BAIT', quantity=Quantity(min_qty=1, max_qty=1), chance_percent=33.333),
+            DropEntry(item_name='Coral bait', item_ref='Consumable.CORAL_BAIT', quantity=Quantity(min_qty=1, max_qty=1), chance_percent=33.333),
+            DropEntry(item_name='Frozen bait', item_ref='Consumable.FROZEN_BAIT', quantity=Quantity(min_qty=1, max_qty=1), chance_percent=33.333),
         ]
     )
 

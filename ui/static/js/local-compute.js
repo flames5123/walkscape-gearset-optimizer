@@ -617,11 +617,17 @@ export function runStatsReportLocal(payload, onProgress) {
   let doneBase = 0;      // jobs attempted in prior (finished) passes
   let perShardDone = []; // current pass, per shard
   let passTotalSeen = 0; // current pass's own reported global_total
+  // FC denominator RESERVE: the fastest_craft phase's planned cells
+  // (fc_todo + target_items_missing), fetched ONCE up front (async body below)
+  // and folded into the denominator from the FIRST tick, so the count never
+  // JUMPS when the FC phase starts and never GROWS mid-run.
+  let _fcReserve = 0;      // fixed FC cell count added to every emit's total
+  let _fcPlanEarly = null; // the /plan response, reused by the FC phase
   const emit = () => {
     if (!onProgress) return;
     let done = doneBase + perShardDone.reduce((a, b) => a + b, 0);
     if (globalTotal > 0) done = Math.min(done, globalTotal);
-    try { onProgress(done, globalTotal); } catch (e) { /* ignore */ }
+    try { onProgress(done, globalTotal + _fcReserve); } catch (e) { /* ignore */ }
   };
 
   console.log(tag, 'running locally: ' + _groups.map(g => g.cats.join('+') + '@' + g.workers + 'w/c' + g.chunk).join(', '));
@@ -1211,6 +1217,24 @@ export function runStatsReportLocal(payload, onProgress) {
   return (async () => {
     let ok = 0, failed = 0, done = 0;
     let completedAll = (payload.completed || []).slice();
+    // Reserve the fastest_craft cell count in the denominator BEFORE the
+    // regular passes emit, so the bar shows the full fixed total from 0/N
+    // instead of jumping when the FC phase starts. ONE /plan call, reused by
+    // the FC phase below. On failure the reserve stays 0 (degrades to the old
+    // behaviour rather than breaking).
+    if (_hasFC) {
+      try {
+        const _rp0 = payload.run_params || {};
+        const _pr0 = await _postJsonWithRetry('/api/fastest-craft/plan',
+          { categories: _rp0.fastest_craft_categories || [] });
+        if (_pr0 && _pr0.ok) {
+          _fcPlanEarly = await _pr0.json();
+          _fcReserve = ((_fcPlanEarly && _fcPlanEarly.fc_todo_cells) || 0)
+            + ((_fcPlanEarly && _fcPlanEarly.target_items_missing) || 0);
+          try { emit(); } catch (_) { /* ignore */ }
+        }
+      } catch (e) { console.error(tag, 'early fastest_craft /plan failed (count may jump):', e); }
+    }
     for (let gi = 0; gi < _groups.length; gi++) {
       const g = _groups[gi];
       const cats = (g.cats || []).filter(Boolean);
@@ -1265,11 +1289,17 @@ export function runStatsReportLocal(payload, onProgress) {
       // (fc_todo_cells + target_items_missing) server-side — Pyodide can't, it
       // has no DB and the stale detector isn't bundled. On failure, fall back to
       // solving everything (no only_refs), preserving pre-Phase-6 behavior.
-      let _plan = null;
-      try {
-        const _pr = await _postJsonWithRetry('/api/fastest-craft/plan', { categories: _selIds });
-        if (_pr && _pr.ok) _plan = await _pr.json();
-      } catch (e) { console.error(tag, 'fastest_craft /plan failed, solving all:', e); }
+      // Reuse the plan fetched up front for the denominator reserve — do NOT
+      // refetch: a second /plan returns a SMALLER todo set (cells solved since)
+      // and would shrink the denominator mid-run. Fetch only if the early one
+      // failed.
+      let _plan = _fcPlanEarly;
+      if (!_plan) {
+        try {
+          const _pr = await _postJsonWithRetry('/api/fastest-craft/plan', { categories: _selIds });
+          if (_pr && _pr.ok) _plan = await _pr.json();
+        } catch (e) { console.error(tag, 'fastest_craft /plan failed, solving all:', e); }
+      }
       const _tiMissing = (_plan && _plan.target_items_missing) || 0;
       const _fcTotPlanned = _plan ? (_plan.fc_todo_cells || 0) : null;
       // Thread the goals report's SELECTED pet / consumable options onto

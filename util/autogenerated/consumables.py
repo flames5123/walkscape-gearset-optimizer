@@ -10,12 +10,18 @@ from util.stats_mixin import StatsMixin
 
 class ConsumableItem(StatsMixin):
     """Base class for consumable instances"""
-    def __init__(self, name: str, keywords: List[str], attributes: Dict, duration: int, value: int):
+    def __init__(self, name: str, keywords: List[str], attributes: Dict, duration: int, value: int, counts_as_keywords: List[str] = None, counts_as_location: str = None):
         self.name = name
         self.keywords = keywords
         self._stats = attributes
         self.duration = duration
         self.value = value
+        # Keywords this consumable COUNTS AS for activity keyword-count
+        # requirements (e.g. Bubble berries counts as diving gear underwater).
+        self.counts_as_keywords = counts_as_keywords or []
+        # Display-only location scope for the counts-as line (e.g.
+        # "underwater"); None when the counts-as buff is unscoped.
+        self.counts_as_location = counts_as_location
         self.gated_stats = {}
 
     @property
@@ -123,6 +129,26 @@ class Consumable:
         attributes={'traveling': {'global': {'work_efficiency': 25.0}}},
         duration=1000,
         value=24
+    )
+
+    BUBBLE_BERRIES = ConsumableItem(
+        name='Bubble berries',
+        keywords=['Food', 'Aquatic'],
+        attributes={},
+        duration=1000,
+        value=3,
+        counts_as_keywords=['Expert Diving Gear', 'Advanced Diving Gear', 'Diving Gear'],
+        counts_as_location='underwater'
+    )
+
+    BUBBLE_BERRIES_FINE = ConsumableItem(
+        name='Bubble berries (Fine)',
+        keywords=['Food', 'Aquatic'],
+        attributes={'global': {'underwater': {'work_efficiency': 5.0}}},
+        duration=1000,
+        value=17,
+        counts_as_keywords=['Expert Diving Gear', 'Advanced Diving Gear', 'Diving Gear'],
+        counts_as_location='underwater'
     )
 
     BUG_BAIT = ConsumableItem(
@@ -411,6 +437,22 @@ class Consumable:
         attributes={},
         duration=0,
         value=0
+    )
+
+    CORAL_BAIT = ConsumableItem(
+        name='Coral bait',
+        keywords=['Fishing', 'Fishing Bait'],
+        attributes={'fishing': {'global': {'chest_finding': 15.0}}},
+        duration=1000,
+        value=6
+    )
+
+    CORAL_BAIT_FINE = ConsumableItem(
+        name='Coral bait (Fine)',
+        keywords=['Fishing', 'Fishing Bait'],
+        attributes={'fishing': {'global': {'chest_finding': 30.0}}},
+        duration=1000,
+        value=27
     )
 
     CRAB_ROLLS = ConsumableItem(

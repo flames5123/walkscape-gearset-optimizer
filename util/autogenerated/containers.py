@@ -462,11 +462,12 @@ class Container:
         name='Coral chest',
         container_type='unique_openable',
         main_table=[
-            DropEntry(item_name='Sea shell', item_ref="Material.SEA_SHELL", quantity=Quantity(min_qty=6, max_qty=12), chance_percent=27.1429),
-            DropEntry(item_name='Pearls', item_ref="Material.PEARLS", quantity=Quantity(min_qty=1, max_qty=1), chance_percent=27.1429),
-            DropEntry(item_name='Salty hops', item_ref="Material.SALTY_HOPS", quantity=Quantity(min_qty=1, max_qty=2), chance_percent=13.5714),
-            DropEntry(item_name='Kelp', item_ref="Material.KELP", quantity=Quantity(min_qty=3, max_qty=5), chance_percent=13.5714),
-            DropEntry(item_name='Coral', item_ref="Material.CORAL", quantity=Quantity(min_qty=3, max_qty=5), chance_percent=13.5714),
+            DropEntry(item_name='Sea shell', item_ref="Material.SEA_SHELL", quantity=Quantity(min_qty=6, max_qty=12), chance_percent=26.5714),
+            DropEntry(item_name='Pearls', item_ref="Material.PEARLS", quantity=Quantity(min_qty=1, max_qty=1), chance_percent=26.5714),
+            DropEntry(item_name='Salty hops', item_ref="Material.SALTY_HOPS", quantity=Quantity(min_qty=1, max_qty=2), chance_percent=13.2857),
+            DropEntry(item_name='Kelp', item_ref="Material.KELP", quantity=Quantity(min_qty=3, max_qty=5), chance_percent=13.2857),
+            DropEntry(item_name='Coral', item_ref="Material.CORAL", quantity=Quantity(min_qty=3, max_qty=5), chance_percent=13.2857),
+            DropEntry(item_name='Coral bait', item_ref="Consumable.CORAL_BAIT", quantity=Quantity(min_qty=1, max_qty=1), chance_percent=2.0000),
         ],
         uncommon_table=[
             DropEntry(item_name='Coral cape', item_ref="Item.CORAL_CAPE", quantity=Quantity(min_qty=1, max_qty=1), chance_percent=5.0000),

@@ -20,7 +20,7 @@ import re
 # Import everything from walkscape_constants which handles circular imports correctly
 from util.walkscape_constants import (
     Item, Material, Consumable, Container, Activity,
-    Collectible, COLLECTIBLES_BY_NAME
+    Collectible, COLLECTIBLES_BY_NAME, Blueprint, BLUEPRINTS_BY_NAME
 )
 
 # Import new data modules for categorization
@@ -133,6 +133,8 @@ _CONSUMABLE_SKILL_DISPLAY = {
     'artisan': 'Artisan',
     'gathering': 'Gathering',
     'utility': 'Utility',
+    'aquatic': 'Aquatic',
+    'memosphere': 'Memosphere',
 }
 
 
@@ -141,10 +143,17 @@ def consumable_skill_affinity(consumable) -> str:
 
     Stats are shaped {skill: {location: {stat: value}}}; the first non-'global'
     skill wins (most consumables have one), else 'Global'."""
-    if not consumable._stats:
-        return 'Global'
-    skills = [skill for skill in consumable._stats.keys() if skill != 'global']
+    skills = [skill for skill in (consumable._stats or {}).keys() if skill != 'global']
     if not skills:
+        # No skill-scoped stats. Group by keyword into their own tabs instead
+        # of lumping into Global:
+        #  - Memospheres (skill-XP tokens) -> Memosphere
+        #  - Aquatic/underwater consumables (e.g. Bubble berries) -> Aquatic
+        kws = {str(k).lower() for k in (getattr(consumable, 'keywords', None) or [])}
+        if 'memosphere' in kws:
+            return 'Memosphere'
+        if 'aquatic' in kws:
+            return 'Aquatic'
         return 'Global'
     skill = skills[0]
     return _CONSUMABLE_SKILL_DISPLAY.get(skill.lower(), skill.capitalize())
@@ -328,6 +337,8 @@ class ItemCatalog:
                         'value': consumable.value if not is_fine else None,
                         'value_fine': consumable.value if is_fine else None,
                         'keywords': consumable.keywords,
+                        'counts_as_keywords': getattr(consumable, 'counts_as_keywords', []) or [],
+                        'counts_as_location': getattr(consumable, 'counts_as_location', None),
                         'stats': consumable._stats if not is_fine else None,
                         'stats_fine': consumable._stats if is_fine else None,
                         'rarity': 'common',
@@ -671,7 +682,7 @@ class ItemCatalog:
         for faction_name, track in ALL_FACTION_TRACKS.items():
             for tier in track.tiers:
                 for reward in tier.rewards:
-                    if reward.item_type != 'Loot':
+                    if reward.item_type not in ('Loot', 'Blueprint'):
                         continue
                     key = (faction_name, reward.item_name)
                     if key in seen:
@@ -1116,8 +1127,55 @@ class ItemCatalog:
         
         return {}
     
+    def _faction_source_for(self, item_name: str):
+        """(faction_slug, reputation, faction_display, tier_title) of the faction
+        tier that grants item_name, else ('', 0, '', ''). Slug matches
+        character.reputation keys (lowercase); faction_display + tier_title are
+        for the inline source panel (e.g. "Syrenthia — Master of the Ocean")."""
+        if not item_name:
+            return '', 0, '', ''
+        target = item_name.strip().lower()
+        for faction_name, track in ALL_FACTION_TRACKS.items():
+            for tier in track.tiers:
+                for rw in tier.rewards:
+                    if str(rw.item_name).strip().lower() == target:
+                        return (str(faction_name).strip().lower().replace(' ', '_'),
+                                int(tier.reputation_required),
+                                str(faction_name).strip(),
+                                str(getattr(tier, 'title', '') or ''))
+        return '', 0, '', ''
+
     def _find_item_by_name(self, name: str) -> Optional[Dict]:
         """Find item by name across all item types"""
+        # Try blueprints (a distinct item type, not covered by the Item/Material
+        # scans below). Claimed blueprints are not in the character export, so
+        # ownership is inferred from faction reputation client-side.
+        for _bp in BLUEPRINTS_BY_NAME.values():
+            if _bp.name.lower() == name.lower():
+                _af, _ar, _afd, _att = self._faction_source_for(_bp.name)
+                return {
+                    'id': _bp.item_id,
+                    'name': _bp.name,
+                    'type': 'blueprint',
+                    'slot': None,
+                    'keywords': list(_bp.keywords or []),
+                    'rarity': 'common',
+                    'icon_path': f"/assets/icons/items/blueprints/{_bp.item_id}.svg",
+                    'stats': None,
+                    'has_fine': False,
+                    # Claimed blueprints aren't in the character export; the client
+                    # auto-marks this owned once the source reputation is met.
+                    'auto_own_faction': _af,
+                    'auto_own_reputation': _ar,
+                    # Inline source panel (a blueprint has no stats — show where
+                    # it comes from directly, not only behind the Sources click).
+                    'faction_source': ({
+                        'type': 'faction_reward',
+                        'faction': _afd,
+                        'tier_title': _att,
+                        'reputation': _ar,
+                    } if _af else None),
+                }
         # Try equipment
         for attr_name in dir(Item):
             if attr_name.startswith('_'):

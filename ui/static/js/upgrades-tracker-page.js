@@ -829,6 +829,12 @@ export class UpgradesTrackerPage {
 
     // Best-effort on-demand alternatives when a row wasn't computed by the
     // worker. Decodes the row's gearset and calls the slot-alternatives endpoint.
+    _rowPrimaryLocation(row) {
+        let mj = row.metrics_json || row.metricsJson || {};
+        if (typeof mj === 'string') { try { mj = JSON.parse(mj); } catch (_) { mj = {}; } }
+        return (mj && mj.primary_location) || null;
+    }
+
     async _computeAltsOnDemand(row) {
         const exp = row.gearset_export;
         if (!exp) return null;
@@ -840,6 +846,7 @@ export class UpgradesTrackerPage {
             category: 'new_items',
             chest_name: row.chest_name || null,
             gearset_slots: slots,
+            location: this._rowPrimaryLocation(row),
             result_id: row.id,
         }));
         if (!resp || !resp.success) return null;

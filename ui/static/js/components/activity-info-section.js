@@ -734,14 +734,18 @@ class ActivityInfoSection extends Component {
                 let keywordCount = 0;
 
                 for (const [slot, slotItem] of Object.entries(currentGear)) {
-                    if (!slotItem || !slotItem.keywords) continue;
+                    if (!slotItem) continue;
+                    // Effective keywords include any the item COUNTS AS (e.g.
+                    // Bubble berries counts as diving gear underwater).
+                    const effKws = (slotItem.keywords || []).concat(slotItem.counts_as_keywords || []);
+                    if (effKws.length === 0) continue;
 
                     // Check if any keyword matches (case-insensitive, EXACT match).
                     // EXACT match — substring match would incorrectly count
                     // "Fishing rod rest" / "Fishing cage" / "Fishing tool" as
                     // satisfying a "fishing rod" requirement. Must mirror
                     // util/walkscape_constants.py:item_has_keyword.
-                    const hasKeyword = slotItem.keywords.some(kw =>
+                    const hasKeyword = effKws.some(kw =>
                         kw.toLowerCase() === keyword.toLowerCase()
                     );
 

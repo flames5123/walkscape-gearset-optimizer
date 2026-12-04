@@ -53,6 +53,12 @@ class OwnedItemsSection extends CollapsibleSection {
         this.subscribe('items', () => this.updateCounts());
         this.subscribe('ui.user_overrides.items', () => this.updateCounts());
 
+        // Auto-own faction-reward items the player receives at a reputation tier
+        // (e.g. Bubble berries blueprint at Syrenthia 150) — these are not in the
+        // character export, so their owned state is derived from reputation.
+        this.subscribe('character.reputation', () => this._applyAutoOwnFromReputation());
+        this._applyAutoOwnFromReputation();
+
         // Re-render custom items when generic items change
         this.subscribe('genericItems', () => {
             // Destroy existing generic item ItemRow components
@@ -828,6 +834,40 @@ class OwnedItemsSection extends CollapsibleSection {
      * @param {Array} items - Array of item objects
      * @returns {number} Count of obtained items
      */
+    /**
+     * Mark faction-reward items owned once the character meets the granting
+     * reputation (e.g. Bubble berries blueprint at Syrenthia 150). Claimed
+     * blueprints aren't in the character export, so their owned state is
+     * derived from reputation. Writes into store.state.items so every consumer
+     * (checkboxes + counts) reflects it. An explicit user override always wins,
+     * so a manual uncheck is respected.
+     */
+    _applyAutoOwnFromReputation() {
+        const catalog = this.catalog || (this.props && this.props.catalog);
+        const fr = catalog && catalog.categories && catalog.categories.loot
+            && catalog.categories.loot.faction_rewards;
+        if (!fr) return;
+        const rep = (store.state.character && store.state.character.reputation) || {};
+        let changed = false;
+        for (const faction of Object.keys(fr)) {
+            for (const item of (fr[faction] || [])) {
+                if (!item || !item.auto_own_faction) continue;
+                const met = Number(rep[item.auto_own_faction] || 0) >= Number(item.auto_own_reputation || 0);
+                if (!met) continue;
+                const ovItems = store.state.ui && store.state.ui.user_overrides
+                    && store.state.ui.user_overrides.items;
+                const ov = ovItems && ovItems[item.id];
+                if (ov && ov.has !== undefined) continue; // explicit user choice wins
+                const cur = store.state.items[item.id] || {};
+                if (cur.has !== true) {
+                    store.state.items[item.id] = Object.assign({}, cur, { has: true });
+                    changed = true;
+                }
+            }
+        }
+        if (changed) this.updateCounts();
+    }
+
     countObtained(items) {
         return items.filter(item => {
             // Check user overrides first, then fall back to base items state

@@ -102,7 +102,7 @@ class ExactTargetRateOptimizer(ExactCoinsOptimizer):
             cand_axes = set(_fixed_axes)
         else:
             cand_axes = set(_TARGET_FIND_AXES)
-            _all_keys, _ = self._pool_cache.stat_keys(skill, location)
+            _all_keys, _ = self._pool_cache.stat_keys(skill, location, activity)
             for key in _all_keys:
                 if key not in _ENGINE_STAT_KEYS:
                     cand_axes.add(key)
@@ -170,7 +170,7 @@ class ExactCurrencyValueOptimizer(ExactCoinsOptimizer):
         # Discover ItemFindingCategory.* axes present on owned gear for this
         # skill/location (the named superset is always probed). An irrelevant
         # axis yields a zero marginal and is dropped, so over-inclusion is safe.
-        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location)
+        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location, activity)
 
         C0 = currency_step({})
         self._C0 = C0
@@ -250,7 +250,7 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         # (handled multiplicatively below), plus any ItemFindingCategory.* stat
         # actually present on owned gear. Irrelevant axes probe to ~0 and drop.
         cand_axes = set(a for a in _TARGET_FIND_AXES if a != "fine_material_finding")
-        _all_keys, _ = self._pool_cache.stat_keys(skill, location)
+        _all_keys, _ = self._pool_cache.stat_keys(skill, location, activity)
         for key in _all_keys:
             if key != "fine_material_finding" and key not in _ENGINE_STAT_KEYS:
                 cand_axes.add(key)
