@@ -144,6 +144,32 @@ def test_stats_cache_keys_skill_level_and_reputation_gates_without_leak():
     assert gated_item.get_stats_for_skill("mining", character=low) is s_low
 
 
+@pytest.mark.parametrize("gate", [
+    {"total_wealth": {"1000": {"global": {"global": {"work_efficiency": 10.0}}}}},
+    {"some_future_gate": {"x": {"global": {"global": {"work_efficiency": 10.0}}}}},
+])
+def test_stats_cache_skips_items_with_gates_outside_the_allowlist(gate):
+    _STATS_CACHE.clear()
+    item = ItemInstance(
+        name="Test unkeyed gate",
+        uuid="test-unkeyed-gate-uuid",
+        stats={"global": {"global": {"double_action": 1.0}}},
+        slot="neck",
+        keywords=[],
+        value=0,
+        rarity="rare",
+        location_reqs=[],
+        gated_stats={**gate, "total_skill_level": {1: {"global": {"global": {"bonus_xp_percent": 1.0}}}}},
+        requirements=[],
+    )
+    rich = _make_char(name="Rich", coins=1_000_000)
+    poor = _make_char(name="Poor", coins=0)
+
+    item.get_stats_for_skill("mining", character=rich)
+    item.get_stats_for_skill("mining", character=poor)
+    assert len(_STATS_CACHE) == 0
+
+
 def test_stats_cache_returns_frozen_mapping_and_skips_generic_items():
     _STATS_CACHE.clear()
     s1 = Item.CAPE_OF_ACHIEVER.get_stats_for_skill("mining")

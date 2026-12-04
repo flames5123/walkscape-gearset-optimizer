@@ -36,16 +36,18 @@ _STATS_CACHE = ThreadSafeLRU(_CACHE_MAX)
 # (id(obj), id(obj._stats), skill, location) -> (obj, obj._stats, frozen_stats)
 _IDENTITY_STATS_CACHE = ThreadSafeLRU(_CACHE_MAX)
 
-# Gates whose evaluation depends on mutable character inventories, custom_stats,
-# or coin wealth rather than compact numeric keys; items carrying any of these
-# bypass _STATS_CACHE rather than risking cross-character leaks or key churn.
-_UNCACHEABLE_GATES = frozenset((
-    'item_ownership',
-    'explore_realm',
-    'access_region',
-    'activity_completion',
-    'travel_steps',
-    'total_wealth',
+# Gates the shared stats cache can key on: character-independent ones, ones
+# already in the key (activity, set_pieces) and the numeric gates folded into
+# char_key. Items with any other gate are not cached, so a new gate kind stays
+# uncached until it is added here.
+_CACHEABLE_GATES = frozenset((
+    'keyword_in_inventory',
+    'activity',
+    'set_pieces',
+    'total_skill_level',
+    'total_collectibles',
+    'skill_level',
+    'reputation',
 ))
 
 
@@ -670,15 +672,14 @@ class StatsMixin:
         _stable_id = (_uuid, _name) if _uuid is not None else None
         _is_generic = type(_uuid) is str and _uuid.startswith('generic::')
 
-        # Fold compact numeric character gates (total_skill_level,
-        # total_collectibles, skill_level, reputation) into char_key so catalog
-        # singletons with those gates stay cached without leaking across users.
-        # Achievement items, user-editable generic items ('generic::...'), and
-        # gates backed by inventories/custom_stats/wealth remain uncached.
+        # Fold the numeric character gates into char_key so catalog singletons
+        # with them stay cached without leaking across users. Achievement items,
+        # user-editable generic items ('generic::...') and gates outside
+        # _CACHEABLE_GATES stay uncached.
         char_key = None
         _uncacheable = _is_generic or bool(getattr(self, 'achievement_stats', None))
         if not _uncacheable and isinstance(_gated, dict) and _gated:
-            if not _UNCACHEABLE_GATES.isdisjoint(_gated):
+            if not _CACHEABLE_GATES.issuperset(_gated):
                 _uncacheable = True
             else:
                 has_tsl = 'total_skill_level' in _gated
