@@ -2593,27 +2593,33 @@ def emit_equipment(out_path: Optional[Path] = None) -> Path:
     out.append('    """All equipment items"""')
     out.append('')
     out.append('    @classmethod')
-    out.append('    def by_uuid(cls, uuid: str, quality: str = None):')
+    out.append('    def by_uuid(cls, uuid: str, quality: str = None, achievement_points: Optional[int] = None):')
     out.append('        """Look up item by UUID and optional quality"""')
-    out.append('        if not hasattr(cls, "_uuid_map"):')
-    out.append('            cls._uuid_map = {}')
+    out.append('        uuid_map = getattr(cls, "_uuid_map", None)')
+    out.append('        if uuid_map is None:')
+    out.append('            built = {}')
     out.append('            for attr_name in dir(cls):')
     out.append('                if attr_name.startswith("_"):')
     out.append('                    continue')
     out.append('                attr = getattr(cls, attr_name)')
     out.append('                if isinstance(attr, (ItemInstance, CraftedItem, AchievementItem)):')
-    out.append('                    cls._uuid_map[attr.uuid] = (attr_name, attr)')
-    out.append('        if uuid not in cls._uuid_map:')
+    out.append('                    built[attr.uuid] = (attr_name, attr)')
+    out.append('            cls._uuid_map = built')
+    out.append('            uuid_map = built')
+    out.append('        if uuid not in uuid_map:')
     out.append('            return None')
-    out.append('        attr_name, item = cls._uuid_map[uuid]')
+    out.append('        attr_name, item = uuid_map[uuid]')
     out.append('        if isinstance(item, CraftedItem) and quality:')
     out.append('            quality_map = {"common": "NORMAL", "uncommon": "GOOD", "rare": "GREAT",')
     out.append('                          "epic": "EXCELLENT", "legendary": "PERFECT", "ethereal": "ETERNAL"}')
     out.append('            quality_attr = quality_map.get(quality.lower(), "NORMAL")')
     out.append('            return getattr(item, quality_attr)')
     out.append('        if isinstance(item, AchievementItem):')
-    out.append('            import util.walkscape_globals')
-    out.append('            ap = int(util.walkscape_globals.ACHIEVEMENT_POINTS)')
+    out.append('            if achievement_points is not None:')
+    out.append('                ap = int(achievement_points)')
+    out.append('            else:')
+    out.append('                import util.walkscape_globals')
+    out.append('                ap = int(util.walkscape_globals.ACHIEVEMENT_POINTS)')
     out.append('            return item[ap]')
     out.append('        return item')
     out.append('')
@@ -4867,9 +4873,10 @@ class ActivityInfo:
         if getattr(self, "single_completion", False):
             _completion_key = self.name.lower().replace(" ", "_")
             _cs = getattr(character, "custom_stats", None)
-            if not _cs:
-                # Worker threads / non-character call sites read the
-                # thread-local custom stats instead (see stats_report_worker).
+            if _cs is None:
+                # Only fall back to context-local custom stats when character
+                # has no custom_stats attribute at all (an explicit {} means no
+                # completions enabled).
                 try:
                     from util.walkscape_globals import get_custom_stats
                     _cs = get_custom_stats()
@@ -4894,13 +4901,15 @@ class ActivityInfo:
         # Check achievement points requirement
         required_ap = self.requirements.get("achievement_points", 0)
         if required_ap > 0:
-            try:
-                from util.walkscape_globals import ACHIEVEMENT_POINTS
-                if ACHIEVEMENT_POINTS < required_ap:
-                    return False
-            except Exception:
-                # If cant check AP, assume requirement is met
-                pass
+            char_ap = getattr(character, "achievement_points", None)
+            if char_ap is None:
+                try:
+                    from util.walkscape_globals import ACHIEVEMENT_POINTS
+                    char_ap = int(ACHIEVEMENT_POINTS)
+                except Exception:
+                    char_ap = None
+            if char_ap is not None and char_ap < required_ap:
+                return False
         
         # Check activity completion requirements
         for activity_name, required_count in self.requirements.get("activity_completions", {}).items():

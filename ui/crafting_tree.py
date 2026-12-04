@@ -3694,7 +3694,54 @@ class _CTCharacterContext:
         # then per-gate falls back to my_config, matching pre-fix behavior.
         self.custom_stats = sd.get('custom_stats')
         self.reputation = sd.get('reputation') or {}
-        self._skills = sd.get('skills') or {}
+        skills_xp = sd.get('skills_xp') if isinstance(sd.get('skills_xp'), dict) else None
+        raw_skills = sd.get('skills') if isinstance(sd.get('skills'), dict) else {}
+        # Imported character_config stores skill levels (1..99) in `skills` and
+        # XP in `skills_xp`; raw export dicts omit `skills_xp` and store XP in
+        # `skills`. Normalize XP values via xp_to_level so both shapes yield
+        # true levels for get_skill_level() and _total_skill_level.
+        _skills_are_xp = (
+            not skills_xp
+            and bool(raw_skills)
+            and any(int(v or 0) > 99 for v in raw_skills.values())
+        )
+        if _skills_are_xp:
+            from util.walkscape_constants import xp_to_level
+            self._skills = {k: xp_to_level(int(v or 0)) for k, v in raw_skills.items()}
+        else:
+            self._skills = raw_skills
+        if 'achievement_points' in sd and sd.get('achievement_points') is not None:
+            self.achievement_points = int(sd['achievement_points'])
+        if sd.get('total_skill_level') is not None:
+            try:
+                self._total_skill_level = int(sd['total_skill_level'])
+            except Exception:
+                pass
+        elif skills_xp:
+            try:
+                from util.walkscape_constants import xp_to_level
+                self._total_skill_level = sum(xp_to_level(int(v or 0)) for v in skills_xp.values())
+            except Exception:
+                pass
+        elif self._skills:
+            try:
+                self._total_skill_level = sum(int(v or 0) for v in self._skills.values())
+            except Exception:
+                pass
+        if isinstance(sd.get('collectibles'), (list, tuple, set)):
+            self._total_collectibles = len(sd['collectibles'])
+        # True total wealth = coins + inventory_value (unless total_wealth is
+        # already precomputed on session_data).
+        if sd.get('total_wealth') is not None:
+            try:
+                self._total_wealth = int(sd['total_wealth'])
+            except Exception:
+                pass
+        elif sd.get('inventory_value') is not None or sd.get('coins') is not None:
+            try:
+                self._total_wealth = int(sd.get('coins') or 0) + int(sd.get('inventory_value') or 0)
+            except Exception:
+                pass
 
     def get_skill_level(self, skill_name):
         if not skill_name:
@@ -3820,7 +3867,10 @@ def _decode_gearset_stats(export_string: str, node: dict,
     new effective stats without re-running the per-node optimizer."""
     from util.gearset_utils import Gearset
 
-    gearset = Gearset(export_string)
+    # Resolve AP upfront so Gearset() and Item.by_uuid() never read stale
+    # ambient walkscape_globals from a previous request.
+    _ap = session_data.get('achievement_points') if isinstance(session_data, dict) else None
+    gearset = Gearset(export_string, achievement_points=_ap)
 
     # Apply lock overrides — replaces the optimizer's pick for the
     # specified slot with the user's pin so the resulting stats
@@ -3904,7 +3954,9 @@ def _decode_gearset_stats(export_string: str, node: dict,
                         locked_item = None
                 else:
                     try:
-                        locked_item = Item.by_uuid(item_id, (quality or 'common').lower())
+                        locked_item = Item.by_uuid(
+                            item_id, (quality or 'common').lower(), achievement_points=_ap
+                        )
                     except Exception:
                         locked_item = None
                     if locked_item is None:

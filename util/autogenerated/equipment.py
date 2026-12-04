@@ -179,27 +179,33 @@ class Item:
     """All equipment items"""
 
     @classmethod
-    def by_uuid(cls, uuid: str, quality: str = None):
+    def by_uuid(cls, uuid: str, quality: str = None, achievement_points: Optional[int] = None):
         """Look up item by UUID and optional quality"""
-        if not hasattr(cls, "_uuid_map"):
-            cls._uuid_map = {}
+        uuid_map = getattr(cls, "_uuid_map", None)
+        if uuid_map is None:
+            built = {}
             for attr_name in dir(cls):
                 if attr_name.startswith("_"):
                     continue
                 attr = getattr(cls, attr_name)
                 if isinstance(attr, (ItemInstance, CraftedItem, AchievementItem)):
-                    cls._uuid_map[attr.uuid] = (attr_name, attr)
-        if uuid not in cls._uuid_map:
+                    built[attr.uuid] = (attr_name, attr)
+            cls._uuid_map = built
+            uuid_map = built
+        if uuid not in uuid_map:
             return None
-        attr_name, item = cls._uuid_map[uuid]
+        attr_name, item = uuid_map[uuid]
         if isinstance(item, CraftedItem) and quality:
             quality_map = {"common": "NORMAL", "uncommon": "GOOD", "rare": "GREAT",
                           "epic": "EXCELLENT", "legendary": "PERFECT", "ethereal": "ETERNAL"}
             quality_attr = quality_map.get(quality.lower(), "NORMAL")
             return getattr(item, quality_attr)
         if isinstance(item, AchievementItem):
-            import util.walkscape_globals
-            ap = int(util.walkscape_globals.ACHIEVEMENT_POINTS)
+            if achievement_points is not None:
+                ap = int(achievement_points)
+            else:
+                import util.walkscape_globals
+                ap = int(util.walkscape_globals.ACHIEVEMENT_POINTS)
             return item[ap]
         return item
 

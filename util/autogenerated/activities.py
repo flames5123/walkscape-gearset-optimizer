@@ -621,9 +621,10 @@ class ActivityInfo:
         if getattr(self, "single_completion", False):
             _completion_key = self.name.lower().replace(" ", "_")
             _cs = getattr(character, "custom_stats", None)
-            if not _cs:
-                # Worker threads / non-character call sites read the
-                # thread-local custom stats instead (see stats_report_worker).
+            if _cs is None:
+                # Only fall back to context-local custom stats when character
+                # has no custom_stats attribute at all (an explicit {} means no
+                # completions enabled).
                 try:
                     from util.walkscape_globals import get_custom_stats
                     _cs = get_custom_stats()
@@ -648,13 +649,15 @@ class ActivityInfo:
         # Check achievement points requirement
         required_ap = self.requirements.get("achievement_points", 0)
         if required_ap > 0:
-            try:
-                from util.walkscape_globals import ACHIEVEMENT_POINTS
-                if ACHIEVEMENT_POINTS < required_ap:
-                    return False
-            except Exception:
-                # If cant check AP, assume requirement is met
-                pass
+            char_ap = getattr(character, "achievement_points", None)
+            if char_ap is None:
+                try:
+                    from util.walkscape_globals import ACHIEVEMENT_POINTS
+                    char_ap = int(ACHIEVEMENT_POINTS)
+                except Exception:
+                    char_ap = None
+            if char_ap is not None and char_ap < required_ap:
+                return False
         
         # Check activity completion requirements
         for activity_name, required_count in self.requirements.get("activity_completions", {}).items():

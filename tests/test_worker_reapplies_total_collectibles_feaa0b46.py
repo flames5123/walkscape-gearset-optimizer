@@ -81,30 +81,42 @@ def test_helper_sets_total_collectibles_in_worker_thread():
     assert _run_in_fresh_thread(worker) == 34
 
 
-def test_gated_ring_is_empty_without_reapply_but_populated_with_it():
-    """Directly reproduces the divergence: without the re-apply the gated ring
-    resolves to empty stats in the worker thread (→ filtered out → dominated
-    ring wins); with the re-apply it carries its bonuses."""
-    def without_reapply():
+def test_gated_ring_resolves_directly_from_character_and_via_reapply():
+    """A total_collectibles-gated ring resolves directly from character._collectibles_raw
+    in a fresh worker thread even without ambient globals, AND for stubs lacking
+    _collectibles_raw it resolves via _reapply_character_thread_local_globals."""
+    class _AmbientOnlyChar:
+        """Character stub without _collectibles_raw; relies on walkscape_globals."""
+        collectibles = []
+
+    def direct_on_character():
         sm._STATS_CACHE.clear()
-        # Do NOT re-apply — simulates the pre-fix worker thread.
         stats = _collection_ring().get_stats_for_skill(
             'global', location='global', character=_StubChar(34))
         return stats.get('chest_finding', 0.0), stats.get('find_collectibles', 0.0)
 
-    def with_reapply():
+    def ambient_without_reapply():
+        sm._STATS_CACHE.clear()
+        stats = _collection_ring().get_stats_for_skill(
+            'global', location='global', character=_AmbientOnlyChar())
+        return stats.get('chest_finding', 0.0), stats.get('find_collectibles', 0.0)
+
+    def ambient_with_reapply():
         sm._STATS_CACHE.clear()
         _reapply_character_thread_local_globals(_StubChar(34))
         stats = _collection_ring().get_stats_for_skill(
-            'global', location='global', character=_StubChar(34))
+            'global', location='global', character=_AmbientOnlyChar())
         return stats.get('chest_finding', 0.0), stats.get('find_collectibles', 0.0)
 
-    cf_before, fc_before = _run_in_fresh_thread(without_reapply)
-    assert cf_before == 0.0 and fc_before == 0.0, "pre-fix: gated ring stripped in worker"
+    cf_direct, fc_direct = _run_in_fresh_thread(direct_on_character)
+    assert cf_direct > 0.0 and fc_direct > 0.0, "direct read off character works without reapply"
 
-    cf_after, fc_after = _run_in_fresh_thread(with_reapply)
+    cf_before, fc_before = _run_in_fresh_thread(ambient_without_reapply)
+    assert cf_before == 0.0 and fc_before == 0.0, "ambient fallback starts at 0 in fresh thread"
+
+    cf_after, fc_after = _run_in_fresh_thread(ambient_with_reapply)
     # 34 collectibles meets thresholds 10/20/30 → 3 cumulative tiers.
-    assert cf_after > 0.0 and fc_after > 0.0, "post-fix: gated ring carries bonuses"
+    assert cf_after == cf_direct and fc_after == fc_direct, "reapply populates ambient context"
 
 
 def test_falls_back_to_collectibles_attr_when_raw_missing():

@@ -48,9 +48,9 @@ class Character:
         # Set global achievement points for AchievementItem defaults
         walkscape_globals.set_achievement_points(self.achievement_points)
         
-        # Set global custom stats for gated stats (only if not None)
-        if self.custom_stats is not None:
-            walkscape_globals.set_custom_stats(self.custom_stats)
+        # Always set context-local custom_stats (including None to clear any
+        # prior request/user's toggles in the same context).
+        walkscape_globals.set_custom_stats(self.custom_stats)
         
         # Skills
         self.skills = data.get('skills', {})
@@ -91,6 +91,7 @@ class Character:
             _it = get_item_from_export_name(_ex)
             if _it and getattr(_it, 'value', None):
                 _total_wealth += _it.value
+        self._total_wealth = _total_wealth
         walkscape_globals.set_total_wealth(_total_wealth)
         
         # Collectibles - parse to CollectibleInstance objects
