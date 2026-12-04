@@ -678,7 +678,7 @@ class StatsMixin:
         char_key = None
         _uncacheable = _is_generic or bool(getattr(self, 'achievement_stats', None))
         if not _uncacheable and isinstance(_gated, dict) and _gated:
-            if any(g in _gated for g in _UNCACHEABLE_GATES):
+            if not _UNCACHEABLE_GATES.isdisjoint(_gated):
                 _uncacheable = True
             else:
                 has_tsl = 'total_skill_level' in _gated
@@ -723,6 +723,10 @@ class StatsMixin:
             _identity_key = (id(self), id(self._stats), skill_key, location_key)
             _identity_hit = _IDENTITY_STATS_CACHE.get(_identity_key)
             if _identity_hit is not None:
+                try:
+                    _IDENTITY_STATS_CACHE.move_to_end(_identity_key)
+                except KeyError:
+                    pass
                 return _identity_hit[2]
 
         # Check cache (stable catalog singletons only -- see note above).
@@ -730,6 +734,10 @@ class StatsMixin:
             cache_key = (_stable_id, skill_key, location_key, activity_key, set_key, char_key)
             cached = _STATS_CACHE.get(cache_key)
             if cached is not None:
+                try:
+                    _STATS_CACHE.move_to_end(cache_key)
+                except KeyError:
+                    pass
                 return cached
 
         # Calculate stats (original logic)

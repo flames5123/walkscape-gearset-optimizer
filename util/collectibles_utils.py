@@ -51,6 +51,10 @@ def calculate_collectible_stats(collectibles, skill=None, location=None):
     key = (tuple(id(c) for c in collectibles), _key_part(skill), _key_part(location))
     hit = _TOTALS_CACHE.get(key)
     if hit is not None:
+        try:
+            _TOTALS_CACHE.move_to_end(key)
+        except KeyError:
+            pass
         return hit[1]
     cacheable = all(_is_static(c) for c in collectibles)
 
