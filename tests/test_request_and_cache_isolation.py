@@ -749,3 +749,68 @@ def test_recalc_row_offloads_lock_wait_off_event_loop(isolated_client):
     finally:
         release_lock.set()
         holder.join(timeout=2.0)
+
+
+def test_stats_report_location_uses_the_requesting_characters_region_access(monkeypatch):
+    from types import SimpleNamespace
+    from ui import app as app_module
+    from ui import stats_report_worker as srw
+
+    def loc(name, *regions):
+        return SimpleNamespace(name=name, regions=list(regions))
+
+    north, south, east = loc("North", "a"), loc("South", "b"), loc("East", "c")
+    activity = SimpleNamespace(locations=[north, south, east])
+
+    # Region access another session left on the worker module must not count.
+    monkeypatch.setattr(srw, "_UNLOCKED_REGIONS", {"a"}, raising=False)
+    monkeypatch.setattr(srw, "_LOCKED_LOCATIONS", set(), raising=False)
+    monkeypatch.setattr(srw, "region_access_from_config", lambda cfg: ({"b", "c"}, set()))
+
+    pick = app_module._stats_report_selected_location
+    assert pick(activity, {}) is south
+    assert pick(activity, {}, "East") is east
+    assert pick(activity, {}, "North") is south
+    assert pick(activity, {}, "Nowhere") is south
+
+
+def test_recalc_row_and_slot_alternatives_score_at_the_rows_location(isolated_client, monkeypatch):
+    import optimize_activity_gearsets
+    import ui.optimize_worker as optimize_worker
+    from ui import stats_report_worker as srw
+
+    _client, db, app_module = isolated_client
+    from fastapi.testclient import TestClient
+
+    sid = "44444444-4444-4444-4444-444444444444"
+    db.create_session(sid)
+    db.update_character_config(sid, {"name": "Loc", "achievement_points": 0, "skills": {"woodcutting": 50}})
+    client = TestClient(app_module.app, cookies={"session_uuid": sid})
+
+    monkeypatch.setattr(srw, "_UNLOCKED_REGIONS", {"nowhere"}, raising=False)
+    monkeypatch.setattr(srw, "_LOCKED_LOCATIONS", set(), raising=False)
+
+    seen = []
+    real_metrics = optimize_activity_gearsets.calculate_gearset_metrics
+    real_alts = optimize_worker.compute_slot_alternatives
+
+    def metrics(*args, **kwargs):
+        seen.append(("recalc", optimize_activity_gearsets.SELECTED_LOCATION))
+        return real_metrics(*args, **kwargs)
+
+    def alts(*args, **kwargs):
+        seen.append(("alts", kwargs.get("selected_location")))
+        return real_alts(*args, **kwargs)
+
+    monkeypatch.setattr(optimize_activity_gearsets, "calculate_gearset_metrics", metrics)
+    monkeypatch.setattr(optimize_worker, "compute_slot_alternatives", alts)
+
+    activity = Activity.CUT_PINE_TREES
+    first, second = activity.locations[0], activity.locations[1]
+    for location, expected in ((None, first), (second.name, second)):
+        body = {"category": "xp", "activity_name": activity.name, "gearset_slots": {}, "location": location}
+        seen.clear()
+        assert client.post("/api/stats-report/recalc-row", json=body).json().get("success")
+        assert client.post("/api/stats-report/slot-alternatives", json=body).json().get("success")
+        assert ("recalc", expected) in seen and ("alts", expected) in seen
+        assert all(l is expected for _, l in seen)

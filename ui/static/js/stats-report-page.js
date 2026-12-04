@@ -8289,6 +8289,18 @@ export class StatsReportPage {
         return row.metric_name || null;
     }
 
+    // The location the worker scored a multi-location row at; null for
+    // single-location rows, which the server resolves itself.
+    _rowPrimaryLocation(row) {
+        try {
+            const mj = typeof row.metrics_json === 'string'
+                ? JSON.parse(row.metrics_json) : row.metrics_json;
+            return (mj && mj.primary_location) || null;
+        } catch (_) {
+            return null;
+        }
+    }
+
     _anchorAlternativesToRow(altsBySlot, row, category) {
         if (!altsBySlot || !row) return;
         const rowVal = Number(row.metric_value);
@@ -8409,6 +8421,7 @@ export class StatsReportPage {
                     chest_name: row.chest_name || null,
                     target_item: targetItem,
                     gearset_slots: equippedSlots,
+                    location: this._rowPrimaryLocation(row),
                     result_id: resultId,
                 }),
             };
@@ -8610,6 +8623,7 @@ export class StatsReportPage {
                 category,
                 chest_name: row.chest_name || null,
                 gearset_slots: slots,
+                location: this._rowPrimaryLocation(row),
             });
             if (!resp || !resp.success) {
                 api.showError('Failed to recalculate metric. The icon was swapped, but the value still reflects the previous gearset.');
@@ -9121,6 +9135,7 @@ export class StatsReportPage {
                             chest_name: found.row.chest_name || null,
                             target_item: this._rowTargetItem(found.row, found.category),
                             gearset_slots: equippedSlots,
+                            location: this._rowPrimaryLocation(found.row),
                             result_id: resultId,
                         });
                         if (!resp || !resp.success) return null;

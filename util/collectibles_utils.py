@@ -45,7 +45,7 @@ def calculate_collectible_stats(collectibles, skill=None, location=None):
         location: LocationInfo object or string for location-aware stats
         
     Returns:
-        Dict with all stats in decimal format (0.05 = 5%)
+        Read-only mapping of all stats in decimal format (0.05 = 5%)
     """
     collectibles = tuple(collectibles)
     key = (tuple(id(c) for c in collectibles), _key_part(skill), _key_part(location))
@@ -67,8 +67,7 @@ def calculate_collectible_stats(collectibles, skill=None, location=None):
         for stat_name, stat_value in coll_stats.items():
             total_stats[stat_name] = total_stats.get(stat_name, 0.0) + stat_value
     
+    frozen = MappingProxyType(total_stats)
     if cacheable:
-        frozen = MappingProxyType(total_stats)
         _TOTALS_CACHE.set(key, ((collectibles, skill, location), frozen))
-        return frozen
-    return total_stats
+    return frozen

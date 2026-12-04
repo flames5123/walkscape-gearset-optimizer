@@ -13236,6 +13236,26 @@ async def stats_report_merge(request: Request):
     }
 
 
+def _stats_report_selected_location(activity, char_config, location_name=None):
+    """The location a goals-report row is scored at: ``location_name`` (the
+    row's own location) when this character can access it, else the
+    activity's first accessible location, as the worker picks them."""
+    from ui.stats_report_worker import (
+        accessible_locations, first_accessible_location, region_access_from_config,
+    )
+    try:
+        unlocked, locked = region_access_from_config(char_config)
+        loc = None
+        if location_name:
+            loc = next((l for l in accessible_locations(activity, unlocked, locked)
+                        if getattr(l, 'name', None) == location_name), None)
+        if loc is None:
+            loc = first_accessible_location(activity, unlocked, locked)
+    except Exception:
+        return None
+    return None if loc is None or isinstance(loc, str) else loc
+
+
 @app.post("/api/stats-report/recalc-row")
 async def stats_report_recalc_row(request: Request):
     """Recalculate a single row's metric for an arbitrary gearset.
@@ -13384,9 +13404,12 @@ async def stats_report_recalc_row(request: Request):
         # Run off the event loop via asyncio.to_thread (which copies ContextVars)
         # so acquiring OPTIMIZER_LOCK never stalls other HTTP requests if a
         # background Fastest Craft generate-gathers job holds the lock.
+        selected_location = _stats_report_selected_location(
+            activity, char_config, body.get('location'))
+
         def _run_recalc():
             with locked_optimizer_globals(optimize_activity_gearsets, ACTIVITY_OPT_ATTRS):
-                optimize_activity_gearsets.SELECTED_LOCATION = None
+                optimize_activity_gearsets.SELECTED_LOCATION = selected_location
                 optimize_activity_gearsets.TARGET_ITEM = None
                 optimize_activity_gearsets.INPUT_ITEM = None
                 optimize_activity_gearsets.USE_FINE_INPUTS = False
@@ -13790,12 +13813,10 @@ async def stats_report_slot_alternatives(request: Request):
                 _input_item = None
                 try:
                     from ui.stats_report_worker import (
-                        _activity_first_accessible_location as _afal,
                         _auto_pick_input_item_for_activity as _apii,
                     )
-                    _loc = _afal(activity)
-                    if _loc is not None and not isinstance(_loc, str):
-                        _sel_loc = _loc
+                    _sel_loc = _stats_report_selected_location(
+                        activity, char_config, body.get('location'))
                     _input_item = _apii(activity, character)
                 except Exception:
                     _sel_loc = None

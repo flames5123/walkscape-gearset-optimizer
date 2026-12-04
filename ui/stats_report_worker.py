@@ -427,11 +427,19 @@ def _activity_first_accessible_location(activity):
     helper fixes that without changing how single-location activities
     are handled.
     """
+    return first_accessible_location(
+        activity,
+        globals().get('_UNLOCKED_REGIONS'),
+        globals().get('_LOCKED_LOCATIONS') or set(),
+    )
+
+
+def first_accessible_location(activity, unlocked, locked):
+    """`_activity_first_accessible_location` for explicit region access, as
+    returned by `compute_region_access` / `region_access_from_config`."""
     locs = getattr(activity, "locations", None) or []
     if not locs:
         return None
-    unlocked = globals().get('_UNLOCKED_REGIONS')
-    locked = globals().get('_LOCKED_LOCATIONS') or set()
     if unlocked is None:
         # Fallback when precompute failed — preserve old behavior
         return locs[0]
@@ -459,11 +467,18 @@ def _activity_accessible_locations(activity):
     failed) returns the single fallback `[locations[0]]` to preserve prior
     single-location behavior exactly.
     """
+    return accessible_locations(
+        activity,
+        globals().get('_UNLOCKED_REGIONS'),
+        globals().get('_LOCKED_LOCATIONS') or set(),
+    )
+
+
+def accessible_locations(activity, unlocked, locked):
+    """`_activity_accessible_locations` for explicit region access."""
     locs = getattr(activity, "locations", None) or []
     if not locs:
         return []
-    unlocked = globals().get('_UNLOCKED_REGIONS')
-    locked = globals().get('_LOCKED_LOCATIONS') or set()
     if unlocked is None:
         return [locs[0]]
     out = []
@@ -6371,7 +6386,16 @@ def compute_region_access(session_uuid, db_path=None):
     try:
         from ui.database import DatabaseManager as _DB
         _session = _DB(db_path).get_session(session_uuid) or {}
-        _cc = _session.get('character_config') or {}
+    except Exception as e:
+        print(f'[stats_report_worker] compute_region_access failed: {e}')
+        return None, set()
+    return region_access_from_config(_session.get('character_config') or {})
+
+
+def region_access_from_config(character_config):
+    """`compute_region_access` for an already-loaded character config."""
+    try:
+        _cc = character_config or {}
         if isinstance(_cc, str):
             _cc = json.loads(_cc)
         from optimize_travel_gearsets import detect_unlocked_regions, detect_locked_locations
