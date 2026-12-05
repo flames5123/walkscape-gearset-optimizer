@@ -81,9 +81,10 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
             except Exception:
                 return 0.0
 
-        # Discover ItemFindingCategory.* axes that actually appear on owned gear
-        # for this skill/location (named find axes are always candidates).
-        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location, activity)
+        # Discover ItemFindingCategory.* axes on owned gear, collectibles, pets
+        # and consumables (named find axes are always candidates).
+        _, if_axes_sorted = self._pool_cache.stat_keys(
+            skill, location, activity, self._pets + self._consumables)
 
         C0 = coins_step({})
         self._C0 = C0
