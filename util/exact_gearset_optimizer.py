@@ -1764,24 +1764,38 @@ class ExactGearsetOptimizer:
         reqs = {k.lower(): v for k, v in kc.items() if k.lower() not in input_kw}
         excl = {"primary", "secondary"}
         _excluded_kw = {str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())}
+        _kwlr = tuple(sorted(
+            (str(r.get("keyword", "")).lower(), str(r.get("skill", "")).lower(), int(r.get("level", 0) or 0))
+            for r in ((getattr(activity, "requirements", {}) or {}).get("keyword_level_requirements") or [])
+        ))
 
         # ── frontier reuse fast-path (recipe-gated) ─────────────────────────
         # If a frontier cache is provided (recipe-chest solves only) and we've
         # already built the frontiers for this (skill, location, reqs, pools),
         # skip the whole expensive build (make / pool_frontier / group_collapse)
         # and go straight to the combine on the cached frontiers, rescaling the
-        # A_coins numerator axis for this recipe's k. Frontiers are pool-only
-        # (base_steps/kappa/WE_level/base_stats enter the combine), so reuse is
-        # exact. (Thread 2026-07-27.)
+        # A_coins numerator axis for this recipe's k. Cached frontiers are built
+        # WITHOUT saturation headroom (pool-only; kappa/WE_level/base_stats enter
+        # the combine), so reuse across recipes with different caps is exact.
         _fcache = getattr(self, "_frontier_cache", None)
         _fkey = None
         if (_fcache is not None and not getattr(self, "_ESTIMATE_ONLY", False)
-                and getattr(self, "_C0", None) is not None):
-            _fkey = self._frontier_key(character, skill, location, reqs, pets, consumables)
+                and getattr(self, "_C0", None)):
+            # A hit rescales A_coins by C0 / (the build's C0), so the find-axis
+            # weights must stand in the same proportion to C0 as the build's.
+            _k_sig = tuple(sorted((a, round(float(v) / self._C0, 8))
+                                  for a, v in (getattr(self, "_k", None) or {}).items()))
+            _fkey = (
+                self._frontier_key(character, skill, location, reqs, pets, consumables),
+                tuple(self.AXES), tuple(self.MAX_AXES), tuple(self.MIN_AXES),
+                _kwlr,
+                bool(self._one_time),
+                _k_sig,
+            )
             _hit = _fcache.get(_fkey)
             if _hit is not None:
                 _FG, _FT, _FR, _FA, _rs, _rm, _rp, _nt, _C0b = _hit
-                _f = (self._C0 / _C0b) if _C0b else 1.0
+                _f = self._C0 / _C0b
                 _FGr = self._rescale_acoins(_FG, _f)
                 _FAr = self._rescale_acoins(_FA, _f)
                 _base = self._build_base_axis(base_stats, character, skill, location, input_item)
@@ -1801,10 +1815,6 @@ class ExactGearsetOptimizer:
                 and not getattr(self, "GREEDY_SEED_ONLY", False)
                 and not getattr(self, "_ESTIMATE_ONLY", False)):
             _base_pre = self._build_base_axis(base_stats, character, skill, location, input_item)
-            _kwlr = tuple(sorted(
-                (str(r.get("keyword", "")).lower(), str(r.get("skill", "")).lower(), int(r.get("level", 0) or 0))
-                for r in ((getattr(activity, "requirements", {}) or {}).get("keyword_level_requirements") or [])
-            ))
             _mkey = (
                 self._frontier_key(character, skill, location, reqs, pets, consumables),
                 int(n_tools),
@@ -1812,6 +1822,7 @@ class ExactGearsetOptimizer:
                 round(float(kappa), 8), round(float(WE_level), 8),
                 tuple((a, round(float(_base_pre.get(a, 0.0)), 8)) for a in AXES),
                 _kwlr,
+                bool(self._one_time),
             )
             _mhit = _mcache.get(_mkey)
             if _mhit is not None:
@@ -2277,22 +2288,27 @@ class ExactGearsetOptimizer:
         # cache stores BOTH the frontier list AND its refs_pool entries, and a hit
         # restores both; otherwise reconstruction sees empty tool slots and the
         # objective silently changes (the bug the earlier hoist attempts hit).
+        # Frontiers stored in _frontier_cache are reused across recipes with
+        # other caps, so they are built without headroom.
+        _tool_hv = None if _fkey is not None else _HV
         _tfc = getattr(self, "_tool_frontier_cache", None)
         _tfkey = None
         _cached = None
         if _tfc is not None:
+            _hv_sig = (tuple(sorted((a, round(float(h), 6)) for a, h in _tool_hv.items()))
+                       if _tool_hv is not None else None)
             _tfkey = (skill, str(location), int(n_tools),
                       tuple(sorted((it.id, it.qty) for it in _tool_its)),
                       frozenset(reqs.items()),
                       tuple(self.MAX_AXES), tuple(self.MIN_AXES),
-                      tuple(sorted((a, round(float(h), 6)) for a, h in _HV.items())))
+                      _hv_sig)
             _cached = _tfc.get(_tfkey)
         if _cached is not None:
             _cf, _crefs = _cached
             slots["tools"] = list(_cf)
             refs_pool.update(_crefs)
         else:
-            slots["tools"] = pool_frontier(_tool_its, n_tools, headroom=_HV)
+            slots["tools"] = pool_frontier(_tool_its, n_tools, headroom=_tool_hv)
             if _tfkey is not None:
                 _tfc[_tfkey] = (list(slots["tools"]),
                                 {it.id: refs_pool[it.id]
