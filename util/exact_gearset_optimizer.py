@@ -241,54 +241,64 @@ class ExactPoolCache:
         if entry is not None and (entry[0] is location or entry[0] == location):
             return entry[1]
         coll_stats = []
-        for col in (getattr(self.character, "collectibles", None) or ()):
+        character = self.character
+        for col in (getattr(character, "collectibles", None) or ()):
             if not hasattr(col, "get_stats_for_skill"):
                 continue
             try:
-                coll_stats.append(col.get_stats_for_skill(skill, location=location))
+                coll_stats.append(col.get_stats_for_skill(skill, location=location, character=character))
             except Exception:
                 continue
         res = tuple(coll_stats)
         self._coll_stats_by_ctx[key] = (location, res)
         return res
 
-    def stat_keys(self, skill, location, activity=None):
+    def stat_keys(self, skill, location, activity=None, extra_items=()):
         """Return (all_keys, if_axes): every stat key, and the sorted
         ItemFindingCategory keys, of every item and collectible the character
-        has, candidate or not."""
+        has, candidate or not, plus those of extra_items (pets/consumables)."""
         key = self._ctx_key(skill, location, activity)
         entry = self._axes_by_ctx.get(key)
         if entry is not None and (entry[0] is location or entry[0] == location):
-            return entry[1], entry[2]
-        item_stats = self.item_stats_map(skill, location, activity)
-        character = self.character
-        all_keys = set()
-        if_axes = set()
-        for it in character.items:
-            if not hasattr(it, "get_stats_for_skill"):
-                continue
-            st = item_stats.get(id(it))
-            if st is None:
+            all_keys, if_axes = entry[1], entry[2]
+        else:
+            item_stats = self.item_stats_map(skill, location, activity)
+            character = self.character
+            keys = set()
+            for it in character.items:
+                if not hasattr(it, "get_stats_for_skill"):
+                    continue
+                st = item_stats.get(id(it))
+                if st is None:
+                    try:
+                        st = it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
+                    except Exception:
+                        continue
+                    item_stats[id(it)] = st
+                keys.update(st)
+            for col in (getattr(character, "collectibles", None) or ()):
+                if not hasattr(col, "get_stats_for_skill"):
+                    continue
                 try:
-                    st = it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
+                    keys.update(col.get_stats_for_skill(
+                        skill=skill, location=location, activity=activity, character=character))
                 except Exception:
                     continue
-                item_stats[id(it)] = st
-            for k in st:
-                all_keys.add(k)
-                if k.startswith("ItemFindingCategory."):
-                    if_axes.add(k)
-        for col in (getattr(character, "collectibles", None) or ()):
-            if not hasattr(col, "get_stats_for_skill"):
-                continue
+            all_keys = frozenset(keys)
+            if_axes = tuple(sorted(k for k in keys if k.startswith("ItemFindingCategory.")))
+            self._axes_by_ctx[key] = (location, all_keys, if_axes)
+
+        extra = set()
+        for it in extra_items:
             try:
-                all_keys.update(col.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character))
+                extra.update(it.get_stats_for_skill(
+                    skill=skill, location=location, activity=activity, character=self.character))
             except Exception:
                 continue
-        fk = frozenset(all_keys)
-        fa = tuple(sorted(if_axes))
-        self._axes_by_ctx[key] = (location, fk, fa)
-        return fk, fa
+        if extra <= all_keys:
+            return all_keys, if_axes
+        all_keys = all_keys | extra
+        return all_keys, tuple(sorted(k for k in all_keys if k.startswith("ItemFindingCategory.")))
 
 
 class ExactGearsetOptimizer:
@@ -1752,6 +1762,8 @@ class ExactGearsetOptimizer:
         if _sf is not None:
             self.STEP_FLOOR = int(_sf)
         n_tools = character.get_tool_slots()
+        self._pets = tuple(pets or ())
+        self._consumables = tuple(consumables or ())
         self.prepare(activity, character, skill, location, X0, S0, kappa, WE_level)
         # Capture the axis model AFTER prepare() — a category's prepare() (e.g.
         # coins) may extend AXES/AXIS_MAP with per-activity numerator axes.
