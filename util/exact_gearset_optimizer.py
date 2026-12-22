@@ -707,6 +707,11 @@ class ExactGearsetOptimizer:
 
         _NEG_INF = float("-inf")
         best = {"r": _NEG_INF, "tb": _NEG_INF, "nfill": _NEG_INF, "load": None, "s": None}
+        # Warm start: a known-good score seeds the incumbent, so only strictly
+        # better gearsets are kept (None when nothing beats it).
+        _floor = getattr(self, "SCORE_FLOOR", None)
+        if _floor is not None and lambda_val is None:
+            best["r"] = float(_floor); best["tb"] = float("inf"); best["nfill"] = float("inf")
         _nodes = [0]; _aborted = [False]; _seed_stop = [False]
         cap_axis = self.CAP_AXIS
         node_budget = self.NODE_BUDGET
@@ -1765,6 +1770,35 @@ class ExactGearsetOptimizer:
         excl = {"primary", "secondary"}
         _excluded_kw = {str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())}
 
+        # Locked items (column-3 exact seed). Locked tools leave the tool pool:
+        # their stats join the base, their keywords count toward reqs, and they
+        # free up tool slots. A locked ring is pinned to ring1 further down.
+        pins = {sl: it for sl, it in (getattr(self, "PINNED", None) or {}).items() if it is not None}
+        pin_tools = [it for sl, it in pins.items() if sl.startswith("tool")]
+        pin_ring = next((pins[sl] for sl in ("ring1", "ring2") if sl in pins), None)
+        if pins:
+            self._frontier_cache = self._mitm_cache = self._tool_frontier_cache = None
+        pin_tool_toks = set()
+        if pin_tools:
+            n_tools = max(0, n_tools - len(pin_tools))
+            base_stats = dict(base_stats)
+            for it in pin_tools:
+                try:
+                    st = it.get_stats_for_skill(skill=skill, location=location,
+                                                activity=activity, character=character)
+                except Exception:
+                    st = {}
+                for k, v in st.items():
+                    if isinstance(v, (int, float)):
+                        base_stats[k] = base_stats.get(k, 0) + v
+                kws, toks = self._pool_cache.item_kws_tokens(it)
+                pin_tool_toks |= set(toks)
+                for k in set(kws):
+                    if k in reqs:
+                        reqs[k] -= 1
+                        if reqs[k] <= 0:
+                            del reqs[k]
+
         # ── frontier reuse fast-path (recipe-gated) ─────────────────────────
         # If a frontier cache is provided (recipe-chest solves only) and we've
         # already built the frontiers for this (skill, location, reqs, pools),
@@ -1843,11 +1877,18 @@ class ExactGearsetOptimizer:
             }
         else:
             by_slot = _pc.by_slot
+        if pin_tools:
+            _pin_ids = {id(x) for x in pin_tools}
+            by_slot = dict(by_slot)
+            by_slot["tools"] = [
+                t for t in by_slot.get("tools", [])
+                if id(t) not in _pin_ids
+                and not (set(_pc.item_kws_tokens(t)[1]) & pin_tool_toks)]
         _ctx_item_stats = _pc.item_stats_map(skill, location, activity)
 
         refs_single = {}; refs_meta = {}; refs_pool = {}
 
-        def make(data_items):
+        def make(data_items, force=False):
             out = []
             for it in data_items:
                 stats = _ctx_item_stats.get(id(it))
@@ -1868,7 +1909,7 @@ class ExactGearsetOptimizer:
                         pass
                 kws, toks = _pc.item_kws_tokens(it)
                 keep = [k for k in kws if k in reqs] if reqs else []
-                if not self._rel(v) and not keep:
+                if not force and not self._rel(v) and not keep:
                     continue
                 iid = _item_id(it); refs_single[iid] = it
                 out.append(_It(iid, v, keep, toks, tb, owned_qty.get(iid, 1)))
@@ -1877,6 +1918,13 @@ class ExactGearsetOptimizer:
         slots = {sl: make(by_slot.get(sl, [])) for sl in self.SINGLE}
         ring = make(by_slot.get("ring", []))
         slots["ring1"] = list(ring); slots["ring2"] = list(ring)
+        if pin_ring is not None:
+            # One locked ring sits in ring1; ring2 stays free. Turn off ring
+            # order dedup since the two ring lists are no longer the same.
+            self.DEDUP_RING_ORDER = False
+            slots["ring1"] = make([pin_ring], force=True)
+            if owned_qty.get(_item_id(pin_ring), 1) < 2:
+                slots["ring2"] = [r for r in ring if r.id != _item_id(pin_ring)]
 
         def pool_frontier(items, K, headroom=None):
             """Exact tool-bundle Pareto DP with:
@@ -2226,6 +2274,8 @@ class ExactGearsetOptimizer:
                             for k in (getattr(x, "keywords", []) or [])
                             if str(k).lower() in reqs
                         ]
+                        if pin_ring is not None and "ring1" in combo:
+                            continue
                         mid = f"{sname}|{r}|" + "/".join(combo)
                         refs_meta[mid] = [(combo[j], chosen[j]) for j in range(len(combo))]
                         metas.append(_Meta(mid, list(combo), tot, meta_kws, [_item_id(x) for x in chosen], meta_tb))

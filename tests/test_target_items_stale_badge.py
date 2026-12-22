@@ -11,12 +11,13 @@ The bitmap/hash comparison path reuses compute_effective_owned_bitmap /
 compute_metric_inputs_hash (separately tested) and is exercised end-to-end by
 the worker; here we assert the read-side plumbing + fail-safe behavior.
 """
+from unittest import mock
 
 import json
 import sqlite3
 
 import util.walkscape_constants  # noqa: F401
-from ui.stats_report_worker import compute_target_items_stale_groups
+from ui.stats_report_worker import compute_target_items_stale_groups, _ti_required_version
 from util.stats_report.optimization_versions import OPTIMIZATION_VERSIONS
 
 _RESULTS_DDL = (
@@ -53,7 +54,7 @@ def test_no_rows_returns_empty():
 def test_version_bump_flags_group():
     c = _conn()
     cur_v = OPTIMIZATION_VERSIONS.get("target_items", 1)
-    _insert(c, "s1", "alcohol", "beer", "wine_grape_stomping", cur_v - 1,
+    _insert(c, "s1", "alcohol", "beer", "wine_grape_stomping", _ti_required_version("beer", cur_v) - 1,
             {"activity_name": "Wine grape stomping", "location": "Wraithwater"})
     groups, scopes = compute_target_items_stale_groups(None, c, "s1")
     assert "alcohol" in groups
@@ -75,10 +76,29 @@ def test_unknown_activity_is_skipped_not_flagged():
 def test_multiple_groups_flagged_on_version_bump():
     c = _conn()
     cur_v = OPTIMIZATION_VERSIONS.get("target_items", 1)
-    _insert(c, "s3", "alcohol", "beer", "act_a", cur_v - 1, {"activity_name": "A", "location": "L"})
+    _insert(c, "s3", "alcohol", "beer", "act_a", _ti_required_version("beer", cur_v) - 1,
+            {"activity_name": "A", "location": "L"})
     _insert(c, "s3", "gold_nugget", "gold_nugget", "act_b", cur_v - 1, {"activity_name": "B", "location": "L"})
     groups, _scopes = compute_target_items_stale_groups(None, c, "s3")
     assert groups == {"alcohol", "gold_nugget"}
+
+
+def test_partial_bump_flags_only_if_items():
+    # v5 only re-runs items listed in an ItemFindingCategory.
+    c = _conn()
+    _insert(c, "s5", "crustacean", "raw_crab", "act_a", 4, {"activity_name": "A", "location": "L"})
+    _insert(c, "s5", "fish", "raw_cod", "act_b", 4, {"activity_name": "This Activity Does Not Exist", "location": "L"})
+    with mock.patch.dict(OPTIMIZATION_VERSIONS, {"target_items": 5}):
+        groups, _scopes = compute_target_items_stale_groups(None, c, "s5")
+    assert groups == {"crustacean"}
+
+
+def test_required_version_per_item():
+    assert _ti_required_version("raw_crab", 5) == 5
+    assert _ti_required_version("rough_opal_(fine)", 5) == 5
+    assert _ti_required_version("raw_cod", 5) == 4
+    assert _ti_required_version("bird_nest", 5) == 4
+    assert _ti_required_version("raw_cod", 6) == 6
 
 
 def test_placeholder_newly_unlocked_row_is_flagged():

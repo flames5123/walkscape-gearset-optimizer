@@ -403,6 +403,7 @@ class CombinedStatsSection extends CollapsibleSection {
                         this.currentRecipeSkill = null;
                         this.currentActivity = activityId;
                         this.currentActivitySkill = activity.primary_skill;
+                        this.currentActivityMaxEff = activity.max_efficiency ?? null;
                         this.currentActivityComponentSkills = activity.component_skills || [activity.primary_skill.toLowerCase()];
                         this.isTravel = !!activity.is_travel;
                         this.currentRequiredKeywords = Object.keys(activity.requirements?.keyword_counts || {});
@@ -424,6 +425,7 @@ class CombinedStatsSection extends CollapsibleSection {
                             this.currentRequiredKeywords = [];
                             this.currentRecipe = activityId;
                             this.currentRecipeSkill = recipe.skill;
+                            this.currentRecipeMaxEff = recipe.max_efficiency ?? null;
                             this.currentRecipeName = recipe.name || null;
                             console.log('Set recipe skill:', this.currentRecipeSkill);
                             break;
@@ -444,6 +446,7 @@ class CombinedStatsSection extends CollapsibleSection {
                                 this.currentRecipeSkill = null;
                                 this.currentActivity = activityId;
                                 this.currentActivitySkill = skill;
+                                this.currentActivityMaxEff = viewData.max_efficiency ?? null;
                                 this.currentActivityComponentSkills = viewData.component_skills || [skill.toLowerCase()];
                                 this.isTravel = !!viewData.is_travel;
                                 this.currentRequiredKeywords = Object.keys(viewData.requirements?.keyword_counts || {});
@@ -455,6 +458,7 @@ class CombinedStatsSection extends CollapsibleSection {
                                 this.currentRequiredKeywords = [];
                                 this.currentRecipe = activityId;
                                 this.currentRecipeSkill = skill;
+                                this.currentRecipeMaxEff = viewData.max_efficiency ?? null;
                                 this.currentRecipeName = viewData.name || null;
                                 console.log('Set generic recipe skill:', skill);
                             }
@@ -544,6 +548,7 @@ class CombinedStatsSection extends CollapsibleSection {
                             this.currentRecipeSkill = null;
                             this.currentActivity = activityId;
                             this.currentActivitySkill = activity.primary_skill;
+                            this.currentActivityMaxEff = activity.max_efficiency ?? null;
                             this.currentActivityComponentSkills = activity.component_skills || [activity.primary_skill.toLowerCase()];
                             this.isTravel = !!activity.is_travel;
                             this.currentRequiredKeywords = Object.keys(activity.requirements?.keyword_counts || {});
@@ -565,6 +570,7 @@ class CombinedStatsSection extends CollapsibleSection {
                                 this.currentActivitySkill = null;
                                 this.currentRecipe = activityId;
                                 this.currentRecipeSkill = recipe.skill;
+                                this.currentRecipeMaxEff = recipe.max_efficiency ?? null;
                                 this.currentRecipeName = recipe.name || null;
                                 found = true;
                                 break;
@@ -584,6 +590,7 @@ class CombinedStatsSection extends CollapsibleSection {
                                     this.currentRecipeSkill = null;
                                     this.currentActivity = activityId;
                                     this.currentActivitySkill = skill;
+                                    this.currentActivityMaxEff = viewData.max_efficiency ?? null;
                                     this.currentActivityComponentSkills = viewData.component_skills || [skill.toLowerCase()];
                                     this.isTravel = !!viewData.is_travel;
                                     this.currentRequiredKeywords = Object.keys(viewData.requirements?.keyword_counts || {});
@@ -593,6 +600,7 @@ class CombinedStatsSection extends CollapsibleSection {
                                     this.currentRequiredKeywords = [];
                                     this.currentRecipe = activityId;
                                     this.currentRecipeSkill = skill;
+                                    this.currentRecipeMaxEff = viewData.max_efficiency ?? null;
                                     this.currentRecipeName = viewData.name || null;
                                 }
                                 found = true;
@@ -882,6 +890,7 @@ class CombinedStatsSection extends CollapsibleSection {
                         this.currentActivitySkill = null;
                         this.currentRecipe = recipeId;
                         this.currentRecipeSkill = viewData.skill || viewData.primary_skill || null;
+                        this.currentRecipeMaxEff = viewData.max_efficiency ?? null;
                         this.currentRecipeName = viewData.name || null;
                         console.log('Set generic recipe skill:', this.currentRecipeSkill);
                     }
@@ -900,6 +909,7 @@ class CombinedStatsSection extends CollapsibleSection {
                             this.currentRequiredKeywords = [];  // Will be set from service below
                             this.currentRecipe = recipeId;
                             this.currentRecipeSkill = recipe.skill;
+                            this.currentRecipeMaxEff = recipe.max_efficiency ?? null;
                             this.currentRecipeName = recipe.name || null;
                             console.log('Set recipe skill:', this.currentRecipeSkill);
                             break;
@@ -2723,12 +2733,18 @@ class CombinedStatsSection extends CollapsibleSection {
         // Get stat icon
         const iconPath = this.getStatIcon(statName);
 
+        // Show the cap when the stat is past it; anything above is wasted
+        const capPct = this.getStatCapPercent(statName);
+        const capNote = (capPct !== null && appliedValue > capPct + 0.001)
+            ? `<span class="stat-cap-note">(${Math.round(capPct * 10) / 10}% max)</span>`
+            : '';
+
         return `
             <div class="stat-row ${isExpanded ? 'expanded' : ''}" data-stat="${statName}">
                 <div class="stat-header">
                     <span class="stat-applied ${appliedClass}">${appliedStr}</span>
                     <img src="${iconPath}" alt="${formattedName}" class="stat-icon">
-                    <span class="stat-name">${formattedName}</span>
+                    <span class="stat-name">${formattedName}${capNote}</span>
                     <span class="stat-total dimmed ${totalClass}">${totalStr}</span>
                     <button class="stat-expand-btn" data-stat="${statName}">
                         <span class="expand-arrow ${isExpanded ? 'expanded' : ''}">▼</span>
@@ -2739,6 +2755,20 @@ class CombinedStatsSection extends CollapsibleSection {
                 </div>
             </div>
         `;
+    }
+
+    /**
+     * Cap for a stat in percent, or null if it has none.
+     * DA/DR/NMC cap at 100%. WE caps at the activity or recipe max (not travel).
+     */
+    getStatCapPercent(statName) {
+        if (['double_action', 'double_rewards', 'no_materials_consumed'].includes(statName)) return 100;
+        if (statName === 'work_efficiency' && !this.isTravel) {
+            const maxEff = this.currentActivity ? this.currentActivityMaxEff
+                : this.currentRecipe ? this.currentRecipeMaxEff : null;
+            if (typeof maxEff === 'number' && maxEff > 0) return maxEff * 100;
+        }
+        return null;
     }
 
     /**

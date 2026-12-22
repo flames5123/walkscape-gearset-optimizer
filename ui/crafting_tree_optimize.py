@@ -392,7 +392,10 @@ def optimize_crafting_tree(
     # Solves each node once bottom-up (no route-trial fan-out) — validated ~10s
     # on trees that time out at 2m+ on the heuristic. The heuristic remains the
     # default; this branch is entered ONLY when the flag is explicitly on.
-    if global_settings.get("exact_tree"):
+    # XP per Recipe metrics re-gear on top of the exact steps solve, so they
+    # always take the exact path.
+    _xp_metric = str(global_settings.get("optimize_metric") or "").startswith("xp_")
+    if global_settings.get("exact_tree") or _xp_metric:
         try:
             _eligible_x = [n for n in nodes
                            if n.get("source_type") != "bank"
@@ -439,6 +442,9 @@ def optimize_crafting_tree(
                 diag = optimize_tree_exact(session_uuid, nodes, global_settings,
                                            session_data, ui_config,
                                            node_budget=_exact_budget, log=log)
+                from ui.xp_per_recipe import apply_tree_metric
+                apply_tree_metric(nodes, global_settings, session_data, ui_config,
+                                  session_uuid=session_uuid, log=log)
                 # Authoritative metrics from the tree's own display path.
                 try:
                     _ct_calc_x(nodes, global_settings, _ct_load_x(), session_data)
@@ -1315,6 +1321,77 @@ def optimize_crafting_tree(
     # global_settings["fast_chests"] inside _optimize_pass (chest-source nodes
     # run the fast greedy pass). Only meaningful when skip_chests is off.
 
+    # --- Chest-leaf reuse (heuristic path) -----------------------------------
+    # A chest leaf's target item (e.g. Miner's magnet) does NOT drop from the
+    # activity — it drops from the CHEST. The heuristic gear pass would re-solve
+    # that node for THROUGHPUT and report a junk number (the 221k bug) because
+    # the chest leaf never carried the saved Best-Chest-Farming result. The FC
+    # run threads a reuse map (chest-name.lower() -> {steps_per_chest,
+    # activity_name, gearset_export}) into global_settings["_fc_chest_reuse"].
+    #
+    # A Best(auto) chest node carries source_id="__best__" (a sentinel) and the
+    # real container in underlying_source_id, so the display's container lookup
+    # (keyed on source_id) only works once the node is spliced onto its concrete
+    # chest candidate. The exact driver does this via on_source_change; mirror
+    # that here: splice the chest Best(auto) candidate in, then pin the saved
+    # steps/chest + gearset so calculate_node_metrics uses them verbatim and the
+    # gear pass skips the node. (The exact path reads the same map via
+    # _try_native_chest_solve; this covers the heuristic path Jimmy's tree runs.)
+    _chest_reuse_ids = set()
+    _chest_reuse_nodes = []
+    _cmap = global_settings.get("_fc_chest_reuse")
+    if isinstance(_cmap, dict) and _cmap:
+        _spoiler = global_settings.get("spoiler_protection", False)
+        # Pass 1: find chest nodes whose container is in the reuse map (no
+        # mutation yet — on_source_change rebinds the nodes list in place).
+        _pending = []
+        for _n in list(nodes):
+            if node_ids and _n.get("node_id") not in node_ids:
+                continue
+            _ut = _n.get("underlying_source_type") or _n.get("source_type")
+            if _ut != "chest":
+                continue
+            _cid = _n.get("underlying_source_id") or _n.get("source_id")
+            _cont = (_game_data.get("containers", {}) or {}).get(_cid)
+            if _cont is None or not getattr(_cont, "name", None):
+                continue
+            _me = _cmap.get(_cont.name.lower())
+            if not (isinstance(_me, dict) and _me.get("steps_per_chest")):
+                continue
+            _pending.append((_n.get("node_id"), _cid, _me))
+        # Pass 2: splice each onto its concrete chest source, then pin.
+        for _nid, _cid, _me in _pending:
+            _n = next((x for x in nodes if x.get("node_id") == _nid), None)
+            if _n is None:
+                continue
+            if _n.get("source_type") == "best":
+                _new_src = next(
+                    (s for s in (_n.get("available_sources") or [])
+                     if s.get("type") == "chest" and s.get("chest_source") == "best"
+                     and s.get("source_id") == _cid), None)
+                if _new_src is not None:
+                    try:
+                        nodes[:] = _ct_on_source_change(
+                            nodes, _nid, _new_src, _game_data, session_data, _spoiler)
+                        _n = next((x for x in nodes if x.get("node_id") == _nid), None)
+                    except Exception as _e:  # noqa: BLE001
+                        log(f"Crafting tree: chest-reuse splice failed {_nid}: {_e!r}",
+                            session_uuid)
+                        _n = next((x for x in nodes if x.get("node_id") == _nid), None)
+            if _n is None:
+                continue
+            _gc = _n.setdefault("gear_config", {})
+            if _me.get("gearset_export"):
+                _gc["optimized_export"] = _me["gearset_export"]
+            if _me.get("activity_name"):
+                _n["parent_activity_id"] = _me["activity_name"]
+            _n["_reuse_steps_per_chest"] = float(_me["steps_per_chest"])
+            _chest_reuse_ids.add(_nid)
+            _chest_reuse_nodes.append(_n)
+        if _chest_reuse_ids:
+            log(f"Crafting tree: pinned {len(_chest_reuse_ids)} chest leaf/leaves "
+                f"to saved best-chest-farming result (reuse map)", session_uuid)
+
     def _eligible_filter(n):
         if n.get("source_type") == "bank":
             return False
@@ -1324,6 +1401,21 @@ def optimize_crafting_tree(
             return False
         return True
 
+    # Resolve each recipe's material-group Best(auto) to the cheapest group
+    # (e.g. linen: bamboo 1x over hemp 2x) BEFORE route resolution, so the
+    # winning group's freshly-built gather subtree (new Best(auto) nodes) is
+    # picked up by route_best_nodes / _main_eligible and gear-optimized. Doing
+    # it after route resolution left the new bamboo node with no gearset.
+    try:
+        from ui.crafting_tree import resolve_auto_material_groups
+        resolve_auto_material_groups(
+            nodes, global_settings=global_settings, session_data=session_data,
+            game_data=_game_data,
+            spoiler_protection=global_settings.get("spoiler_protection", False),
+            log=lambda m: log(m, session_uuid))
+    except Exception as _mg_err:  # noqa: BLE001
+        log(f"  [ct-route] material-group resolve failed: {_mg_err!r}", session_uuid)
+
     # Best(auto) nodes that are route-ambiguous (>=2 candidate subtrees) and in
     # scope for this request. For these the gear-independent underlying pick
     # (_pick_best_underlying_source) can be wrong; we re-optimize each candidate
@@ -1332,6 +1424,7 @@ def optimize_crafting_tree(
         n for n in nodes
         if n.get("source_type") == "best"
         and _eligible_filter(n)
+        and n["node_id"] not in _chest_reuse_ids
         and _ct_ambiguous(n.get("available_sources") or [])
     ]
     route_best_nodes.sort(key=lambda n: (-(n.get("depth") or 0), n.get("node_id") or ""))
@@ -1405,7 +1498,9 @@ def optimize_crafting_tree(
         except (TypeError, ValueError):
             return float("inf")
 
-    resolved_ids = set()  # node_ids already gear-optimized via a winning trial
+    resolved_ids = set(_chest_reuse_ids)  # node_ids already resolved: chest-reuse
+                                          # pins + nodes gear-optimized via a
+                                          # winning route trial
 
     # --- Cross-node route cache (bug d9272bd4) --------------------------------
     # A tree can contain the SAME Best(auto) material at multiple depths (e.g.
@@ -1474,7 +1569,9 @@ def optimize_crafting_tree(
 
     for _bn in route_best_nodes:
         _bn_id = _bn["node_id"]
-        _cands = _ct_route_candidates(_bn.get("available_sources") or [], skip_shops=_skip_shops, skip_chests=_skip_chests)
+        _cands = _ct_route_candidates(_bn.get("available_sources") or [], skip_shops=_skip_shops, skip_chests=_skip_chests,
+                                      target_quality=global_settings.get("target_quality", "Normal"),
+                                      item_ref=_bn.get("item_id"))
         _cands = _cap_route_candidates(_cands)
         if len(_cands) <= 1:
             continue
@@ -1615,6 +1712,22 @@ def optimize_crafting_tree(
             "underlying_source_id": _bn2.get("underlying_source_id"),
         })
         task["pending"] = max(0, task.get("pending", 1) - 1)
+
+    # Chest-reuse pins carry a saved gearset + metrics but never went through a
+    # gear pass, so emit their completed entries too (so the frontend applies
+    # the reused gear even before it adopts final_nodes).
+    for _cn in _chest_reuse_nodes:
+        _cn2 = next((n for n in nodes if n["node_id"] == _cn["node_id"]), None)
+        if _cn2 is None:
+            continue
+        _gc = _cn2.get("gear_config", {}) or {}
+        task["completed_nodes"].append({
+            "node_id": _cn2["node_id"],
+            "gearset_export": _gc.get("optimized_export"),
+            "stats": _gc.get("optimized_stats", {}),
+            "metrics": _cn2.get("metrics", {}),
+            "chest_reuse": True,
+        })
 
     # Route resolution rebuilds subtrees (new node_ids), so the frontend can't
     # merge by node_id alone — hand it the full updated tree to adopt.

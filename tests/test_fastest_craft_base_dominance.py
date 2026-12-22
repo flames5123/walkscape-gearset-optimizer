@@ -73,60 +73,92 @@ class TestBitmapStability(unittest.TestCase):
         self.assertIsNone(fc.base_dominance_bitmap(object(), None, None))
 
 
-class _StubDB:
-    """Minimal db exposing only get_fastest_craft_results for live_stale_items."""
-    def __init__(self, rows):
-        self._rows = rows
-    def get_fastest_craft_results(self, session_uuid, item_refs=None):
-        return list(self._rows)
+class _FCCursor:
+    """Fake cursor serving only the FC-pass SELECT (one execute + fetchall)."""
+    def __init__(self, fc_rows):
+        self._fc_rows = fc_rows
+    def execute(self, sql, params=None):
+        self._sql = sql
+    def fetchall(self):
+        return list(self._fc_rows)
 
 
-class TestLiveStaleBaseBranch(unittest.TestCase):
+_BASE_SCOPE_JSON = ('{"skill": "crafting", "location": "town", '
+                    '"service": "NONE", "quality_mode": "recipe_quality"}')
+
+
+def _fc_row(ref, stored_bm_hex, *, subtree='[]', version=1):
+    # Column order matches the FC-pass SELECT:
+    # item_ref, variant, quality, subtree_scope_keys_json,
+    # base_dominance_bitmap, base_scope_json, optimization_version
+    return (ref, 'normal', 'Normal', subtree, stored_bm_hex,
+            _BASE_SCOPE_JSON, version)
+
+
+class TestDetectorFastestCraftPass(unittest.TestCase):
+    """The base/final-craft gear recompute + reused-leaf + version-bump signals
+    now live in detect_stale_scopes' FC pass (_fc_stale_scopes). These test it
+    directly: same compute_effective_owned_bitmap machinery as every category."""
+
     def setUp(self):
         import util.stats_report.stale_detector as sd
         self._sd = sd
-        self._orig_detect = sd.detect_stale_scopes
-        # No target_items / detector staleness in these tests — isolate the
-        # base-node branch.
-        sd.detect_stale_scopes = lambda *a, **k: []
-        self._orig_bm = fc.base_dominance_bitmap
+        self._orig_ceob = sd.compute_effective_owned_bitmap
 
     def tearDown(self):
-        self._sd.detect_stale_scopes = self._orig_detect
-        fc.base_dominance_bitmap = self._orig_bm
+        self._sd.compute_effective_owned_bitmap = self._orig_ceob
 
-    def _row(self, ref, stored_bm):
-        return {'item_ref': ref, 'subtree_scope_keys': [],
-                'base_scope': {'skill': 'crafting', 'location': 'town',
-                               'service': 'NONE', 'quality_mode': 'recipe_quality'},
-                'base_dominance_bitmap': stored_bm}
+    def _run(self, fc_rows, results=None):
+        results = results if results is not None else []
+        self._sd._fc_stale_scopes(None, object(), None,
+                                  _FCCursor(fc_rows), 's1', results)
+        return results
+
+    def _refs(self, results):
+        return {r.source_name for r in results if r.category == 'fastest_craft'}
 
     def test_changed_bitmap_flags_item(self):
-        db = _StubDB([self._row('Item.A', '00ff')])
-        fc.base_dominance_bitmap = lambda snap, scope, dbh: ' aa'.strip()  # 'aa' != '00ff'
-        stale = fc.live_stale_items(db, 's1', object())
-        self.assertEqual(stale, {'Item.A'})
+        self._sd.compute_effective_owned_bitmap = lambda *a, **k: bytes.fromhex('aa')
+        results = self._run([_fc_row('Item.A', '00ff')])
+        self.assertEqual(self._refs(results), {'Item.A'})
+        self.assertEqual(results[0].reason, 'item_change')
 
     def test_matching_bitmap_does_not_flag(self):
-        # The badge-storm safety property: unchanged gear -> same bitmap -> clean.
-        db = _StubDB([self._row('Item.A', '00ff')])
-        fc.base_dominance_bitmap = lambda snap, scope, dbh: '00ff'
-        stale = fc.live_stale_items(db, 's1', object())
-        self.assertEqual(stale, set())
+        # Badge-storm safety: unchanged gear -> same bitmap -> clean.
+        self._sd.compute_effective_owned_bitmap = lambda *a, **k: bytes.fromhex('00ff')
+        results = self._run([_fc_row('Item.A', '00ff')])
+        self.assertEqual(self._refs(results), set())
 
     def test_none_recompute_does_not_flag(self):
-        db = _StubDB([self._row('Item.A', '00ff')])
-        fc.base_dominance_bitmap = lambda snap, scope, dbh: None  # can't compute -> no signal
-        stale = fc.live_stale_items(db, 's1', object())
-        self.assertEqual(stale, set())
+        self._sd.compute_effective_owned_bitmap = lambda *a, **k: None  # can't compute
+        results = self._run([_fc_row('Item.A', '00ff')])
+        self.assertEqual(self._refs(results), set())
 
     def test_missing_base_scope_does_not_flag(self):
-        row = {'item_ref': 'Item.B', 'subtree_scope_keys': [],
-               'base_scope': None, 'base_dominance_bitmap': None}
-        db = _StubDB([row])
-        fc.base_dominance_bitmap = lambda snap, scope, dbh: 'whatever'
-        stale = fc.live_stale_items(db, 's1', object())
-        self.assertEqual(stale, set())
+        self._sd.compute_effective_owned_bitmap = lambda *a, **k: bytes.fromhex('aa')
+        # base_dominance_bitmap None + base_scope_json None -> base branch skipped.
+        row = ('Item.B', 'normal', 'Normal', '[]', None, None, 1)
+        results = self._run([row])
+        self.assertEqual(self._refs(results), set())
+
+    def test_reused_leaf_stale_flags_item(self):
+        # A reused goals scope flagged stale in the Sources 1-4 results -> FC
+        # row inherits it (item_change), no gear recompute needed.
+        from util.stats_report.stale_detector import StaleScope
+        leaf = StaleScope('target_items', 'bars', 'Material.IRON_BAR', 'NONE', 'NONE',
+                          reason='item_change')
+        key = 'target_items::bars::Material.IRON_BAR::NONE::NONE'
+        self._sd.compute_effective_owned_bitmap = lambda *a, **k: bytes.fromhex('00ff')
+        results = self._run([_fc_row('Item.A', '00ff', subtree='["%s"]' % key)],
+                            results=[leaf])
+        self.assertIn('Item.A', self._refs(results))
+
+    def test_version_bump_flags_item(self):
+        # Stored version below the current constant -> version_bump.
+        self._sd.compute_effective_owned_bitmap = lambda *a, **k: bytes.fromhex('00ff')
+        results = self._run([_fc_row('Item.A', '00ff', version=0)])
+        self.assertEqual(self._refs(results), {'Item.A'})
+        self.assertEqual(results[0].reason, 'version_bump')
 
 
 if __name__ == '__main__':

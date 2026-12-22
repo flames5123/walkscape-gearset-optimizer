@@ -15,6 +15,7 @@ import { wireInfoIcons } from '../info-popover.js';
 import { buildAbilityPopoverHtml } from '../utils/ability-popover.js';
 
 import { formatFixed } from '../utils/number-format.js';
+import { copyAndLaunchGearset, normalizeGearsetImport } from '../utils/gearset-link.js';
 
 const SOURCE_ICON_PATHS = {
     recipe: '/assets/icons/attributes/work_efficiency.svg',
@@ -838,8 +839,8 @@ class TreeNodeCard extends Component {
         };
 
         // Tool-slot level gating — same rules as col-2's GearSlotGrid:
-        // tool0..2 always unlocked, tool3 at level 20, tool4 at level 50,
-        // tool5 at level 80. A locked slot is rendered red, non-clickable,
+        // tool0..2 always unlocked, tool3 at level 30, tool4 at level 50,
+        // tool5 at level 70. A locked slot is rendered red, non-clickable,
         // with a tooltip explaining the requirement so the user doesn't
         // have to guess which level they need.
         let _characterLevel = 1;
@@ -850,9 +851,9 @@ class TreeNodeCard extends Component {
             }
         } catch (_) { /* non-fatal — default to 1 (everything locked beyond tool2) */ }
         const _toolUnlockTable = [
-            { idx: 3, level: 20 },
+            { idx: 3, level: 30 },
             { idx: 4, level: 50 },
-            { idx: 5, level: 80 },
+            { idx: 5, level: 70 },
         ];
         const isToolSlotLockedByLevel = (slotName) => {
             if (!slotName.startsWith('tool')) return null;
@@ -1601,8 +1602,14 @@ class TreeNodeCard extends Component {
                         // just the count. Default ON (!== false).
                         const _useBanked = (this.props.globalSettings || {}).use_owned_quantities !== false;
                         const ownedQty = Number(node.owned_quantity || 0);
-                        const totalQty = (node.total_quantity != null)
-                            ? node.total_quantity : eff;
+                        // "N total" = demand_quantity (parent-reduced demand
+                        // BEFORE this node's own owned), so N total - M owned
+                        // == x(eff) always holds and a parent's owned-reduction
+                        // trickles down. Falls back to total_quantity (pure
+                        // demand) then eff for older payloads.
+                        const totalQty = (node.demand_quantity != null)
+                            ? node.demand_quantity
+                            : (node.total_quantity != null ? node.total_quantity : eff);
                         let ownedNote = '';
                         if (_useBanked && !isRootChip && ownedQty > 0
                                 && totalQty != null && totalQty !== Infinity) {
@@ -1821,12 +1828,18 @@ class TreeNodeCard extends Component {
                 const isActivity = node.source_type === 'activity' || (node.source_type === 'best' && node.underlying_source_type === 'activity');
                 const isRecipe = node.source_type === 'recipe' || (node.source_type === 'best' && node.underlying_source_type === 'recipe');
                 const isEquipmentOutput = (node.item_id || '').startsWith('Item.');
+                // XP per Recipe plans may ignore extra outputs (DR) or saved inputs (NMC).
+                const ign = stats.xp_ignored || {};
+                const ignTag = (k) => ign[k] != null
+                    ? ` <span style="opacity:0.7;font-style:italic" title="This XP plan ignores the ${k === 'DR' ? 'extra outputs' : 'saved inputs'}: more XP per step">(ignored)</span>` : '';
+                const drV = ign.DR != null ? ign.DR : (stats.DR || 0);
+                const nmcV = ign.NMC != null ? ign.NMC : (stats.NMC || 0);
                 return `
                 <div class="tree-node-stats">
                     <span class="tree-node-stat"><img src="/assets/icons/attributes/work_efficiency.svg" class="tree-stat-icon" alt=""> WE: ${formatFixed(((stats.WE || 0) * 100), 2, { trim: true })}%</span>
                     <span class="tree-node-stat"><img src="/assets/icons/attributes/double_action.svg" class="tree-stat-icon" alt=""> DA: ${formatFixed(((stats.DA || 0) * 100), 2, { trim: true })}%</span>
-                    <span class="tree-node-stat"><img src="/assets/icons/attributes/double_rewards.svg" class="tree-stat-icon" alt=""> DR: ${formatFixed(((stats.DR || 0) * 100), 2, { trim: true })}%</span>
-                    ${isRecipe ? `<span class="tree-node-stat"><img src="/assets/icons/attributes/no_materials_consumed.svg" class="tree-stat-icon" alt=""> NMC: ${formatFixed(((stats.NMC || 0) * 100), 2, { trim: true })}%</span>` : ''}
+                    <span class="tree-node-stat"><img src="/assets/icons/attributes/double_rewards.svg" class="tree-stat-icon" alt=""> DR: ${formatFixed((drV * 100), 2, { trim: true })}%${ignTag('DR')}</span>
+                    ${isRecipe ? `<span class="tree-node-stat"><img src="/assets/icons/attributes/no_materials_consumed.svg" class="tree-stat-icon" alt=""> NMC: ${formatFixed((nmcV * 100), 2, { trim: true })}%${ignTag('NMC')}</span>` : ''}
                     ${(isRecipe && isEquipmentOutput) ? `<span class="tree-node-stat"><img src="/assets/icons/attributes/quality_outcome.svg" class="tree-stat-icon" alt=""> QO: +${formatFixed((stats.quality_outcome || 0), 0)}</span>` : ''}
                     ${isActivity ? `<span class="tree-node-stat"><img src="/assets/icons/attributes/fine_material_finding.svg" class="tree-stat-icon" alt="" onerror="this.style.display='none'"> FMF: ${formatFixed(((stats.fine_material_finding || 0) * 100), 2, { trim: true })}%</span>` : ''}
                     ${stats.flat ? `<span class="tree-node-stat"><img src="/assets/icons/attributes/steps_required.svg" class="tree-stat-icon" alt="" onerror="this.style.display='none'"> Steps: ${stats.flat > 0 ? '+' : ''}${stats.flat}</span>` : ''}
@@ -2857,7 +2870,7 @@ class TreeNodeCard extends Component {
             // example) don't work any more. They open and collapse instantly.
             // Additionally, the stats at the bottom did not update."
             const _commitImport = (text) => {
-                const trimmed = text.trim();
+                const trimmed = normalizeGearsetImport(text);
                 targetNode.gear_config.optimized_export = trimmed;
                 targetNode.gear_config.optimized_stats = null;
                 // Auto-lock every slot that the imported gearset has an
@@ -2919,7 +2932,7 @@ class TreeNodeCard extends Component {
             e.stopPropagation();
             const exportStr = node.gear_config?.optimized_export;
             if (!exportStr) return;
-            navigator.clipboard.writeText(exportStr).then(() => {
+            copyAndLaunchGearset(exportStr).then(() => {
                 if (window.api) window.api.showSuccess('Gearset copied to clipboard');
             }).catch(() => {
                 if (window.api) window.api.showError('Failed to copy');

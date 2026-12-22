@@ -78,7 +78,7 @@ def humanize(s: str) -> str:
 
 
 def escape_str(s: str) -> str:
-    return str(s).replace('\\', '\\\\').replace("'", "\\'")
+    return str(s).replace('\\', '\\\\').replace("'", "\\'").replace('\n', '\\n')
 
 
 def _faction_to_region(faction) -> str:
@@ -142,6 +142,13 @@ def resolve_price(entry: dict, item_value: dict) -> int:
     return int(round(_base_value(item_value, quality) * mult + added))
 
 
+def _entry_name(info: dict, item: dict) -> str:
+    """Item name for a shop entry; a 'fine' tag means the Fine variant."""
+    if (item.get('tag') or '').lower() == 'fine':
+        return f"{info['name']} (Fine)"
+    return info['name']
+
+
 def build_shops(client: ToolsAPIClient):
     """Return (shops list, warnings) where each shop is a dict matching shops.py."""
     loc_index = build_location_index(client)
@@ -175,86 +182,75 @@ def build_shops(client: ToolsAPIClient):
         # Canyon Miragepost; every guild-shop item in the wiki is token-priced).
         buy_currency = 'adventurers_guild_token' if 'adventurers_guild' in sid.lower() else 'coins'
 
-        inventory = []
-        seen = set()
+        # Keep the API's shoppingLists shape. sellingList=True lists are items
+        # the player GIVES to the shop for the price (e.g. chitin -> AG tokens).
+        shopping_lists = []
+        seen = set()       # (id, tag) across buy lists, so a repeat entry is skipped
         for sl in detail.get('shoppingLists', []) or []:
+            selling = bool(sl.get('sellingList'))
+            items = []
+            list_seen = set()
             for entry in sl.get('items', []) or []:
                 item = entry.get('item') or {}
                 iid = item.get('id')
-                if not iid or iid not in sold or iid in seen:
+                key = (iid, (item.get('tag') or '').lower())
+                if not iid:
                     continue
-                seen.add(iid)
+                if selling:
+                    if key in list_seen:
+                        continue
+                    list_seen.add(key)
+                else:
+                    # soldItems is the shop's authoritative buy list.
+                    if iid not in sold or key in seen:
+                        continue
+                    seen.add(key)
                 info = get_item(iid)
-                price = resolve_price(entry, info['item_value'])
-                item_type = ITEM_TYPE_MAP.get(info['type'], info['type'].capitalize())
-                item_ref = resolve_item_reference(info['name'], lookups)
-                inventory.append({
-                    'item_name': info['name'],
-                    'stock': int(entry.get('quantity') or 1),  # API has no stock; use bundle qty
-                    'price': price,
-                    'currency': buy_currency,
-                    'item_type': item_type,
-                    'item_ref': item_ref,
+                name = _entry_name(info, item)
+                items.append({
+                    'item_name': name,
+                    # Selling lists: the player gives one item per trade.
+                    'stock': 1 if selling else int(entry.get('quantity') or 1),
+                    'price': (int(entry.get('fixedPrice') or 0) if selling
+                              else resolve_price(entry, info['item_value'])),
+                    'currency': 'adventurers_guild_token' if selling else buy_currency,
+                    'item_type': ITEM_TYPE_MAP.get(info['type'], info['type'].capitalize()),
+                    'item_ref': resolve_item_reference(name, lookups),
                 })
+            shopping_lists.append({
+                'name': sl.get('name') or '',
+                'description': sl.get('desc') or '',
+                'selling_list': selling,
+                'items': items,
+            })
 
         # Any soldItems not covered by a shoppingList entry (no price data)
-        for iid in sold:
-            if iid in seen:
-                continue
-            info = get_item(iid)
-            inventory.append({
-                'item_name': info['name'],
-                'stock': 1,
-                'price': 0,
-                'currency': buy_currency,
-                'item_type': ITEM_TYPE_MAP.get(info['type'], info['type'].capitalize()),
-                'item_ref': resolve_item_reference(info['name'], lookups),
-            })
-            warnings.append(f"{humanize(stub['name'])}: '{info['name']}' in soldItems has no price entry (set to 0)")
-
-        # Sell-back / exchange lists (sellingList=True): items the player GIVES
-        # to the shop in exchange for Adventurers' Guild Tokens (e.g. mysterious
-        # chitin, strange fur at the guild). These are NOT in soldItems, so the
-        # buy loops above skip them. Surface them as sell_to_shop entries so the
-        # item's "sold at <guild>" vendor shows in /api/item-sources. Dedup by
-        # item id (the list repeats each item per quality); keep the first
-        # (lowest / common) token price.
-        sell_seen = set()
-        for sl in detail.get('shoppingLists', []) or []:
-            if not sl.get('sellingList'):
-                continue
-            for entry in sl.get('items', []) or []:
-                item = entry.get('item') or {}
-                iid = item.get('id')
-                if not iid or iid in sell_seen:
-                    continue
-                sell_seen.add(iid)
+        seen_ids = {k[0] for k in seen}
+        missing = [iid for iid in sold if iid not in seen_ids]
+        if missing:
+            buy_list = next((l for l in shopping_lists if not l['selling_list']), None)
+            if buy_list is None:
+                buy_list = {'name': '', 'description': '', 'selling_list': False, 'items': []}
+                shopping_lists.append(buy_list)
+            for iid in missing:
                 info = get_item(iid)
-                inventory.append({
+                buy_list['items'].append({
                     'item_name': info['name'],
                     'stock': 1,
-                    'price': int(entry.get('fixedPrice') or 0),
-                    'currency': 'adventurers_guild_token',
+                    'price': 0,
+                    'currency': buy_currency,
                     'item_type': ITEM_TYPE_MAP.get(info['type'], info['type'].capitalize()),
                     'item_ref': resolve_item_reference(info['name'], lookups),
-                    'sell_to_shop': True,
                 })
-
-        # Sellability: the player can sell at a shop unless it is purchase-only.
-        # onlyPurchaseSellingListItems=True marks purchase-only shops, but the
-        # Adventurers' Guild outposts also set it while exposing a sellingList
-        # (exchange for tokens) — those ARE sellable. So: sellable unless
-        # onlyPurchaseSellingListItems AND no sellingList=True list.
-        has_sell_back = any(sl.get('sellingList') for sl in (detail.get('shoppingLists') or []))
-        can_sell = (not detail.get('onlyPurchaseSellingListItems')) or has_sell_back
+                warnings.append(f"{humanize(stub['name'])}: '{info['name']}' in soldItems has no price entry (set to 0)")
 
         shops.append({
             'name': detail.get('name') and humanize(detail['name']) or humanize(sid),
             'building_type': building_type,
             'location': location,
             'region': region,
-            'inventory': inventory,
-            'can_sell': can_sell,
+            'shopping_lists': shopping_lists,
+            'only_purchase_selling_list_items': bool(detail.get('onlyPurchaseSellingListItems')),
         })
 
     return shops, warnings
@@ -278,14 +274,27 @@ def render_module(shops) -> str:
         '',
         '@dataclass',
         'class ShopItem:',
-        '    """An item sold in a shop."""',
+        '    """An item in a shop list."""',
         '    item_name: str',
         '    stock: int',
         '    price: int',
         "    currency: str  # 'coins' or 'adventurers_guild_token' or material name",
         '    item_type: str  # Loot, Tool, Consumable, Material, Container, Collectible, Cosmetic',
         '    item_ref: Optional[str] = None',
-        '    sell_to_shop: bool = False  # True = player GIVES item to shop for the price (exchange/sell-back)',
+        '    sell_to_shop: bool = False  # Set from the owning list: True = player GIVES item to shop',
+        '',
+        '',
+        '@dataclass',
+        'class ShoppingList:',
+        '    """One API shoppingLists entry."""',
+        '    selling_list: bool = False  # True = the player gives these items to the shop for the price',
+        '    items: List[ShopItem] = field(default_factory=list)',
+        "    name: str = ''",
+        "    description: str = ''",
+        '',
+        '    def __post_init__(self):',
+        '        for item in self.items:',
+        '            item.sell_to_shop = self.selling_list',
         '',
         '',
         '@dataclass',
@@ -296,8 +305,35 @@ def render_module(shops) -> str:
         '    location: str',
         '    region: str',
         '    requirements: List[str] = field(default_factory=list)',
-        '    inventory: List[ShopItem] = field(default_factory=list)',
-        '    can_sell: bool = True  # False = purchase-only shop; the player cannot sell items here',
+        '    shopping_lists: List[ShoppingList] = field(default_factory=list)',
+        '    # True = the shop only buys items in its selling lists (not anything you own).',
+        '    only_purchase_selling_list_items: bool = False',
+        '',
+        '    @property',
+        '    def inventory(self) -> List[ShopItem]:',
+        '        """Every item across all lists (buy and selling)."""',
+        '        return [item for sl in self.shopping_lists for item in sl.items]',
+        '',
+        '    @property',
+        '    def buy_items(self) -> List[ShopItem]:',
+        '        """Items the player can buy here."""',
+        '        return [item for sl in self.shopping_lists if not sl.selling_list for item in sl.items]',
+        '',
+        '    @property',
+        '    def selling_items(self) -> List[ShopItem]:',
+        '        """Items the player can give to the shop for the price."""',
+        '        return [item for sl in self.shopping_lists if sl.selling_list for item in sl.items]',
+        '',
+        '    @property',
+        '    def can_sell(self) -> bool:',
+        '        """False = purchase-only shop; the player cannot sell anything here."""',
+        '        return not self.only_purchase_selling_list_items or bool(self.selling_items)',
+        '',
+        '    def buys(self, item_ref: str) -> bool:',
+        '        """True if the player can sell this item to the shop."""',
+        '        if not self.only_purchase_selling_list_items:',
+        '            return True',
+        '        return any(item.item_ref == item_ref for item in self.selling_items)',
         '',
         '',
         '# ============================================================================',
@@ -315,22 +351,29 @@ def render_module(shops) -> str:
         for shop in region_shops:
             var_name = name_to_enum(shop['name'])
             var_names.append(var_name)
-            inv = shop.get('inventory', [])
+            lists = shop.get('shopping_lists', [])
             lines.append(f'{var_name} = ShopInfo(')
             lines.append(f"    name='{escape_str(shop['name'])}', building_type='{escape_str(shop['building_type'])}',")
             lines.append(f"    location='{escape_str(shop['location'])}', region='{escape_str(shop['region'])}',")
-            if inv:
-                lines.append('    inventory=[')
-                for it in inv:
-                    ref = f"'{it['item_ref']}'" if it.get('item_ref') else 'None'
-                    sell = ', True' if it.get('sell_to_shop') else ''
-                    lines.append(
-                        f"        ShopItem('{escape_str(it['item_name'])}', {it['stock']}, "
-                        f"{it['price']}, '{it['currency']}', '{it['item_type']}', {ref}{sell}),"
-                    )
+            if shop.get('only_purchase_selling_list_items'):
+                lines.append('    only_purchase_selling_list_items=True,')
+            if lists:
+                lines.append('    shopping_lists=[')
+                for sl in lists:
+                    head = f"        ShoppingList(selling_list={sl['selling_list']}"
+                    if sl.get('name'):
+                        head += f", name='{escape_str(sl['name'])}'"
+                    if sl.get('description'):
+                        head += f", description='{escape_str(sl['description'])}'"
+                    lines.append(head + ', items=[')
+                    for it in sl['items']:
+                        ref = f"'{it['item_ref']}'" if it.get('item_ref') else 'None'
+                        lines.append(
+                            f"            ShopItem('{escape_str(it['item_name'])}', {it['stock']}, "
+                            f"{it['price']}, '{it['currency']}', '{it['item_type']}', {ref}),"
+                        )
+                    lines.append('        ]),')
                 lines.append('    ],')
-            if not shop.get('can_sell', True):
-                lines.append('    can_sell=False,')
             lines.append(')')
             lines.append('')
 
@@ -406,7 +449,7 @@ def main():
 
     print("Fetching shops from the tools API...")
     shops, warnings = build_shops(client)
-    total_items = sum(len(s['inventory']) for s in shops)
+    total_items = sum(len(sl['items']) for s in shops for sl in s['shopping_lists'])
     print(f"  {len(shops)} shops, {total_items} sold items")
 
     module_src = render_module(shops)

@@ -25,7 +25,7 @@ import { getPetIconPath } from '../utils/pet-utils.js';
 import { abilityExtraLines } from '../utils/ability-detail.js';
 import { renderRequirementsRow } from '../utils/requirements.js';
 import { validateToolKeyword } from '../utils/keyword-validation.js';
-import { wikiDarkModeSuffix } from '../utils/wiki-link.js';
+import { wikiDarkModeSuffix, walkpediaLinkHtml } from '../utils/wiki-link.js';
 import { ownedCountLabel } from '../utils/owned-quantity.js';
 import { getOwnedCollectiblesCount } from '../utils/collectibles-ownership.js';
 
@@ -2873,8 +2873,11 @@ class ItemSelectionPopup extends Component {
         return `
             ${ownedHtml}
             <div class="popup-wiki-keywords">
-                ${editBtnHtml}
-                <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link" onclick="event.stopPropagation()">Wiki</a>
+                <div class="popup-wiki-row">
+                    ${editBtnHtml}
+                    <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link" onclick="event.stopPropagation()">Wiki</a>
+                    ${item.is_generic ? '' : walkpediaLinkHtml(wikiBaseName, { crafted: item.type === 'crafted_item' })}
+                </div>
                 <div class="keywords">${keywordsHtml}</div>
             </div>
         `;
@@ -6400,6 +6403,7 @@ class ItemSelectionPopup extends Component {
                     ${metricHtml}
                     <div class="alt-action-links">
                         <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link" onclick="event.stopPropagation()">Wiki</a>
+                        ${fullItem && fullItem.is_generic ? '' : walkpediaLinkHtml(baseName, { crafted: fullItem ? fullItem.type === 'crafted_item' : undefined })}
                         <a href="#" class="wiki-link alt-sources-btn" data-alt-idx="${idx}" data-item-name="${baseName}" onclick="event.preventDefault();">Sources <span class="source-arrow">▼</span></a>
                         ${(group === 'nonowned' || (group === 'hidden' && alt.is_owned)) ? `<a href="#" class="wiki-link alt-equip-btn" data-alt-idx="${idx}" data-item-name="${alt.name}" data-item-uuid="${alt.uuid || ''}" data-item-quality="${alt.quality || ''}" onclick="event.preventDefault();">Equip</a>` : ''}
                         ${(group === 'nonowned' || (group === 'hidden' && alt.is_owned)) ? `<a href="#" class="wiki-link alt-equip-compare-btn" data-alt-idx="${idx}" data-item-name="${alt.name}" data-item-uuid="${alt.uuid || ''}" data-item-quality="${alt.quality || ''}" data-slot="${this.slot}" onclick="event.preventDefault();">Equip &amp; Compare</a>` : ''}
@@ -7227,6 +7231,9 @@ class ItemSelectionPopup extends Component {
             rarity: rarity,
             quality: selectedQuality || (item.type === 'crafted_item' ? 'Normal' : null),
             keywords: item.keywords || [],
+            // Keywords a consumable counts as (Bubble berries = diving gear underwater)
+            counts_as_keywords: item.counts_as_keywords || [],
+            counts_as_location: item.counts_as_location || null,
             is_fine: item.is_fine || false,  // Add is_fine flag for drop shadow
             is_generic: item.is_generic || false,
             icon: item.icon || null,

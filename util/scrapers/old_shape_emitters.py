@@ -3112,6 +3112,7 @@ _PET_RARE_METADATA: Dict[str, Tuple[str, str]] = {
     'dolphin':  ('Trick Dolphin',       'trick_dolphin'),
     'gecko':    ('Garnet Gecko',        'garnet_gecko'),
     'golden_frog': ('Silver Frog',      'silver_frog'),
+    'lightning_bug': ('Lightbulb Bug',  'lightbulb_bug'),
     'mummy':    ('Silky Mummy',         'silky_mummy'),
     'pet_rock': ('Pet Rock Rock Pet',   'pet_rock_rock_pet'),
     'pixie':    ('Party Pixie',         'party_pixie'),
@@ -3134,6 +3135,7 @@ _PET_XP_REQUIREMENT: Dict[str, str] = {
     'chicken':  'While doing Foraging.',
     'dolphin':  'While in Underwater location.',
     'gecko':    'While doing Mining.',
+    'lightning_bug': 'While in Swampy location.',
     'mummy':    'While doing Tailoring.',
     'reindeer': 'While in the Jarvonia area.',
     'tiger':    'While doing Hunting.',
@@ -3202,6 +3204,12 @@ _PET_ABILITY_OVERRIDE: Dict[str, Dict[str, Any]] = {
         'effect': 'Counts as a climbing tool.',
         'passive': True,
         'provides_keyword': 'climbing gear',
+    },
+    'lightbringer': {
+        'name': 'Lightbringer',
+        'effect': 'Counts as a Light source.',
+        'passive': True,
+        'provides_keyword': 'light source',
     },
     'thats_a_wrap': {
         'name': "That's A Wrap",

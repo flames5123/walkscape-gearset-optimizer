@@ -113,6 +113,10 @@ SORTING_WEIGHTS = {}
 # used to rely on).
 _COMPUTING_FLOORS = False
 
+# Optional {key: (baseline_metrics, max_metrics)} cache used by the Pareto
+# sweep so each run skips the per-metric greedy passes. None = off.
+FLOOR_BOUNDS_CACHE = None
+
 # Display options
 VERBOSE = False
 MAX_ITERATIONS = 100
@@ -1005,11 +1009,43 @@ def calculate_optimization_floors(recipe, service, character, consumable=None):
     # floors calculation while this flag is set, breaking what would
     # otherwise be unbounded recursion when a sorting entry has a
     # non-100 weight.
+    # Pareto sweep: baseline and per-metric max don't depend on the weight,
+    # only the floor does. Reuse them across sweep runs instead of redoing
+    # the greedy passes every time.
+    cache_key = None
+    if FLOOR_BOUNDS_CACHE is not None:
+        cache_key = _floor_bounds_cache_key(recipe, service, consumable)
+        hit = FLOOR_BOUNDS_CACHE.get(cache_key)
+        if hit is not None:
+            baseline_metrics, max_metrics = dict(hit[0]), dict(hit[1])
+            static_floors = Sorting.calculate_floors(
+                SORTING_PRIORITY, SORTING_WEIGHTS, baseline_metrics, max_metrics
+            )
+            print("  (floor bounds reused from cache)")
+            return static_floors, baseline_metrics, max_metrics
+
     _COMPUTING_FLOORS = True
     try:
-        return _calculate_optimization_floors_body(recipe, service, character, consumable)
+        result = _calculate_optimization_floors_body(recipe, service, character, consumable)
     finally:
         _COMPUTING_FLOORS = False
+    if cache_key is not None:
+        FLOOR_BOUNDS_CACHE[cache_key] = (dict(result[1]), dict(result[2]))
+    return result
+
+
+def _floor_bounds_cache_key(recipe, service, consumable):
+    """Cache key for FLOOR_BOUNDS_CACHE: the context plus the metrics that
+    get a greedy max pass (weights strictly between 0 and 100)."""
+    def _w(e):
+        return e.weight if hasattr(e, 'weight') else SORTING_WEIGHTS.get(e, 100)
+    gated = tuple(sorted(e.metric_key for e in SORTING_PRIORITY if 0 < _w(e) < 100))
+    return (
+        getattr(recipe, 'name', id(recipe)),
+        getattr(service, 'name', None),
+        getattr(consumable, 'name', None),
+        gated,
+    )
 
 
 def _calculate_optimization_floors_body(recipe, service, character, consumable=None):
@@ -1125,7 +1161,49 @@ def _calculate_optimization_floors_body(recipe, service, character, consumable=N
 # MAIN OPTIMIZATION
 # ============================================================================
 
+# FAC exact_seed: fn(recipe, service, character, location) -> gearset or None.
+# SEED_FIRST: the seed is for the #1 sort entry (start from it); otherwise
+# also run from the seed and keep the better result.
+SEED_FN = None
+SEED_FIRST = True
+_ACTIVE_SEED = None
+
+
 def optimize_for_service(recipe, service, character, consumable=None):
+    """optimize_for_service, optionally started from an exact seed gearset."""
+    global _ACTIVE_SEED
+    seed = None
+    if SEED_FN is not None and not _COMPUTING_FLOORS:
+        loc = service.location if service else SELECTED_LOCATION
+        try:
+            seed = SEED_FN(recipe, service, character, loc)
+        except Exception as e:
+            print(f"[exact-seed] recipe seed failed: {type(e).__name__}: {e}")
+    if not seed:
+        return _optimize_for_service_core(recipe, service, character, consumable)
+    if SEED_FIRST:
+        _ACTIVE_SEED = seed
+        try:
+            return _optimize_for_service_core(recipe, service, character, consumable)
+        finally:
+            _ACTIVE_SEED = None
+    base = _optimize_for_service_core(recipe, service, character, consumable)
+    _ACTIVE_SEED = seed
+    try:
+        alt = _optimize_for_service_core(recipe, service, character, consumable)
+    finally:
+        _ACTIVE_SEED = None
+    try:
+        floors, _, _ = calculate_optimization_floors(recipe, service, character, consumable)
+        if Sorting.is_better_with_floors(alt[1], base[1], SORTING_PRIORITY, SORTING_WEIGHTS, floors):
+            print("[exact-seed] seeded recipe run won")
+            return alt
+    except Exception as e:
+        print(f"[exact-seed] recipe compare failed: {e}")
+    return base
+
+
+def _optimize_for_service_core(recipe, service, character, consumable=None):
     """Optimize gearset for a specific recipe, service, and optional consumable."""
     
     skill = _stat_scope_skill(recipe)
@@ -1806,6 +1884,20 @@ def optimize_for_service(recipe, service, character, consumable=None):
         if bellows_in_slot:
             print(f"  DEBUG: {slot} has bellows candidates: {[i.name for i in bellows_in_slot]}")
     
+    # FAC exact_seed: start local search from the exact gearset when valid.
+    if _ACTIVE_SEED is not None:
+        _sd = dict(_ACTIVE_SEED)
+        try:
+            if not validate_function(_sd, check_service_reqs=True):
+                print("[exact-seed] recipe seed invalid, kept greedy")
+            elif SEED_FIRST and Sorting.is_better(score_function(gearset), score_function(_sd), SORTING_PRIORITY[:1]):
+                print("[exact-seed] greedy start beat the seed on #1, kept greedy")
+            else:
+                gearset = _sd
+                print("[exact-seed] recipe local search starts from the exact seed")
+        except Exception as e:
+            print(f"[exact-seed] recipe seed check failed: {e}")
+
     # Now do local search refinement
     current_metrics = score_function(gearset)
     

@@ -4,6 +4,7 @@ import { LOCATION_CANONICAL_REGION } from './travel-config-panel.js';
 import { getPetIconPath } from './utils/pet-utils.js';
 
 import { formatFixed } from './utils/number-format.js';
+import { copyAndLaunchGearset, normalizeGearsetImport } from './utils/gearset-link.js';
 
 /**
  * RegionCard - A UI card representing one game region.
@@ -1335,7 +1336,7 @@ export default class RegionCard {
                 if (!slotKey) return;
 
                 const _commitImport = (text) => {
-                    const trimmed = (text || '').trim();
+                    const trimmed = normalizeGearsetImport(text || '');
                     if (!trimmed) return;
                     if (!this.regionConfig.gearsets) this.regionConfig.gearsets = {};
                     if (!this.regionConfig.gearsets[slotKey]) this.regionConfig.gearsets[slotKey] = {};
@@ -1402,7 +1403,7 @@ export default class RegionCard {
                 const exportStr = gs?.export_string;
                 if (!exportStr) return;
                 try {
-                    await navigator.clipboard.writeText(exportStr);
+                    await copyAndLaunchGearset(exportStr);
                     if (window.api) window.api.showSuccess('Export string copied to clipboard.');
                 } catch (err) {
                     if (window.api) window.api.showError('Failed to copy to clipboard.');
@@ -1604,7 +1605,7 @@ export default class RegionCard {
                 impBtn.addEventListener('click', async () => {
                     // Inline clipboard import (matches crafting tree; no modal). (item 9)
                     const _commitImport = (text) => {
-                        const trimmed = (text || '').trim();
+                        const trimmed = normalizeGearsetImport(text || '');
                         if (!trimmed) return;
                         if (!this.exceptionsConfig[routeId]) this.exceptionsConfig[routeId] = { gearset: {} };
                         if (!this.exceptionsConfig[routeId].gearset) this.exceptionsConfig[routeId].gearset = {};
@@ -1656,7 +1657,7 @@ export default class RegionCard {
                     const exportStr = exConfig.gearset?.export_string;
                     if (!exportStr) return;
                     try {
-                        await navigator.clipboard.writeText(exportStr);
+                        await copyAndLaunchGearset(exportStr);
                         if (window.api) window.api.showSuccess('Export string copied to clipboard.');
                     } catch (err) {
                         if (window.api) window.api.showError('Failed to copy to clipboard.');

@@ -400,8 +400,9 @@ class Character:
     
     def get_character_level(self) -> int:
         """Get character level based on total steps"""
-        # character_level_from_steps already imported from walkscape_constants
-        return 1 + character_level_from_steps(self.steps)
+        # character_level_from_steps already imported from walkscape_constants.
+        # It now returns the true level, so the old +1 compensation is gone.
+        return character_level_from_steps(self.steps)
     
     def get_tool_slots(self) -> int:
         """Get number of tool slots available based on character level (cached for performance)"""

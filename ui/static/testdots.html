@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bouncing dots — live tuner</title>
+<!-- Live shared stylesheet: dots get their size/color/shape from .ws-loading-dots.
+     The animation keyframes on this page are generated live by the sliders below. -->
+<link rel="stylesheet" href="/static/css/styles.css">
+<style>
+    body {
+        margin: 0;
+        background: var(--bg-primary, #12161c);
+        color: var(--text-primary, #e8e8e8);
+        font-family: system-ui, sans-serif;
+        padding: 28px;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    p.sub { color: var(--text-secondary, #9aa4b2); margin: 0 0 24px; font-size: .9rem; }
+    .layout { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+    .panel {
+        background: var(--bg-secondary, #1c2128);
+        border: 1px solid var(--border-color, #333);
+        border-radius: 12px;
+        padding: 24px;
+    }
+    .controls { width: 360px; max-width: 100%; }
+    .preview { flex: 1; min-width: 320px; }
+    .panel h2 { font-size: .9rem; margin: 0 0 16px; color: var(--text-secondary, #9aa4b2); font-weight: 600; letter-spacing: .02em; }
+
+    .ctl { margin-bottom: 16px; }
+    .ctl label { display: flex; justify-content: space-between; font-size: .82rem; margin-bottom: 5px; }
+    .ctl label .val { color: var(--accent-primary, #4a9eff); font-variant-numeric: tabular-nums; font-weight: 600; }
+    .ctl input[type=range] { width: 100%; accent-color: var(--accent-primary, #4a9eff); }
+    .group-title { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary,#9aa4b2); margin: 20px 0 10px; border-top: 1px solid var(--border-color,#333); padding-top: 14px; }
+    .group-title:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+
+    .stage { display: flex; flex-direction: column; gap: 34px; }
+    .stage .cell { display: flex; align-items: center; gap: 18px; }
+    .stage .cell .tag { width: 120px; font-size: .8rem; color: var(--text-secondary,#9aa4b2); }
+    .loopline { margin-top: 22px; font-size: .85rem; color: var(--text-secondary,#9aa4b2); }
+    .loopline b { color: var(--text-primary,#e8e8e8); }
+    .row-small { font-size: .88rem; }           /* matches the real job-board cell */
+    button.reset { margin-top: 6px; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--border-color,#444);
+        background: var(--bg-tertiary,#2a2f37); color: var(--text-primary,#e8e8e8); cursor: pointer; font-size: .85rem; }
+    textarea { width: 100%; height: 150px; margin-top: 12px; background: var(--bg-primary,#12161c);
+        color: var(--text-secondary,#9aa4b2); border: 1px solid var(--border-color,#333); border-radius: 8px;
+        font-family: ui-monospace, monospace; font-size: 11px; padding: 10px; resize: vertical; }
+</style>
+</head>
+<body>
+    <h1>Bouncing dots — live tuner</h1>
+    <p class="sub">Drag a slider and both the big dots and the in-context (cell-size) dots update instantly. Negative overlap = a gap between hops.</p>
+
+    <div class="layout">
+        <div class="panel controls">
+            <h2>CONTROLS</h2>
+
+            <div class="group-title">Pass 1</div>
+            <div class="ctl"><label>Bounce time / ball <span class="val" id="v-hop1"></span></label><input type="range" id="hop1" min="0.1" max="1.2" step="0.05"></div>
+            <div class="ctl"><label>Overlap (− = gap) <span class="val" id="v-ov1"></span></label><input type="range" id="ov1" min="-0.6" max="0.6" step="0.05"></div>
+
+            <div class="group-title">Pass 2</div>
+            <div class="ctl"><label>Bounce time / ball <span class="val" id="v-hop2"></span></label><input type="range" id="hop2" min="0.1" max="1.2" step="0.05"></div>
+            <div class="ctl"><label>Overlap (− = gap) <span class="val" id="v-ov2"></span></label><input type="range" id="ov2" min="-0.6" max="0.6" step="0.05"></div>
+
+            <div class="group-title">Timing</div>
+            <div class="ctl"><label>Time between pass 1 &amp; 2 <span class="val" id="v-between"></span></label><input type="range" id="between" min="0" max="2" step="0.05"></div>
+            <div class="ctl"><label>Time after pass 2 <span class="val" id="v-after"></span></label><input type="range" id="after" min="0" max="2" step="0.05"></div>
+
+            <div class="group-title">Look</div>
+            <div class="ctl"><label>Rise height (× dot) <span class="val" id="v-rise"></span></label><input type="range" id="rise" min="0.4" max="3" step="0.1"></div>
+            <div class="ctl"><label>Big dot size <span class="val" id="v-size"></span></label><input type="range" id="size" min="16" max="90" step="2"></div>
+
+            <button class="reset" id="reset">Reset to shipped values</button>
+            <textarea id="cssout" readonly spellcheck="false" title="Generated CSS (copy if you like a setting)"></textarea>
+        </div>
+
+        <div class="panel preview">
+            <h2>PREVIEW</h2>
+            <div class="stage">
+                <div class="cell"><span class="tag">Big</span>
+                    <span class="ws-loading-dots live" id="big"><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span></span>
+                </div>
+                <div class="cell"><span class="tag">Medium (22px)</span>
+                    <span class="ws-loading-dots live" id="med" style="--dot-size:22px;--dot-gap:12px;"><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span></span>
+                </div>
+                <div class="cell"><span class="tag">In context (cell)</span>
+                    <span class="row-small">Steps for you: <span class="ws-loading-dots live" id="ctx"><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span></span></span>
+                </div>
+            </div>
+            <div class="loopline">Loop length: <b id="loop"></b> &nbsp;·&nbsp; pass 1 starts <b id="s1starts"></b> &nbsp;·&nbsp; pass 2 starts <b id="s2starts"></b></div>
+        </div>
+    </div>
+
+<style id="live-kf"></style>
+<script>
+(function () {
+    // Live keyframe tuner. Each pass is a 3-dot wave; a hop is "bounce time"
+    // (half up, half down). Start spacing = hop − overlap, so a NEGATIVE overlap
+    // opens a gap between hops. Everything below is derived from the sliders and
+    // rewritten into #live-kf on every input.
+    const DEFAULTS = { hop1: 0.4, ov1: 0.1, hop2: 0.4, ov2: 0.3, between: 0.4, after: 0.4, rise: 1.0, size: 46 };
+    const ids = Object.keys(DEFAULTS);
+    const el = {}; ids.forEach((k) => { el[k] = document.getElementById(k); });
+    const styleTag = document.getElementById('live-kf');
+    const previews = ['big', 'med', 'ctx'].map((id) => document.getElementById(id));
+    const dotsOf = (p) => Array.from(p.querySelectorAll('.ws-loading-dot'));
+
+    const fmt = (s) => (s < 0 ? '−' : '') + Math.abs(s).toFixed(2) + 's';
+
+    function build() {
+        const p = {}; ids.forEach((k) => { p[k] = parseFloat(el[k].value); });
+        // Start spacing per pass (clamp so a huge positive overlap can't invert order).
+        const s1 = Math.max(0, p.hop1 - p.ov1);
+        const s2 = Math.max(0, p.hop2 - p.ov2);
+        const pass1End = 2 * s1 + p.hop1;                 // right dot lands
+        const p2start = pass1End + p.between;             // pass-2 left dot starts
+        const pass2End = p2start + 2 * s2 + p.hop2;
+        const T = Math.max(0.3, pass2End + p.after);      // full loop
+
+        // Per-dot keyframe stops over [0, T]. up = -rise*size, color swaps.
+        function stops(i) {
+            const us1 = i * s1, pk1 = us1 + p.hop1 / 2, de1 = us1 + p.hop1;
+            const us2 = p2start + i * s2, pk2 = us2 + p.hop2 / 2, de2 = us2 + p.hop2;
+            // [timeSec, up?(bool), tf] — bottom unless up.
+            const raw = [
+                [0, false, i === 0 ? 'ease-out' : null],
+                [us1, false, 'ease-out'],
+                [pk1, true, 'ease-in'],
+                [de1, false, null],
+                [us2, false, 'ease-out'],
+                [pk2, true, 'ease-in'],
+                [de2, false, null],
+                [T, false, null],
+            ];
+            // Dedupe by rounded %, later stop wins (keeps the ease-out that starts a rise).
+            const map = new Map();
+            for (const [t, up, tf] of raw) {
+                const pct = Math.min(100, Math.max(0, (t / T) * 100));
+                map.set(pct.toFixed(3), { pct, up, tf });
+            }
+            return Array.from(map.values()).sort((a, b) => a.pct - b.pct);
+        }
+
+        const rise = `calc(-1 * var(--dot-rise) * ${p.rise})`;
+        let css = '';
+        for (let i = 0; i < 3; i++) {
+            const frames = stops(i).map((s) => {
+                const y = s.up ? `translateY(${rise})` : 'translateY(0)';
+                const bg = s.up ? 'var(--dot-c2)' : 'var(--dot-c1)';
+                const tf = s.tf ? ` animation-timing-function: ${s.tf};` : '';
+                return `  ${s.pct.toFixed(2)}% { transform: ${y}; background: ${bg};${tf} }`;
+            }).join('\n');
+            css += `@keyframes ws-live-dot-${i + 1} {\n${frames}\n}\n`;
+        }
+        // Drive all three live dots in each preview with the same keyframes + period.
+        css += `.ws-loading-dots.live { --live-period: ${T.toFixed(3)}s; }\n`;
+        css += `.ws-loading-dots.live .ws-loading-dot:nth-child(1) { animation: ws-live-dot-1 var(--live-period) infinite; }\n`;
+        css += `.ws-loading-dots.live .ws-loading-dot:nth-child(2) { animation: ws-live-dot-2 var(--live-period) infinite; }\n`;
+        css += `.ws-loading-dots.live .ws-loading-dot:nth-child(3) { animation: ws-live-dot-3 var(--live-period) infinite; }\n`;
+        styleTag.textContent = css;
+
+        // Readouts.
+        el.size && document.documentElement.style.setProperty('--tuner-big', p.size + 'px');
+        document.getElementById('big').style.setProperty('--dot-size', p.size + 'px');
+        document.getElementById('big').style.setProperty('--dot-gap', Math.round(p.size * 0.55) + 'px');
+        setText('v-hop1', fmt(p.hop1)); setText('v-ov1', fmt(p.ov1));
+        setText('v-hop2', fmt(p.hop2)); setText('v-ov2', fmt(p.ov2));
+        setText('v-between', fmt(p.between)); setText('v-after', fmt(p.after));
+        setText('v-rise', p.rise.toFixed(1) + '×'); setText('v-size', p.size + 'px');
+        setText('loop', T.toFixed(2) + 's');
+        setText('s1starts', `0.00 / ${s1.toFixed(2)} / ${(2 * s1).toFixed(2)}s`);
+        setText('s2starts', `${p2start.toFixed(2)} / ${(p2start + s2).toFixed(2)} / ${(p2start + 2 * s2).toFixed(2)}s`);
+        document.getElementById('cssout').value = css;
+
+        // Restart every live dot together so big + small stay in lockstep.
+        previews.forEach((pv) => dotsOf(pv).forEach((d) => { d.style.animation = 'none'; }));
+        void document.body.offsetWidth;                   // force reflow
+        previews.forEach((pv) => dotsOf(pv).forEach((d) => { d.style.animation = ''; }));
+    }
+    function setText(id, t) { const n = document.getElementById(id); if (n) n.textContent = t; }
+
+    function apply(vals) { ids.forEach((k) => { el[k].value = vals[k]; }); build(); }
+    ids.forEach((k) => el[k].addEventListener('input', build));
+    document.getElementById('reset').addEventListener('click', () => apply(DEFAULTS));
+    apply(DEFAULTS);
+})();
+</script>
+</body>
+</html>

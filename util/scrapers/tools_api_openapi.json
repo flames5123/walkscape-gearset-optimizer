@@ -86,12 +86,16 @@
             "type": "object",
             "properties": {
               "actions": {
-                "type": "number"
+                "type": "number",
+                "nullable": true,
+                "description": "Duration in actions"
+              },
+              "steps": {
+                "type": "number",
+                "nullable": true,
+                "description": "Duration in steps"
               }
-            },
-            "required": [
-              "actions"
-            ]
+            }
           }
         },
         "required": [
@@ -119,7 +123,8 @@
             "type": "string"
           },
           "textLocalizationKey": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "text": {
             "type": "string"
@@ -147,39 +152,7 @@
           "stats": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "stat": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "type": {
-                  "type": "string"
-                },
-                "isPercent": {
-                  "type": "boolean"
-                },
-                "value": {
-                  "type": "number"
-                },
-                "isNegative": {
-                  "type": "boolean"
-                },
-                "isMultiplicative": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "stat",
-                "name",
-                "type",
-                "isPercent",
-                "value",
-                "isNegative",
-                "isMultiplicative"
-              ]
+              "$ref": "#/components/schemas/AttrStat"
             }
           }
         },
@@ -311,6 +284,78 @@
           },
           {
             "$ref": "#/components/schemas/HaveCoinsRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/CollectiblesOwnedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ExploreRealmRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/TotalWealthRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ClosedBetaTesterRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/HighestSupporterTierRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/IronfootRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemsGainedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/SupporterLifetimeMonthsRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/SupporterLifetimeValueRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/SupporterTierRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/TotalStepsRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/UnlockedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/CraftingTypeRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/EarnedWealthRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/GearSlotEquippedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/HaveItemStackRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemQualityEquippedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemsWithKeywordCraftedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/MinimumSkillLevelRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/OverencumberedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/PetAmountRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/PetsHatchedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/StacksInBankRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/WorkEfficiencyAtRequirement"
           }
         ],
         "discriminator": {
@@ -340,7 +385,31 @@
             "keywordWithLevelEquipped": "#/components/schemas/KeywordWithLevelEquippedRequirement",
             "itemEquipped": "#/components/schemas/ItemEquippedRequirement",
             "abilityAvailable": "#/components/schemas/AbilityAvailableRequirement",
-            "haveCoins": "#/components/schemas/HaveCoinsRequirement"
+            "haveCoins": "#/components/schemas/HaveCoinsRequirement",
+            "collectiblesOwned": "#/components/schemas/CollectiblesOwnedRequirement",
+            "exploreRealm": "#/components/schemas/ExploreRealmRequirement",
+            "totalWealth": "#/components/schemas/TotalWealthRequirement",
+            "closedBetaTester": "#/components/schemas/ClosedBetaTesterRequirement",
+            "highestSupporterTier": "#/components/schemas/HighestSupporterTierRequirement",
+            "ironfoot": "#/components/schemas/IronfootRequirement",
+            "itemsGained": "#/components/schemas/ItemsGainedRequirement",
+            "supporterLifetimeMonths": "#/components/schemas/SupporterLifetimeMonthsRequirement",
+            "supporterLifetimeValue": "#/components/schemas/SupporterLifetimeValueRequirement",
+            "supporterTier": "#/components/schemas/SupporterTierRequirement",
+            "totalSteps": "#/components/schemas/TotalStepsRequirement",
+            "unlocked": "#/components/schemas/UnlockedRequirement",
+            "craftingType": "#/components/schemas/CraftingTypeRequirement",
+            "earnedWealth": "#/components/schemas/EarnedWealthRequirement",
+            "gearSlotEquipped": "#/components/schemas/GearSlotEquippedRequirement",
+            "haveItemStack": "#/components/schemas/HaveItemStackRequirement",
+            "itemQualityEquipped": "#/components/schemas/ItemQualityEquippedRequirement",
+            "itemsWithKeywordCrafted": "#/components/schemas/ItemsWithKeywordCraftedRequirement",
+            "minimumSkillLevel": "#/components/schemas/MinimumSkillLevelRequirement",
+            "overencumbered": "#/components/schemas/OverencumberedRequirement",
+            "petAmount": "#/components/schemas/PetAmountRequirement",
+            "petsHatched": "#/components/schemas/PetsHatchedRequirement",
+            "stacksInBank": "#/components/schemas/StacksInBankRequirement",
+            "workEfficiencyAt": "#/components/schemas/WorkEfficiencyAtRequirement"
           }
         }
       },
@@ -373,7 +442,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -408,7 +476,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -446,7 +513,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -485,7 +551,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -527,7 +592,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -569,7 +633,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -605,6 +668,34 @@
               },
               "distinct": {
                 "type": "boolean"
+              },
+              "keywords": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "identifiers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "rarity",
+                        "keyword"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ]
+                }
               }
             },
             "required": [
@@ -615,7 +706,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -650,7 +740,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -678,7 +767,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -723,7 +811,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -762,7 +849,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -797,7 +883,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -836,7 +921,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -875,7 +959,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -923,7 +1006,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -958,7 +1040,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -993,7 +1074,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -1032,7 +1112,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -1067,7 +1146,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -1102,7 +1180,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -1137,7 +1214,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -1180,7 +1256,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -1215,7 +1290,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -1253,7 +1327,6 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
@@ -1288,11 +1361,1032 @@
           }
         },
         "required": [
-          "name",
           "opposite",
           "type",
           "requirement"
         ]
+      },
+      "CollectiblesOwnedRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "collectiblesOwned"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "amount"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "ExploreRealmRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "exploreRealm"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "realm": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "realm"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "TotalWealthRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "totalWealth"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "amount"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "ClosedBetaTesterRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "closedBetaTester"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "HighestSupporterTierRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "highestSupporterTier"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "tier": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tier"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "IronfootRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ironfoot"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "ItemsGainedRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "itemsGained"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "keywords": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "tag": {
+                "type": "string"
+              },
+              "quality": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "SupporterLifetimeMonthsRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "supporterLifetimeMonths"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "months": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "months"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "SupporterLifetimeValueRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "supporterLifetimeValue"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "amount"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "SupporterTierRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "supporterTier"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "tier": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tier"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "TotalStepsRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "totalSteps"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "steps"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "UnlockedRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "unlocked"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "CraftingTypeRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "craftingType"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "skill": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "skill"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "EarnedWealthRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "earnedWealth"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "amount"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "GearSlotEquippedRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "gearSlotEquipped"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "slots": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "bothRings": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "slots",
+              "bothRings"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "HaveItemStackRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "haveItemStack"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "item": {
+                "type": "string",
+                "nullable": true
+              },
+              "keywords": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "quantity": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "item",
+              "keywords",
+              "quantity"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "ItemQualityEquippedRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "itemQualityEquipped"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "quality": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "quality",
+              "type",
+              "quantity"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "ItemsWithKeywordCraftedRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "itemsWithKeywordCrafted"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "keyword",
+              "amount"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "MinimumSkillLevelRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "minimumSkillLevel"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "level"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "OverencumberedRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "overencumbered"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "PetAmountRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "petAmount"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "pet": {
+                "type": "string",
+                "nullable": true
+              },
+              "keywords": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rare": {
+                "type": "boolean"
+              },
+              "level": {
+                "type": "number",
+                "nullable": true
+              },
+              "xp": {
+                "type": "number",
+                "nullable": true
+              },
+              "stage": {
+                "type": "string"
+              },
+              "canBeHigherStage": {
+                "type": "boolean"
+              },
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "pet",
+              "keywords",
+              "rare",
+              "level",
+              "xp",
+              "stage",
+              "canBeHigherStage",
+              "amount"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "PetsHatchedRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "petsHatched"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "amount"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "StacksInBankRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "stacksInBank"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "stacks": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "stacks"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "WorkEfficiencyAtRequirement": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "opposite": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workEfficiencyAt"
+            ]
+          },
+          "requirement": {
+            "type": "object",
+            "properties": {
+              "atMaximum": {
+                "type": "boolean"
+              },
+              "atPercentage": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "atMaximum",
+              "atPercentage"
+            ]
+          }
+        },
+        "required": [
+          "opposite",
+          "type",
+          "requirement"
+        ]
+      },
+      "AttrStat": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "stat": {
+                "type": "string",
+                "enum": [
+                  "work_efficiency",
+                  "quality_outcome",
+                  "double_action",
+                  "no_materials_consumed",
+                  "double_rewards",
+                  "fine_material_finding",
+                  "chest_finding",
+                  "bonus_experience",
+                  "inventory_space",
+                  "travelling_distance",
+                  "steps_required",
+                  "find_gems",
+                  "find_bird_nests",
+                  "skill_level",
+                  "find_collectibles",
+                  "roll_special_table",
+                  "counts_as_keyword",
+                  "counts_as_service",
+                  "item_doubling",
+                  "fine_find",
+                  "fine_recipe_outcome",
+                  "to_<object_id={keyword}_/>_count",
+                  "<supp_k=skill/>"
+                ]
+              },
+              "skill": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "isPercent": {
+                "type": "boolean"
+              },
+              "value": {
+                "type": "number"
+              },
+              "isNegative": {
+                "type": "boolean"
+              },
+              "isMultiplicative": {
+                "type": "boolean"
+              },
+              "keyword": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stat",
+              "name",
+              "type",
+              "isPercent",
+              "value",
+              "isNegative",
+              "isMultiplicative"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "stat": {
+                "type": "string",
+                "enum": [
+                  "item_swap"
+                ]
+              },
+              "skill": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "isPercent": {
+                "type": "boolean"
+              },
+              "value": {
+                "type": "number"
+              },
+              "isNegative": {
+                "type": "boolean"
+              },
+              "isMultiplicative": {
+                "type": "boolean"
+              },
+              "keyword": {
+                "type": "string"
+              },
+              "swapFromKeywords": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "swapToSkill": {
+                "type": "string"
+              },
+              "swapToXpEffortModifier": {
+                "type": "number"
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "stat",
+              "name",
+              "type",
+              "isPercent",
+              "value",
+              "isNegative",
+              "isMultiplicative",
+              "swapFromKeywords",
+              "swapToSkill",
+              "swapToXpEffortModifier",
+              "scopes"
+            ]
+          },
+          {
+            "nullable": true
+          }
+        ],
+        "description": "Represents a stat associated with an attribute"
       },
       "ExperienceAction": {
         "type": "object",
@@ -1399,6 +2493,10 @@
       "Cooldown": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the cooldown"
+          },
           "seconds": {
             "type": "number",
             "nullable": true,
@@ -1435,8 +2533,29 @@
               "$ref": "#/components/schemas/CooldownsRequirement"
             },
             "description": "List of requirements for the cooldown"
+          },
+          "inputs": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/CooldownInput"
+            },
+            "description": "List of inputs for the cooldown"
+          },
+          "inputsNeeded": {
+            "type": "number",
+            "nullable": true,
+            "description": "Number of inputs needed to charge the cooldown"
+          },
+          "charges": {
+            "type": "number",
+            "nullable": true,
+            "description": "Number of uses that can be stored"
           }
-        }
+        },
+        "required": [
+          "id"
+        ]
       },
       "CooldownsRequirement": {
         "oneOf": [
@@ -1467,16 +2586,83 @@
           }
         }
       },
+      "CooldownInput": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ItemInput"
+          },
+          {
+            "$ref": "#/components/schemas/CoinsInput"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "item": "#/components/schemas/ItemInput",
+            "coins": "#/components/schemas/CoinsInput"
+          }
+        }
+      },
+      "ItemInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "item"
+            ]
+          },
+          "item": {
+            "type": "string",
+            "description": "ID of the item used for the input"
+          },
+          "value": {
+            "type": "number",
+            "description": "Value of the input"
+          }
+        },
+        "required": [
+          "type",
+          "item",
+          "value"
+        ]
+      },
+      "CoinsInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "coins"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "amount",
+          "value"
+        ]
+      },
       "Data": {
         "oneOf": [
           {
             "$ref": "#/components/schemas/NormalData"
+          },
+          {
+            "$ref": "#/components/schemas/NullData"
           }
         ],
         "discriminator": {
           "propertyName": "dataType",
           "mapping": {
-            "normal": "#/components/schemas/NormalData"
+            "normal": "#/components/schemas/NormalData",
+            "null": "#/components/schemas/NullData"
           }
         }
       },
@@ -1502,6 +2688,30 @@
           "actions"
         ],
         "description": "Normal data type"
+      },
+      "NullData": {
+        "type": "object",
+        "properties": {
+          "dataType": {
+            "type": "object",
+            "nullable": true,
+            "enum": [
+              null
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "description": "List of actions associated with the data"
+          }
+        },
+        "required": [
+          "dataType",
+          "actions"
+        ],
+        "description": "Null data type"
       },
       "ItemReward": {
         "type": "object",
@@ -1569,6 +2779,210 @@
         ],
         "description": "Schema for faction reputation rewards"
       },
+      "JobsWeek": {
+        "type": "object",
+        "properties": {
+          "weekIndex": {
+            "type": "number",
+            "description": "Week number; week 0 began on 2024-01-01 (UTC)"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Job"
+            }
+          }
+        },
+        "required": [
+          "weekIndex",
+          "startsAt",
+          "endsAt",
+          "jobs"
+        ]
+      },
+      "Job": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "Job ID from the official API"
+          },
+          "board": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name-based job board ID",
+            "example": "azurazera_job_board"
+          },
+          "slot": {
+            "type": "number"
+          },
+          "difficulty": {
+            "type": "string",
+            "nullable": true,
+            "example": "easy"
+          },
+          "special": {
+            "type": "string",
+            "nullable": true
+          },
+          "bonus": {
+            "type": "boolean"
+          },
+          "requiredLevel": {
+            "type": "number"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobGoal"
+            }
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobReward"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "board",
+          "slot",
+          "difficulty",
+          "special",
+          "bonus",
+          "requiredLevel",
+          "expiresAt",
+          "goals",
+          "rewards"
+        ]
+      },
+      "JobGoal": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/JobGoalOption"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "alternatives": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JobGoalOption"
+                },
+                "description": "Alternative ways to complete the goal, usually the same item in a different quality and quantity"
+              }
+            },
+            "required": [
+              "alternatives"
+            ]
+          }
+        ]
+      },
+      "JobItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name-based item ID, or null if the item is unknown"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/ItemQuality"
+          },
+          "tag": {
+            "type": "string",
+            "nullable": true,
+            "description": "Item tag, e.g. \"none\""
+          }
+        },
+        "required": [
+          "id",
+          "quality",
+          "tag"
+        ]
+      },
+      "ItemQuality": {
+        "type": "string",
+        "nullable": true,
+        "enum": [
+          "common",
+          "uncommon",
+          "rare",
+          "epic",
+          "legendary",
+          "ethereal",
+          null
+        ],
+        "description": "Quality tier of the item"
+      },
+      "JobGoalOption": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/JobItem"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Amount of the item to bring"
+          }
+        },
+        "required": [
+          "item",
+          "quantity"
+        ]
+      },
+      "JobReward": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Reward kind, e.g. \"faction_reputation\" or \"item\""
+          },
+          "faction": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name-based faction ID (faction_reputation rewards)"
+          },
+          "item": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobItem"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "target": {
+            "type": "string",
+            "nullable": true,
+            "description": "Target of other reward kinds"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Item quantity (item rewards)"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
       "AbilityListItem": {
         "type": "object",
         "properties": {
@@ -1585,6 +2999,10 @@
             "description": "Localized ability description",
             "example": "Counts as a <object id=\"climbing_gear\" />."
           },
+          "icon": {
+            "type": "string",
+            "description": "Icon representing the activity"
+          },
           "type": {
             "$ref": "#/components/schemas/AbilityType"
           }
@@ -1593,6 +3011,7 @@
           "id",
           "name",
           "desc",
+          "icon",
           "type"
         ]
       },
@@ -1627,6 +3046,10 @@
                 "type": "object",
                 "nullable": true,
                 "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "ID of the cooldown"
+                  },
                   "seconds": {
                     "type": "number",
                     "nullable": true,
@@ -1663,8 +3086,29 @@
                       "$ref": "#/components/schemas/CooldownsRequirement"
                     },
                     "description": "List of requirements for the cooldown"
+                  },
+                  "inputs": {
+                    "type": "array",
+                    "nullable": true,
+                    "items": {
+                      "$ref": "#/components/schemas/CooldownInput"
+                    },
+                    "description": "List of inputs for the cooldown"
+                  },
+                  "inputsNeeded": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Number of inputs needed to charge the cooldown"
+                  },
+                  "charges": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Number of uses that can be stored"
                   }
                 },
+                "required": [
+                  "id"
+                ],
                 "description": "cooldown definition, if any"
               },
               "data": {
@@ -1673,6 +3117,13 @@
                   "$ref": "#/components/schemas/Data"
                 },
                 "description": "Additional data fields related to the ability"
+              },
+              "attributes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Attribute"
+                },
+                "description": "Additional attributes related to the ability"
               }
             },
             "required": [
@@ -1724,11 +3175,15 @@
         "properties": {
           "id": {
             "type": "string",
-            "example": "climbing_gear"
+            "example": "hells_kitchen"
           },
           "name": {
             "type": "string",
-            "example": "Climbing Gear"
+            "example": "Hell's Kitchen"
+          },
+          "desc": {
+            "type": "string",
+            "example": "There's enough garlic in here to kill every vampire in Europe."
           },
           "difficulty": {
             "type": "string",
@@ -1746,13 +3201,29 @@
               "$ref": "#/components/schemas/ItemReward"
             },
             "description": "List of item rewards for the achievement"
+          },
+          "cardFrontImage": {
+            "type": "string",
+            "example": "hellskitchen_red.png"
+          },
+          "cardBackImage": {
+            "type": "string",
+            "example": "pink_medium.png"
+          },
+          "cardFrontBackgroundImage": {
+            "type": "string",
+            "example": "pink_front.png"
           }
         },
         "required": [
           "id",
           "name",
+          "desc",
           "difficulty",
-          "itemRewards"
+          "itemRewards",
+          "cardFrontImage",
+          "cardBackImage",
+          "cardFrontBackgroundImage"
         ]
       },
       "AchievementDetail": {
@@ -1762,9 +3233,133 @@
           },
           {
             "type": "object",
-            "properties": {}
+            "properties": {
+              "requirements": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AchievementsRequirement"
+                },
+                "description": "The requirements to complete the achievement"
+              }
+            },
+            "required": [
+              "requirements"
+            ]
           }
         ]
+      },
+      "AchievementsRequirement": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ActivityTypeRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/CharacterLevelRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/CraftingTypeRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/DistinctKeywordItemInInventoryRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/DistinctKeywordItemsEquippedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/EarnedWealthRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ExploreRealmRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/GameDataRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/GearSlotEquippedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/HaveItemStackRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/HistoryDataRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemAnywhereRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemEquippedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemQualityEquippedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemsGainedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemsWithKeywordCraftedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/MinimumSkillLevelRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/OverencumberedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/PetAmountRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/PetsHatchedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/SkillLevelRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/StacksInBankRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/TotalSkillLevelUpsRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/TotalStepsRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/UnlockedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/WorkEfficiencyAtRequirement"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "activityType": "#/components/schemas/ActivityTypeRequirement",
+            "characterLevel": "#/components/schemas/CharacterLevelRequirement",
+            "craftingType": "#/components/schemas/CraftingTypeRequirement",
+            "distinctKeywordItemInInventory": "#/components/schemas/DistinctKeywordItemInInventoryRequirement",
+            "distinctKeywordItemsEquipped": "#/components/schemas/DistinctKeywordItemsEquippedRequirement",
+            "earnedWealth": "#/components/schemas/EarnedWealthRequirement",
+            "exploreRealm": "#/components/schemas/ExploreRealmRequirement",
+            "gameData": "#/components/schemas/GameDataRequirement",
+            "gearSlotEquipped": "#/components/schemas/GearSlotEquippedRequirement",
+            "haveItemStack": "#/components/schemas/HaveItemStackRequirement",
+            "historyData": "#/components/schemas/HistoryDataRequirement",
+            "itemAnywhere": "#/components/schemas/ItemAnywhereRequirement",
+            "itemEquipped": "#/components/schemas/ItemEquippedRequirement",
+            "itemQualityEquipped": "#/components/schemas/ItemQualityEquippedRequirement",
+            "itemsGained": "#/components/schemas/ItemsGainedRequirement",
+            "itemsWithKeywordCrafted": "#/components/schemas/ItemsWithKeywordCraftedRequirement",
+            "minimumSkillLevel": "#/components/schemas/MinimumSkillLevelRequirement",
+            "overencumbered": "#/components/schemas/OverencumberedRequirement",
+            "petAmount": "#/components/schemas/PetAmountRequirement",
+            "petsHatched": "#/components/schemas/PetsHatchedRequirement",
+            "skillLevel": "#/components/schemas/SkillLevelRequirement",
+            "stacksInBank": "#/components/schemas/StacksInBankRequirement",
+            "totalSkillLevelUps": "#/components/schemas/TotalSkillLevelUpsRequirement",
+            "totalSteps": "#/components/schemas/TotalStepsRequirement",
+            "unlocked": "#/components/schemas/UnlockedRequirement",
+            "workEfficiencyAt": "#/components/schemas/WorkEfficiencyAtRequirement"
+          }
+        }
       },
       "ActivityListItem": {
         "type": "object",
@@ -1879,6 +3474,28 @@
           {
             "type": "object",
             "properties": {
+              "requiredKeywords": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Keyword id"
+                    },
+                    "keyword": {
+                      "type": "string",
+                      "description": "Keyword name"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "keyword"
+                  ]
+                },
+                "description": "List of required keywords for the activity"
+              },
               "keywords": {
                 "type": "array",
                 "items": {
@@ -1924,8 +3541,7 @@
                 "type": "array",
                 "nullable": true,
                 "items": {
-                  "type": "object",
-                  "properties": {}
+                  "$ref": "#/components/schemas/ActivityInput"
                 },
                 "description": "List of options for the activity (e.g. input activity material options)"
               },
@@ -1935,6 +3551,36 @@
                   "type": "string"
                 },
                 "description": "List of ability ids associated with the activity"
+              },
+              "visibilityRequirements": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DistinctKeywordItemsEquippedRequirement"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HistoryDataRequirement"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AbilityAvailableRequirement"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AchievementPointRequirement"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                      "distinctKeywordItemsEquipped": "#/components/schemas/DistinctKeywordItemsEquippedRequirement",
+                      "historyData": "#/components/schemas/HistoryDataRequirement",
+                      "abilityAvailable": "#/components/schemas/AbilityAvailableRequirement",
+                      "achievementPoint": "#/components/schemas/AchievementPointRequirement"
+                    }
+                  }
+                },
+                "description": "List of requirements for the activity to be visible"
               }
             },
             "required": [
@@ -1947,6 +3593,140 @@
           }
         ],
         "description": "Detailed information about an activity"
+      },
+      "ActivityInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "limitedActivity"
+                ],
+                "description": "Type of activity"
+              },
+              "maxCompletions": {
+                "type": "number",
+                "description": "Maximum number of completions for the activity"
+              }
+            },
+            "required": [
+              "type",
+              "maxCompletions"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "inputActivity"
+                ],
+                "description": "Type of activity"
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/KeywordInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SpecificInput"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                      "keyword": "#/components/schemas/KeywordInput",
+                      "specific": "#/components/schemas/SpecificInput"
+                    }
+                  }
+                },
+                "description": "List of inputs for the activity"
+              }
+            },
+            "required": [
+              "type",
+              "inputs"
+            ]
+          }
+        ]
+      },
+      "KeywordInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "keyword"
+            ]
+          },
+          "keyword": {
+            "type": "string",
+            "description": "ID of the keyword used for the input"
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeywordInputRequirement"
+            },
+            "description": "List of requirements for the keyword input"
+          }
+        },
+        "required": [
+          "type",
+          "keyword"
+        ]
+      },
+      "KeywordInputRequirement": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/InputKeywordWithLevelRequirement"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "inputKeywordWithLevel": "#/components/schemas/InputKeywordWithLevelRequirement"
+          }
+        }
+      },
+      "SpecificInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "specific"
+            ]
+          },
+          "item": {
+            "type": "string",
+            "description": "ID of the specific item used for the input"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity of the specific item used for the input"
+          },
+          "quality": {
+            "nullable": true,
+            "description": "Required quality of the input"
+          },
+          "isOptional": {
+            "type": "boolean",
+            "description": "Whether the input is optional"
+          }
+        },
+        "required": [
+          "type",
+          "item",
+          "quantity",
+          "quality",
+          "isOptional"
+        ]
       },
       "BuildingListItem": {
         "type": "object",
@@ -2191,21 +3971,149 @@
           },
           {
             "$ref": "#/components/schemas/MaterialItem"
+          },
+          {
+            "$ref": "#/components/schemas/LoreItem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Unique identifier for the item"
+              },
+              "name": {
+                "type": "string",
+                "description": "Name of the item"
+              },
+              "icon": {
+                "type": "string",
+                "description": "URL to the item's icon image"
+              },
+              "desc": {
+                "type": "string",
+                "description": "Description of the item"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "blueprint"
+                ]
+              },
+              "quality": {
+                "$ref": "#/components/schemas/ItemQuality"
+              },
+              "keywords": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "type": "string"
+                },
+                "description": "Keyword ids associated with the item"
+              },
+              "requirements": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "$ref": "#/components/schemas/Requirement"
+                },
+                "description": "Requirements to use or equip the item"
+              },
+              "effort": {
+                "type": "number",
+                "description": "Effort value used in xp conversion calculations"
+              },
+              "itemAttrs": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "$ref": "#/components/schemas/Attribute"
+                },
+                "description": "Attributes granted by the item"
+              },
+              "itemQualityAttrs": {
+                "$ref": "#/components/schemas/ItemQualityAttributes"
+              },
+              "buffs": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "$ref": "#/components/schemas/Buff"
+                },
+                "description": "Buffs granted by the item"
+              },
+              "tables": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "$ref": "#/components/schemas/LootTable"
+                },
+                "description": "Loot tables rolled by the item"
+              },
+              "canBeFine": {
+                "type": "boolean",
+                "description": "Whether the item can roll as a fine variant"
+              },
+              "canBeSold": {
+                "type": "boolean",
+                "description": "Whether the item can be sold to vendors"
+              },
+              "canBeBanked": {
+                "type": "boolean",
+                "description": "Whether the item can be stored in the bank"
+              },
+              "canBeTraded": {
+                "type": "boolean",
+                "description": "Whether the item can be traded with other players"
+              },
+              "canBeDropped": {
+                "type": "boolean",
+                "description": "Whether the item can be dropped"
+              },
+              "consumableType": {
+                "nullable": true,
+                "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
+              },
+              "gearType": {
+                "nullable": true,
+                "description": "Slot the gear item is equipped in. Null or undefined on non-gear items"
+              },
+              "itemValue": {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "enum": [
+                      "none"
+                    ]
+                  },
+                  "value": {
+                    "nullable": true,
+                    "description": "Value is null when the item cannot be sold"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "value"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "icon",
+              "desc",
+              "type",
+              "quality",
+              "canBeFine",
+              "canBeSold",
+              "canBeBanked",
+              "canBeTraded",
+              "canBeDropped",
+              "itemValue"
+            ]
           }
-        ],
-        "discriminator": {
-          "propertyName": "type",
-          "mapping": {
-            "collectible": "#/components/schemas/CollectibleItem",
-            "consumable": "#/components/schemas/ConsumableItem",
-            "container": "#/components/schemas/ContainerItem",
-            "crafted": "#/components/schemas/CraftedItem",
-            "currency": "#/components/schemas/CurrencyItem",
-            "egg": "#/components/schemas/EggItem",
-            "loot": "#/components/schemas/LootItem",
-            "material": "#/components/schemas/MaterialItem"
-          }
-        }
+        ]
       },
       "CollectibleItem": {
         "type": "object",
@@ -2221,6 +4129,16 @@
           "icon": {
             "type": "string",
             "description": "URL to the item's icon image"
+          },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "collectible"
+            ]
           },
           "quality": {
             "$ref": "#/components/schemas/ItemQuality"
@@ -2240,6 +4158,10 @@
               "$ref": "#/components/schemas/Requirement"
             },
             "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
           },
           "itemAttrs": {
             "type": "array",
@@ -2272,11 +4194,29 @@
             "type": "boolean",
             "description": "Whether the item can roll as a fine variant"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "collectible"
-            ]
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
+          },
+          "consumableType": {
+            "nullable": true,
+            "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
+          },
+          "gearType": {
+            "nullable": true,
+            "description": "Slot the gear item is equipped in. Null or undefined on non-gear items"
           },
           "itemValue": {
             "type": "object",
@@ -2302,25 +4242,16 @@
           "id",
           "name",
           "icon",
+          "desc",
+          "type",
           "quality",
           "canBeFine",
-          "type",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
           "itemValue"
         ]
-      },
-      "ItemQuality": {
-        "type": "string",
-        "nullable": true,
-        "enum": [
-          "common",
-          "uncommon",
-          "rare",
-          "epic",
-          "legendary",
-          "ethereal",
-          null
-        ],
-        "description": "Quality tier of the item"
       },
       "ItemQualityAttributes": {
         "type": "array",
@@ -2349,6 +4280,36 @@
       "Buff": {
         "type": "object",
         "properties": {
+          "duration": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "steps": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Duration in steps"
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "actions": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Duration in actions"
+                  }
+                },
+                "required": [
+                  "actions"
+                ]
+              }
+            ]
+          },
           "data": {
             "type": "array",
             "items": {
@@ -2367,6 +4328,11 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Buff id",
+                        "deprecated": true
+                      },
                       "type": {
                         "type": "string",
                         "enum": [
@@ -2385,12 +4351,21 @@
                           "$ref": "#/components/schemas/Attribute"
                         },
                         "description": "Attributes granted by the buff"
+                      },
+                      "fineAttributes": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/Attribute"
+                        },
+                        "description": "Attributes granted by the buff"
                       }
                     },
                     "required": [
+                      "id",
                       "type",
                       "runtimeType",
-                      "attributes"
+                      "attributes",
+                      "fineAttributes"
                     ]
                   }
                 }
@@ -2403,6 +4378,7 @@
           }
         },
         "required": [
+          "duration",
           "data"
         ],
         "description": "Buff granted by the item"
@@ -2422,6 +4398,16 @@
             "type": "string",
             "description": "URL to the item's icon image"
           },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "consumable"
+            ]
+          },
           "quality": {
             "$ref": "#/components/schemas/ItemQuality"
           },
@@ -2440,6 +4426,10 @@
               "$ref": "#/components/schemas/Requirement"
             },
             "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
           },
           "itemAttrs": {
             "type": "array",
@@ -2472,14 +4462,28 @@
             "type": "boolean",
             "description": "Whether the item can roll as a fine variant"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "consumable"
-            ]
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
           },
           "consumableType": {
             "$ref": "#/components/schemas/ConsumableType"
+          },
+          "gearType": {
+            "nullable": true,
+            "description": "Slot the gear item is equipped in. Null or undefined on non-gear items"
           },
           "abilities": {
             "type": "array",
@@ -2543,9 +4547,14 @@
           "id",
           "name",
           "icon",
+          "desc",
+          "type",
           "quality",
           "canBeFine",
-          "type",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
           "consumableType",
           "itemValue"
         ]
@@ -2573,6 +4582,16 @@
             "type": "string",
             "description": "URL to the item's icon image"
           },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "container"
+            ]
+          },
           "quality": {
             "$ref": "#/components/schemas/ItemQuality"
           },
@@ -2591,6 +4610,10 @@
               "$ref": "#/components/schemas/Requirement"
             },
             "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
           },
           "itemAttrs": {
             "type": "array",
@@ -2623,11 +4646,29 @@
             "type": "boolean",
             "description": "Whether the item can roll as a fine variant"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "container"
-            ]
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
+          },
+          "consumableType": {
+            "nullable": true,
+            "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
+          },
+          "gearType": {
+            "nullable": true,
+            "description": "Slot the gear item is equipped in. Null or undefined on non-gear items"
           },
           "itemValue": {
             "type": "object",
@@ -2653,9 +4694,14 @@
           "id",
           "name",
           "icon",
+          "desc",
+          "type",
           "quality",
           "canBeFine",
-          "type",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
           "itemValue"
         ]
       },
@@ -2673,6 +4719,16 @@
           "icon": {
             "type": "string",
             "description": "URL to the item's icon image"
+          },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "crafted"
+            ]
           },
           "quality": {
             "$ref": "#/components/schemas/ItemQuality"
@@ -2692,6 +4748,10 @@
               "$ref": "#/components/schemas/Requirement"
             },
             "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
           },
           "itemAttrs": {
             "type": "array",
@@ -2724,11 +4784,25 @@
             "type": "boolean",
             "description": "Whether the item can roll as a fine variant"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "crafted"
-            ]
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
+          },
+          "consumableType": {
+            "nullable": true,
+            "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
           },
           "gearType": {
             "$ref": "#/components/schemas/GearType"
@@ -2785,9 +4859,14 @@
           "id",
           "name",
           "icon",
+          "desc",
+          "type",
           "quality",
           "canBeFine",
-          "type",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
           "gearType",
           "itemValue"
         ]
@@ -2825,6 +4904,16 @@
             "type": "string",
             "description": "URL to the item's icon image"
           },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "currency"
+            ]
+          },
           "quality": {
             "$ref": "#/components/schemas/ItemQuality"
           },
@@ -2843,6 +4932,10 @@
               "$ref": "#/components/schemas/Requirement"
             },
             "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
           },
           "itemAttrs": {
             "type": "array",
@@ -2875,11 +4968,29 @@
             "type": "boolean",
             "description": "Whether the item can roll as a fine variant"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "currency"
-            ]
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
+          },
+          "consumableType": {
+            "nullable": true,
+            "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
+          },
+          "gearType": {
+            "nullable": true,
+            "description": "Slot the gear item is equipped in. Null or undefined on non-gear items"
           },
           "itemValue": {
             "type": "object",
@@ -2906,9 +5017,14 @@
           "id",
           "name",
           "icon",
+          "desc",
+          "type",
           "quality",
           "canBeFine",
-          "type",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
           "itemValue"
         ]
       },
@@ -2927,6 +5043,16 @@
             "type": "string",
             "description": "URL to the item's icon image"
           },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "egg"
+            ]
+          },
           "quality": {
             "$ref": "#/components/schemas/ItemQuality"
           },
@@ -2945,6 +5071,10 @@
               "$ref": "#/components/schemas/Requirement"
             },
             "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
           },
           "itemAttrs": {
             "type": "array",
@@ -2977,49 +5107,90 @@
             "type": "boolean",
             "description": "Whether the item can roll as a fine variant"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "egg"
-            ]
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
+          },
+          "consumableType": {
+            "nullable": true,
+            "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
+          },
+          "gearType": {
+            "nullable": true,
+            "description": "Slot the gear item is equipped in. Null or undefined on non-gear items"
           },
           "itemValue": {
-            "type": "object",
-            "properties": {
-              "currency": {
-                "type": "string",
-                "enum": [
-                  "money"
-                ]
-              },
-              "value": {
+            "anyOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "common": {
-                    "type": "number"
+                  "currency": {
+                    "type": "string",
+                    "enum": [
+                      "money"
+                    ]
                   },
-                  "uncommon": {
-                    "type": "number"
-                  },
-                  "rare": {
-                    "type": "number"
-                  },
-                  "epic": {
-                    "type": "number"
-                  },
-                  "legendary": {
-                    "type": "number"
-                  },
-                  "ethereal": {
-                    "type": "number"
+                  "value": {
+                    "type": "object",
+                    "properties": {
+                      "common": {
+                        "type": "number"
+                      },
+                      "uncommon": {
+                        "type": "number"
+                      },
+                      "rare": {
+                        "type": "number"
+                      },
+                      "epic": {
+                        "type": "number"
+                      },
+                      "legendary": {
+                        "type": "number"
+                      },
+                      "ethereal": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Value of the item per quality tier when priced as money"
                   }
                 },
-                "description": "Value of the item per quality tier when priced as money"
+                "required": [
+                  "currency",
+                  "value"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "enum": [
+                      "none"
+                    ]
+                  },
+                  "value": {
+                    "nullable": true,
+                    "description": "Value is null when the item cannot be sold"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "value"
+                ]
               }
-            },
-            "required": [
-              "currency",
-              "value"
             ]
           }
         },
@@ -3027,9 +5198,14 @@
           "id",
           "name",
           "icon",
+          "desc",
+          "type",
           "quality",
           "canBeFine",
-          "type",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
           "itemValue"
         ]
       },
@@ -3048,6 +5224,16 @@
             "type": "string",
             "description": "URL to the item's icon image"
           },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "loot"
+            ]
+          },
           "quality": {
             "$ref": "#/components/schemas/ItemQuality"
           },
@@ -3066,6 +5252,10 @@
               "$ref": "#/components/schemas/Requirement"
             },
             "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
           },
           "itemAttrs": {
             "type": "array",
@@ -3098,11 +5288,25 @@
             "type": "boolean",
             "description": "Whether the item can roll as a fine variant"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "loot"
-            ]
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
+          },
+          "consumableType": {
+            "nullable": true,
+            "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
           },
           "gearType": {
             "$ref": "#/components/schemas/GearType"
@@ -3181,9 +5385,14 @@
           "id",
           "name",
           "icon",
+          "desc",
+          "type",
           "quality",
           "canBeFine",
-          "type",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
           "gearType",
           "itemValue"
         ]
@@ -3203,6 +5412,16 @@
             "type": "string",
             "description": "URL to the item's icon image"
           },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "material"
+            ]
+          },
           "quality": {
             "$ref": "#/components/schemas/ItemQuality"
           },
@@ -3221,6 +5440,10 @@
               "$ref": "#/components/schemas/Requirement"
             },
             "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
           },
           "itemAttrs": {
             "type": "array",
@@ -3253,11 +5476,29 @@
             "type": "boolean",
             "description": "Whether the item can roll as a fine variant"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "material"
-            ]
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
+          },
+          "consumableType": {
+            "nullable": true,
+            "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
+          },
+          "gearType": {
+            "nullable": true,
+            "description": "Slot the gear item is equipped in. Null or undefined on non-gear items"
           },
           "materialAttrs": {
             "type": "array",
@@ -3330,10 +5571,186 @@
           "id",
           "name",
           "icon",
+          "desc",
+          "type",
           "quality",
           "canBeFine",
-          "type",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
           "itemValue"
+        ]
+      },
+      "LoreItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier for the item"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the item"
+          },
+          "icon": {
+            "type": "string",
+            "description": "URL to the item's icon image"
+          },
+          "desc": {
+            "type": "string",
+            "description": "Description of the item"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "lore"
+            ]
+          },
+          "quality": {
+            "$ref": "#/components/schemas/ItemQuality"
+          },
+          "keywords": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "Keyword ids associated with the item"
+          },
+          "requirements": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            },
+            "description": "Requirements to use or equip the item"
+          },
+          "effort": {
+            "type": "number",
+            "description": "Effort value used in xp conversion calculations"
+          },
+          "itemAttrs": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/Attribute"
+            },
+            "description": "Attributes granted by the item"
+          },
+          "itemQualityAttrs": {
+            "$ref": "#/components/schemas/ItemQualityAttributes"
+          },
+          "buffs": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/Buff"
+            },
+            "description": "Buffs granted by the item"
+          },
+          "tables": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/LootTable"
+            },
+            "description": "Loot tables rolled by the item"
+          },
+          "canBeFine": {
+            "type": "boolean",
+            "description": "Whether the item can roll as a fine variant"
+          },
+          "canBeSold": {
+            "type": "boolean",
+            "description": "Whether the item can be sold to vendors"
+          },
+          "canBeBanked": {
+            "type": "boolean",
+            "description": "Whether the item can be stored in the bank"
+          },
+          "canBeTraded": {
+            "type": "boolean",
+            "description": "Whether the item can be traded with other players"
+          },
+          "canBeDropped": {
+            "type": "boolean",
+            "description": "Whether the item can be dropped"
+          },
+          "consumableType": {
+            "nullable": true,
+            "description": "Behavior of the consumable item. Null or undefined on non-consumable items"
+          },
+          "gearType": {
+            "nullable": true,
+            "description": "Slot the gear item is equipped in. Null or undefined on non-gear items"
+          },
+          "lore": {
+            "type": "string",
+            "description": "Lore text"
+          },
+          "itemValue": {
+            "type": "object",
+            "properties": {
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              "value": {
+                "nullable": true,
+                "description": "Value is null when the item cannot be sold"
+              }
+            },
+            "required": [
+              "currency",
+              "value"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "desc",
+          "type",
+          "quality",
+          "canBeFine",
+          "canBeSold",
+          "canBeBanked",
+          "canBeTraded",
+          "canBeDropped",
+          "lore",
+          "itemValue"
+        ]
+      },
+      "JobBoardsListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The unique identifier for the job board"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the job board"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "JobBoardsDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/JobBoardsListItem"
+          },
+          {
+            "type": "object",
+            "properties": {}
+          }
         ]
       },
       "KeywordListItem": {
@@ -3469,9 +5886,7 @@
           "id",
           "name",
           "icon",
-          "faction",
-          "subFactions",
-          "keywords"
+          "faction"
         ],
         "description": "Represents a location in the game"
       },
@@ -3525,14 +5940,19 @@
                 "example": [
                   "vastalume_job_board"
                 ]
+              },
+              "locationPosition": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "description": "Coordinates of the location in the game world",
+                "example": [
+                  123.45,
+                  678.9
+                ]
               }
-            },
-            "required": [
-              "activityList",
-              "serviceList",
-              "buildingList",
-              "jobBoards"
-            ]
+            }
           }
         ],
         "description": "Detailed information about a location"
@@ -3644,12 +6064,114 @@
                   ]
                 },
                 "description": "List of rows in the loot table"
+              },
+              "subTables": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "weight": {
+                      "type": "number",
+                      "description": "Weight of the sub-table",
+                      "example": 1
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "money",
+                        "common",
+                        "uncommon",
+                        "rare",
+                        "epic",
+                        "legendary",
+                        "ethereal"
+                      ],
+                      "description": "Type of the sub-table",
+                      "example": "money"
+                    },
+                    "tableRows": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rowItemID": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "ID of the item in the loot table row, null if isMoney is true"
+                          },
+                          "name": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Name of the item in the loot table row"
+                          },
+                          "icon": {
+                            "type": "string",
+                            "description": "URL to the item's icon image"
+                          },
+                          "isMoney": {
+                            "type": "boolean",
+                            "description": "Indicates if the row represents money"
+                          },
+                          "linearWeightScaling": {
+                            "type": "boolean"
+                          },
+                          "rowWeight": {
+                            "type": "number",
+                            "description": "Base weight of the row for loot generation"
+                          },
+                          "rowMinimumAmount": {
+                            "type": "number",
+                            "description": "Minimum amount of the item that can drop from this row"
+                          },
+                          "rowMaximumAmount": {
+                            "type": "number",
+                            "description": "Maximum amount of the item that can drop from this row"
+                          },
+                          "minWeightScale": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "requirementsBonuses": {
+                            "type": "array",
+                            "nullable": true,
+                            "items": {
+                              "$ref": "#/components/schemas/RequirementBonus"
+                            },
+                            "description": "List of requirement bonuses that can affect the drop chance of this row"
+                          }
+                        },
+                        "required": [
+                          "rowItemID",
+                          "name",
+                          "icon",
+                          "isMoney",
+                          "linearWeightScaling",
+                          "rowWeight",
+                          "rowMinimumAmount",
+                          "rowMaximumAmount",
+                          "minWeightScale",
+                          "requirementsBonuses"
+                        ]
+                      },
+                      "description": "List of rows in the sub-table"
+                    }
+                  },
+                  "required": [
+                    "weight",
+                    "type",
+                    "tableRows"
+                  ]
+                },
+                "description": "List of sub-tables in the loot table"
               }
             },
             "required": [
               "category",
               "noDropChance",
-              "tableRows"
+              "tableRows",
+              "subTables"
             ]
           }
         ]
@@ -3658,14 +6180,7 @@
         "type": "object",
         "properties": {
           "relatedSkill": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SkillsEnum"
-              },
-              {
-                "nullable": true
-              }
-            ]
+            "$ref": "#/components/schemas/SkillsEnum"
           },
           "levelRequirement": {
             "type": "number"
@@ -3706,6 +6221,18 @@
           "desc": {
             "type": "string",
             "description": "Description of the pet"
+          },
+          "rareId": {
+            "type": "string",
+            "description": "Unique identifier for the rare version of the pet"
+          },
+          "rareName": {
+            "type": "string",
+            "description": "Name of the rare version of the pet"
+          },
+          "rareDesc": {
+            "type": "string",
+            "description": "Description of the rare version of the pet"
           },
           "egg": {
             "type": "object",
@@ -3826,6 +6353,9 @@
           "id",
           "name",
           "desc",
+          "rareId",
+          "rareName",
+          "rareDesc",
           "egg",
           "looks",
           "rareLooks"
@@ -3931,6 +6461,9 @@
           },
           {
             "$ref": "#/components/schemas/LocationHasKeywordsRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/TotalWealthRequirement"
           }
         ],
         "discriminator": {
@@ -3938,9 +6471,138 @@
           "mapping": {
             "mainSkill": "#/components/schemas/MainSkillRequirement",
             "realm": "#/components/schemas/RealmRequirement",
-            "locationHasKeywords": "#/components/schemas/LocationHasKeywordsRequirement"
+            "locationHasKeywords": "#/components/schemas/LocationHasKeywordsRequirement",
+            "totalWealth": "#/components/schemas/TotalWealthRequirement"
           }
         }
+      },
+      "PfpOptionListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The unique identifier for the PFP option."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the PFP option."
+          },
+          "path": {
+            "type": "string",
+            "description": "The file path to the PFP option's image."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "path"
+        ]
+      },
+      "PfpOptionDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PfpOptionListItem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "desc": {
+                "type": "string",
+                "description": "A description of the PFP option."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "face",
+                  "back_accessorie",
+                  "nose",
+                  "hair",
+                  "outfit",
+                  "eyes",
+                  "face_accessorie",
+                  "headwear",
+                  "facepaint",
+                  "background",
+                  "body",
+                  "eye_accessory"
+                ],
+                "description": "The type of the PFP option."
+              },
+              "race": {
+                "type": "string",
+                "enum": [
+                  "human",
+                  "none"
+                ],
+                "description": "The race associated with the PFP option."
+              },
+              "bodyType": {
+                "type": "string",
+                "enum": [
+                  "masculine",
+                  "feminine",
+                  "none"
+                ],
+                "description": "The body type associated with the PFP option."
+              },
+              "disablesHairAndHeadwear": {
+                "type": "boolean",
+                "description": "Indicates if the PFP option disables hair and headwear."
+              }
+            },
+            "required": [
+              "desc",
+              "type",
+              "race",
+              "bodyType",
+              "disablesHairAndHeadwear"
+            ]
+          }
+        ]
+      },
+      "PfpOptionGroupListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The unique identifier for the PFP option group."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the PFP option group."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A list of options included in this PFP option group."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "options"
+        ]
+      },
+      "PfpOptionGroupDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PfpOptionGroupListItem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "desc": {
+                "type": "string",
+                "description": "A description of the PFP option group."
+              }
+            },
+            "required": [
+              "desc"
+            ]
+          }
+        ]
       },
       "RecipeListItem": {
         "type": "object",
@@ -3958,7 +6620,18 @@
             "$ref": "#/components/schemas/icon"
           },
           "requirements": {
-            "$ref": "#/components/schemas/requirements"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipesRequirement"
+            },
+            "description": "The requirements for the recipe"
+          },
+          "visibilityRequirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipesVisibilityRequirement"
+            },
+            "description": "The visibility requirements for the recipe"
           }
         },
         "required": [
@@ -3989,13 +6662,6 @@
         "type": "string",
         "description": "The icon representing the recipe"
       },
-      "requirements": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/RecipesRequirement"
-        },
-        "description": "The requirements for the recipe"
-      },
       "RecipesRequirement": {
         "oneOf": [
           {
@@ -4013,69 +6679,89 @@
           }
         }
       },
-      "RecipeDetail": {
-        "type": "object",
-        "properties": {
-          "keywords": {
-            "type": "array",
-            "nullable": true,
-            "items": {
-              "type": "string"
-            },
-            "description": "List of keyword ids associated with the activity"
-          },
-          "xpRewards": {
-            "type": "object",
-            "nullable": true,
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "Map of skill id to XP reward for the activity"
-          },
-          "workRequired": {
-            "type": "number",
-            "nullable": true,
-            "description": "Total work required to complete an action"
-          },
-          "maxWorkEfficiency": {
-            "type": "number",
-            "nullable": true,
-            "description": "Maximum work efficiency for the activity"
-          },
-          "materials": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "options": {
-                  "$ref": "#/components/schemas/RecipeMaterialOptions"
-                }
-              },
-              "required": [
-                "options"
-              ]
-            },
-            "description": "List of materials required for the activity"
-          },
-          "itemRewards": {
-            "$ref": "#/components/schemas/SimpleItemReward"
-          },
-          "tables": {
-            "type": "array",
-            "nullable": true,
-            "items": {
-              "$ref": "#/components/schemas/LootTable"
-            },
-            "description": "List of loot tables associated with the activity"
+      "RecipesVisibilityRequirement": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/UnlockedRequirement"
           }
-        },
-        "required": [
-          "xpRewards",
-          "workRequired",
-          "maxWorkEfficiency",
-          "materials",
-          "itemRewards",
-          "tables"
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "unlocked": "#/components/schemas/UnlockedRequirement"
+          }
+        }
+      },
+      "RecipeDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RecipeListItem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "keywords": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "List of keyword ids associated with the activity"
+              },
+              "xpRewards": {
+                "type": "object",
+                "nullable": true,
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "Map of skill id to XP reward for the activity"
+              },
+              "workRequired": {
+                "type": "number",
+                "nullable": true,
+                "description": "Total work required to complete an action"
+              },
+              "maxWorkEfficiency": {
+                "type": "number",
+                "nullable": true,
+                "description": "Maximum work efficiency for the activity"
+              },
+              "materials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "options": {
+                      "$ref": "#/components/schemas/RecipeMaterialOptions"
+                    }
+                  },
+                  "required": [
+                    "options"
+                  ]
+                },
+                "description": "List of materials required for the activity"
+              },
+              "itemRewards": {
+                "$ref": "#/components/schemas/SimpleItemReward"
+              },
+              "tables": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "$ref": "#/components/schemas/LootTable"
+                },
+                "description": "List of loot tables associated with the activity"
+              }
+            },
+            "required": [
+              "keywords",
+              "xpRewards",
+              "workRequired",
+              "maxWorkEfficiency",
+              "materials",
+              "itemRewards",
+              "tables"
+            ]
+          }
         ],
         "description": "A recipe detail"
       },
@@ -4139,7 +6825,6 @@
         },
         "required": [
           "id",
-          "keywords",
           "type",
           "rewardItems"
         ]
@@ -4176,6 +6861,49 @@
           "distance": {
             "type": "number",
             "description": "Total distance of the route"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "description": "Do the modifiers apply when coming from this location"
+                },
+                "terrainModifiers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Terrain modifiers applied to the route"
+                }
+              },
+              "required": [
+                "options",
+                "terrainModifiers"
+              ]
+            }
+          },
+          "pathPoints": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "description": "List of [longitude, latitude]/[x, y] pairs representing the route's path"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of the route paths associated with this route"
           }
         },
         "required": [
@@ -4192,44 +6920,46 @@
           },
           {
             "type": "object",
-            "properties": {
-              "pathPoints": {
-                "type": "array",
-                "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "number"
-                  }
-                },
-                "description": "List of [longitude, latitude]/[x, y] pairs representing the route's path"
-              },
-              "options": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "options": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "boolean"
-                      },
-                      "description": "Do the modifiers apply when coming from this location"
-                    },
-                    "terrainModifiers": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "Terrain modifiers applied to the route"
-                    }
-                  },
-                  "required": [
-                    "options",
-                    "terrainModifiers"
-                  ]
-                }
+            "properties": {}
+          }
+        ]
+      },
+      "RoutePathListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier for the route path"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the route path"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
               }
-            }
+            },
+            "description": "List of [longitude, latitude]/[x, y] pairs representing the route path's points"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "points"
+        ]
+      },
+      "RoutePathDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RoutePathListItem"
+          },
+          {
+            "type": "object",
+            "properties": {}
           }
         ]
       },
@@ -4299,6 +7029,16 @@
                   "$ref": "#/components/schemas/Attribute"
                 },
                 "description": "List of attributes provided by the service"
+              },
+              "serviceType": {
+                "type": "string",
+                "enum": [
+                  "crafting",
+                  "mysteriousMerchant",
+                  "wardrobe",
+                  "mailbox"
+                ],
+                "description": "Type of the service"
               }
             },
             "required": [
@@ -4378,12 +7118,208 @@
               "onlyPurchaseSellingListItems": {
                 "type": "boolean",
                 "description": "Indicates if the shop only purchases items that are on its selling list"
+              },
+              "shoppingLists": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ShoppingList"
+                },
+                "description": "List of shopping lists available in the shop"
               }
             },
             "required": [
-              "onlyPurchaseSellingListItems"
+              "onlyPurchaseSellingListItems",
+              "shoppingLists"
             ]
           }
+        ]
+      },
+      "ShoppingList": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the shopping list"
+          },
+          "desc": {
+            "type": "string",
+            "description": "Description of the shopping list"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "ID of the item sold by the shop"
+                        },
+                        "quality": {
+                          "type": "string",
+                          "enum": [
+                            "common",
+                            "uncommon",
+                            "rare",
+                            "epic",
+                            "legendary",
+                            "ethereal"
+                          ]
+                        },
+                        "tag": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Tag of the item sold by the shop",
+                          "example": "fine"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "quality",
+                        "tag"
+                      ]
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "item"
+                      ],
+                      "description": "Type of the sold item, in this case a regular item"
+                    },
+                    "quantity": {
+                      "type": "number",
+                      "description": "Quantity of the item sold by the shop"
+                    },
+                    "priceMultiplier": {
+                      "type": "number",
+                      "description": "Price multiplier applied to the base price of the item when sold by the shop"
+                    },
+                    "addedPrice": {
+                      "type": "number"
+                    },
+                    "fixedPrice": {
+                      "type": "number",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "type",
+                    "quantity",
+                    "priceMultiplier",
+                    "addedPrice",
+                    "fixedPrice"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "ID of the pfp option group sold by the shop"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "pfpOption"
+                      ],
+                      "description": "Type of the sold item, in this case a pfp option"
+                    },
+                    "quantity": {
+                      "type": "number",
+                      "description": "Quantity of the item sold by the shop"
+                    },
+                    "priceMultiplier": {
+                      "type": "number",
+                      "description": "Price multiplier applied to the base price of the item when sold by the shop"
+                    },
+                    "addedPrice": {
+                      "type": "number"
+                    },
+                    "fixedPrice": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "quantity",
+                    "priceMultiplier",
+                    "addedPrice",
+                    "fixedPrice"
+                  ],
+                  "description": ""
+                }
+              ]
+            },
+            "description": "List of items in the shopping list"
+          },
+          "sellingList": {
+            "type": "boolean",
+            "description": "Indicates if the list is a selling list"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Type of the option"
+                },
+                "icon": {
+                  "type": "string",
+                  "description": "Icon representing the option"
+                },
+                "currencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "item"
+                        ],
+                        "description": "Type of the currency"
+                      },
+                      "obj": {
+                        "type": "string",
+                        "description": "id of the currency item"
+                      },
+                      "value": {
+                        "type": "number",
+                        "description": "Value of the currency"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "obj",
+                      "value"
+                    ]
+                  },
+                  "description": "List of currencies associated with the option"
+                }
+              },
+              "required": [
+                "type",
+                "icon",
+                "currencies"
+              ]
+            },
+            "description": "List of options available in the shopping list"
+          }
+        },
+        "required": [
+          "name",
+          "desc",
+          "items",
+          "sellingList",
+          "options"
         ]
       },
       "SkillListItem": {
@@ -4448,8 +7384,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "example": "work_efficiency"
+            "$ref": "#/components/schemas/StatId"
           },
           "name": {
             "type": "string",
@@ -4467,6 +7402,36 @@
           "name",
           "type"
         ]
+      },
+      "StatId": {
+        "type": "string",
+        "enum": [
+          "work_efficiency",
+          "quality_outcome",
+          "double_action",
+          "no_materials_consumed",
+          "double_rewards",
+          "fine_material_finding",
+          "chest_finding",
+          "bonus_experience",
+          "inventory_space",
+          "travelling_distance",
+          "steps_required",
+          "find_gems",
+          "find_bird_nests",
+          "skill_level",
+          "find_collectibles",
+          "roll_special_table",
+          "counts_as_keyword",
+          "counts_as_service",
+          "item_doubling",
+          "fine_find",
+          "item_swap",
+          "fine_recipe_outcome",
+          "to_<object_id={keyword}_/>_count",
+          "<supp_k=skill/>"
+        ],
+        "description": "Stat ID"
       },
       "StatType": {
         "type": "string",
@@ -4487,7 +7452,12 @@
           "skillLevel",
           "findCollectibles",
           "rollSpecialTable",
-          "countsAsKeyword"
+          "countsAsKeyword",
+          "countsAsService",
+          "doubleItem",
+          "dropAsFine",
+          "swapItem",
+          "fineMaterialOutcome"
         ],
         "description": "Stat type"
       },
@@ -4495,8 +7465,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "example": "work_efficiency"
+            "$ref": "#/components/schemas/StatId"
           },
           "name": {
             "type": "string",
@@ -4607,6 +7576,201 @@
           "keyword",
           "requirements"
         ]
+      },
+      "TitleListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "closed_beta_tester",
+            "description": "The unique identifier for the title"
+          },
+          "name": {
+            "type": "string",
+            "example": "Closed Beta Tester",
+            "description": "The display name of the title"
+          },
+          "desc": {
+            "type": "string",
+            "example": "Participated in the closed beta test",
+            "description": "Description for how to acquire"
+          },
+          "icon": {
+            "type": "string",
+            "example": "closed_beta_tester.png",
+            "description": "The filename of the icon for the title"
+          },
+          "color": {
+            "type": "string",
+            "example": "amber",
+            "description": "A string name for the color of the title"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "exclusive",
+              "unlocked"
+            ],
+            "example": "exclusive",
+            "description": "The type of the title. Unlocked via in-game progression or exclusive to certain users"
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitlesRequirement"
+            },
+            "description": "The requirements to unlock the title"
+          },
+          "hidden": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether the acquisition method for the title is hidden from the user"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether the title is a default title for all users"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "desc",
+          "icon",
+          "color",
+          "type",
+          "requirements",
+          "hidden",
+          "isDefault"
+        ]
+      },
+      "TitlesRequirement": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CollectiblesOwnedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ClosedBetaTesterRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/HighestSupporterTierRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/HistoryDataRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/IronfootRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemAnywhereRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/ItemsGainedRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/SkillLevelRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/SupporterLifetimeMonthsRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/SupporterLifetimeValueRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/SupporterTierRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/TotalSkillLevelRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/TotalStepsRequirement"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "collectiblesOwned": "#/components/schemas/CollectiblesOwnedRequirement",
+            "closedBetaTester": "#/components/schemas/ClosedBetaTesterRequirement",
+            "highestSupporterTier": "#/components/schemas/HighestSupporterTierRequirement",
+            "historyData": "#/components/schemas/HistoryDataRequirement",
+            "ironfoot": "#/components/schemas/IronfootRequirement",
+            "itemAnywhere": "#/components/schemas/ItemAnywhereRequirement",
+            "itemsGained": "#/components/schemas/ItemsGainedRequirement",
+            "skillLevel": "#/components/schemas/SkillLevelRequirement",
+            "supporterLifetimeMonths": "#/components/schemas/SupporterLifetimeMonthsRequirement",
+            "supporterLifetimeValue": "#/components/schemas/SupporterLifetimeValueRequirement",
+            "supporterTier": "#/components/schemas/SupporterTierRequirement",
+            "totalSkillLevel": "#/components/schemas/TotalSkillLevelRequirement",
+            "totalSteps": "#/components/schemas/TotalStepsRequirement"
+          }
+        }
+      },
+      "TitleDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "closed_beta_tester",
+            "description": "The unique identifier for the title"
+          },
+          "name": {
+            "type": "string",
+            "example": "Closed Beta Tester",
+            "description": "The display name of the title"
+          },
+          "desc": {
+            "type": "string",
+            "example": "Participated in the closed beta test",
+            "description": "Description for how to acquire"
+          },
+          "icon": {
+            "type": "string",
+            "example": "closed_beta_tester.png",
+            "description": "The filename of the icon for the title"
+          },
+          "color": {
+            "type": "string",
+            "example": "amber",
+            "description": "A string name for the color of the title"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "exclusive",
+              "unlocked"
+            ],
+            "example": "exclusive",
+            "description": "The type of the title. Unlocked via in-game progression or exclusive to certain users"
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitlesRequirement"
+            },
+            "description": "The requirements to unlock the title"
+          },
+          "hidden": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether the acquisition method for the title is hidden from the user"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether the title is a default title for all users"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "desc",
+          "icon",
+          "color",
+          "type",
+          "requirements",
+          "hidden",
+          "isDefault"
+        ]
       }
     },
     "parameters": {},
@@ -4661,6 +7825,14 @@
       "description": "Operations for items"
     },
     {
+      "name": "Job Boards",
+      "description": "Operations for job boards"
+    },
+    {
+      "name": "Jobs",
+      "description": "This week's job board jobs, from the official WalkScape API with name-based ids"
+    },
+    {
       "name": "Keywords",
       "description": "Operations for keywords"
     },
@@ -4671,6 +7843,10 @@
     {
       "name": "Loot Tables",
       "description": "Operations for loot tables"
+    },
+    {
+      "name": "Maps",
+      "description": "Game map assets"
     },
     {
       "name": "Pets",
@@ -6039,7 +9215,7 @@
           "Items"
         ],
         "summary": "Search items",
-        "description": "Search items by queryable fields. Use query parameters to filter. Add `detailed=true` for full item data. Available fields: quality, type, consumableType, gearType, canBeFine, canBeSold, keywords.",
+        "description": "Search items by queryable fields. Use query parameters to filter. Add `detailed=true` for full item data. Available fields: quality, type, consumableType, gearType, canBeFine, canBeSold, canBeBanked, canBeTraded, canBeDropped, keywords.",
         "parameters": [
           {
             "name": "detailed",
@@ -6061,10 +9237,10 @@
               "type": "string",
               "enum": [
                 "common",
+                "legendary",
                 "epic",
                 "rare",
                 "uncommon",
-                "legendary",
                 "ethereal"
               ]
             }
@@ -6083,7 +9259,9 @@
                 "consumable",
                 "collectible",
                 "currency",
-                "egg"
+                "egg",
+                "lore",
+                "blueprint"
               ]
             }
           },
@@ -6107,8 +9285,8 @@
               "type": "string",
               "enum": [
                 "tool",
-                "chest",
                 "head",
+                "chest",
                 "hands",
                 "feet",
                 "legs",
@@ -6146,6 +9324,42 @@
             }
           },
           {
+            "name": "canBeBanked",
+            "in": "query",
+            "description": "Filter by canBeBanked",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "canBeTraded",
+            "in": "query",
+            "description": "Filter by canBeTraded",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "canBeDropped",
+            "in": "query",
+            "description": "Filter by canBeDropped",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "keywords",
             "in": "query",
             "description": "Filter by keywords",
@@ -6172,6 +9386,9 @@
                 "mining_tool",
                 "pickaxe",
                 "mining",
+                "achievement_reward",
+                "global",
+                "artisan",
                 "skill_book",
                 "crafting",
                 "cooking_tool",
@@ -6183,12 +9400,11 @@
                 "food",
                 "cooked_fish",
                 "smithing",
-                "traveling",
+                "travelling",
                 "carpentry",
                 "processed",
                 "beverage",
                 "alcohol",
-                "global",
                 "upgradeable",
                 "carpentry_tool",
                 "saw",
@@ -6205,14 +9421,14 @@
                 "light",
                 "skydisc",
                 "skis",
-                "regional",
                 "agility",
-                "jarvonia",
+                "snowy",
                 "cutting_board",
                 "cooking_pot",
                 "spices",
                 "smithing_tool",
                 "smithing_hammer",
+                "fishing_bait",
                 "basket",
                 "water",
                 "chisel",
@@ -6228,6 +9444,8 @@
                 "magnetic",
                 "log_splitter",
                 "local_map",
+                "regional",
+                "jarvonia",
                 "gdte",
                 "trellin",
                 "climbing_gear",
@@ -6237,13 +9455,13 @@
                 "sickle",
                 "bug_catching_net",
                 "knife",
-                "achievement_reward",
                 "nugget",
                 "socks",
                 "treasure_hunter_set",
                 "mushroom",
                 "fishing_cage",
                 "heavy",
+                "curiosity",
                 "weapon",
                 "shield",
                 "offcut",
@@ -6270,7 +9488,7 @@
                 "fishing_rod_rest",
                 "pet_egg",
                 "egg",
-                "artisan",
+                "hunting_product",
                 "spectral",
                 "hunting_bow",
                 "arrows",
@@ -6284,8 +9502,11 @@
                 "leather",
                 "needle",
                 "utility",
+                "medium",
                 "hunting_trap",
-                "hunting_net"
+                "hunting_net",
+                "wrentmark",
+                "blueprint"
               ]
             }
           }
@@ -6394,6 +9615,177 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/job_boards/": {
+      "get": {
+        "tags": [
+          "Job Boards"
+        ],
+        "summary": "List all job boards",
+        "description": "Returns a minimal list of all items (id, name, and icon if available).",
+        "responses": {
+          "200": {
+            "description": "Array of items with minimal fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobBoardsListItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/job_boards/search": {
+      "get": {
+        "tags": [
+          "Job Boards"
+        ],
+        "summary": "Search job boards",
+        "description": "Search items by queryable fields. Use query parameters to filter. Add `detailed=true` for full item data. No queryable fields available for this resource.",
+        "parameters": [
+          {
+            "name": "detailed",
+            "in": "query",
+            "description": "If true, returns full item data instead of minimal fields",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of matching items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobBoardsDetail"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No search parameters provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/job_boards/id/{id}": {
+      "get": {
+        "tags": [
+          "Job Boards"
+        ],
+        "summary": "Get job boards by ID",
+        "description": "Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobBoardsDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/job_boards/{id}": {
+      "get": {
+        "tags": [
+          "Job Boards"
+        ],
+        "summary": "Get job boards by ID (alias)",
+        "description": "Alias for /id/{id}. Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobBoardsDetail"
                 }
               }
             }
@@ -6662,7 +10054,7 @@
                 "jarvonia",
                 "grand_duchy_of_trellin_erdwise",
                 "syrenthia",
-                "wallisia",
+                "empire_of_wallisia",
                 "wrentmark"
               ]
             }
@@ -6719,6 +10111,7 @@
                 "surface_swimming",
                 "crab_tracking",
                 "venture_into_the_woods",
+                "thicket_clearing",
                 "house_jumping",
                 "guard_duty",
                 "gdte_skydisc_course",
@@ -6794,6 +10187,7 @@
                 "isthmus_sea_fishing_net",
                 "shoreline_scramble",
                 "emergency_desert_escape",
+                "adobe_jumping",
                 "mine_silver_ore",
                 "mine_gold_ore",
                 "mine_crystal_coal",
@@ -6805,7 +10199,10 @@
                 "graveyard_foraging",
                 "ghost_tag",
                 "repair_the_bank",
-                "ectoplasm_slime_hunting"
+                "ectoplasm_slime_hunting",
+                "twophointoh_hunt",
+                "cut_mahogany_trees",
+                "controlled_burning"
               ]
             }
           },
@@ -6816,34 +10213,34 @@
             "schema": {
               "type": "string",
               "enum": [
-                "alight_kitchen_basic",
+                "alight_kitchen",
                 "wardrobe",
                 "basic_loom",
                 "basic_forge",
                 "basic_kitchen",
                 "basic_sawmill",
                 "basic_workshop",
-                "sawmill_of_barbantok_basic",
+                "sawmill_of_barbantok",
                 "basic_trinketry_bench",
-                "eberhart_mansion_kitchen_advanced",
+                "eberhart_mansion_kitchen",
                 "mysterious_merchant",
-                "erdwiss_trinketry_factory_advanced",
+                "erdwiss_trinketry_factory",
                 "frozen_forge",
-                "ruined_trinketry_bench_basic",
-                "tidal_workshop_advanced",
-                "underwater_kitchen_basic",
-                "underwater_forge_basic",
-                "underwater_sawmill_basic",
-                "underwater_loom_basic",
-                "saw_in_half_mill_advanced",
-                "heatstroke_metalworks_advanced",
-                "granular_faceting_facility_advanced",
-                "marked_textiles_advanced",
-                "cursed_sawmill_advanced",
-                "cursed_forge_advanced",
-                "cursed_kitchen_advanced",
-                "cursed_workshop_advanced",
-                "cursed_loom_advanced"
+                "ruined_trinketry_bench",
+                "tidal_workshop",
+                "underwater_kitchen",
+                "underwater_forge",
+                "underwater_sawmill",
+                "underwater_loom",
+                "saw_in_half_mill",
+                "heatstroke_metalworks",
+                "granular_faceting_facility",
+                "marked_textiles",
+                "cursed_sawmill",
+                "cursed_forge",
+                "cursed_kitchen",
+                "cursed_workshop",
+                "cursed_loom"
               ]
             }
           },
@@ -6884,6 +10281,7 @@
                 "goldn_grail_blackspell",
                 "bigloo",
                 "adventurers_guild_outpost",
+                "watchtower_of_winter",
                 "casbrants_sunken_ship",
                 "thalassa_wave_bank",
                 "pearl_of_the_sea",
@@ -6900,7 +10298,10 @@
                 "southern_gem",
                 "lost_soulsourcing",
                 "broken_spirit_savings",
-                "restored_spirit_savings"
+                "restored_spirit_savings",
+                "adventurers_guild_miragepost",
+                "spire_of_summer",
+                "stone_slingers_tents"
               ]
             }
           }
@@ -7387,6 +10788,378 @@
         }
       }
     },
+    "/pfp_options/": {
+      "get": {
+        "tags": [
+          "PFP Options"
+        ],
+        "summary": "List all pfp options",
+        "description": "Returns a minimal list of all items (id, name, and icon if available).",
+        "responses": {
+          "200": {
+            "description": "Array of items with minimal fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PfpOptionListItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pfp_options/search": {
+      "get": {
+        "tags": [
+          "PFP Options"
+        ],
+        "summary": "Search pfp options",
+        "description": "Search items by queryable fields. Use query parameters to filter. Add `detailed=true` for full item data. Available fields: type, category.",
+        "parameters": [
+          {
+            "name": "detailed",
+            "in": "query",
+            "description": "If true, returns full item data instead of minimal fields",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Filter by type",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "face",
+                "back_accessorie",
+                "nose",
+                "hair",
+                "outfit",
+                "eyes",
+                "face_accessorie",
+                "headwear",
+                "facepaint",
+                "background",
+                "body",
+                "eye_accessory"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Filter by category",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of matching items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PfpOptionDetail"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No search parameters provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pfp_options/id/{id}": {
+      "get": {
+        "tags": [
+          "PFP Options"
+        ],
+        "summary": "Get pfp options by ID",
+        "description": "Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PfpOptionDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pfp_options/{id}": {
+      "get": {
+        "tags": [
+          "PFP Options"
+        ],
+        "summary": "Get pfp options by ID (alias)",
+        "description": "Alias for /id/{id}. Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PfpOptionDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pfp_option_groups/": {
+      "get": {
+        "tags": [
+          "PFP Option Groups"
+        ],
+        "summary": "List all pfp option groups",
+        "description": "Returns a minimal list of all items (id, name, and icon if available).",
+        "responses": {
+          "200": {
+            "description": "Array of items with minimal fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PfpOptionGroupListItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pfp_option_groups/search": {
+      "get": {
+        "tags": [
+          "PFP Option Groups"
+        ],
+        "summary": "Search pfp option groups",
+        "description": "Search items by queryable fields. Use query parameters to filter. Add `detailed=true` for full item data. No queryable fields available for this resource.",
+        "parameters": [
+          {
+            "name": "detailed",
+            "in": "query",
+            "description": "If true, returns full item data instead of minimal fields",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of matching items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PfpOptionGroupDetail"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No search parameters provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pfp_option_groups/id/{id}": {
+      "get": {
+        "tags": [
+          "PFP Option Groups"
+        ],
+        "summary": "Get pfp option groups by ID",
+        "description": "Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PfpOptionGroupDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pfp_option_groups/{id}": {
+      "get": {
+        "tags": [
+          "PFP Option Groups"
+        ],
+        "summary": "Get pfp option groups by ID (alias)",
+        "description": "Alias for /id/{id}. Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PfpOptionGroupDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/recipes/": {
       "get": {
         "tags": [
@@ -7842,7 +11615,7 @@
                 "farsand_coast",
                 "everhaven",
                 "bilgemont_port",
-                "blackspell_port",
+                "blackspell_harbour",
                 "red_coast",
                 "old_arena_ruins",
                 "warrenfield",
@@ -7872,7 +11645,11 @@
                 "kildome_cross",
                 "myriadian_arc",
                 "crown_of_cinders",
-                "wraithwater"
+                "wraithwater",
+                "cactus_canyon",
+                "blackwater_lake",
+                "summers_reach",
+                "stone_slingers_camp"
               ]
             }
           }
@@ -8003,6 +11780,177 @@
         }
       }
     },
+    "/route_paths/": {
+      "get": {
+        "tags": [
+          "Route Paths"
+        ],
+        "summary": "List all route paths",
+        "description": "Returns a minimal list of all items (id, name, and icon if available).",
+        "responses": {
+          "200": {
+            "description": "Array of items with minimal fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoutePathListItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/route_paths/search": {
+      "get": {
+        "tags": [
+          "Route Paths"
+        ],
+        "summary": "Search route paths",
+        "description": "Search items by queryable fields. Use query parameters to filter. Add `detailed=true` for full item data. No queryable fields available for this resource.",
+        "parameters": [
+          {
+            "name": "detailed",
+            "in": "query",
+            "description": "If true, returns full item data instead of minimal fields",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of matching items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoutePathDetail"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No search parameters provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/route_paths/id/{id}": {
+      "get": {
+        "tags": [
+          "Route Paths"
+        ],
+        "summary": "Get route paths by ID",
+        "description": "Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutePathDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/route_paths/{id}": {
+      "get": {
+        "tags": [
+          "Route Paths"
+        ],
+        "summary": "Get route paths by ID (alias)",
+        "description": "Alias for /id/{id}. Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutePathDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/services/": {
       "get": {
         "tags": [
@@ -8068,7 +12016,8 @@
               "enum": [
                 "crafting",
                 "wardrobe",
-                "mysteriousMerchant"
+                "mysteriousMerchant",
+                "mailbox"
               ]
             }
           },
@@ -8637,6 +12586,7 @@
                 "qualityOutcome",
                 "doubleAction",
                 "noMaterialsConsumed",
+                "fineMaterialOutcome",
                 "doubleRewards",
                 "fineMaterialFind",
                 "chestFind",
@@ -8649,7 +12599,11 @@
                 "skillLevel",
                 "findCollectibles",
                 "rollSpecialTable",
-                "countsAsKeyword"
+                "countsAsKeyword",
+                "countsAsService",
+                "doubleItem",
+                "dropAsFine",
+                "swapItem"
               ]
             }
           },
@@ -8959,6 +12913,514 @@
         }
       }
     },
+    "/titles/": {
+      "get": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "List all titles",
+        "description": "Returns a minimal list of all items (id, name, and icon if available).",
+        "responses": {
+          "200": {
+            "description": "Array of items with minimal fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TitleListItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/search": {
+      "get": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Search titles",
+        "description": "Search items by queryable fields. Use query parameters to filter. Add `detailed=true` for full item data. Available fields: color, type, hidden, isDefault.",
+        "parameters": [
+          {
+            "name": "detailed",
+            "in": "query",
+            "description": "If true, returns full item data instead of minimal fields",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "color",
+            "in": "query",
+            "description": "Filter by color",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "amber",
+                "grey",
+                "walker_yellow",
+                "serious_walker_orange",
+                "super_serious_walker_orange",
+                "cult_follower_cyan",
+                "cult_leader_violet",
+                "pink",
+                "goldenfoot_gold",
+                "supporter_yellow",
+                "skill_agility",
+                "skill_carpentry",
+                "skill_cooking",
+                "skill_crafting",
+                "skill_fishing",
+                "skill_foraging",
+                "skill_hunting",
+                "skill_mining",
+                "skill_smithing",
+                "skill_tailoring",
+                "skill_trinketry",
+                "skill_woodcutting",
+                "teal",
+                "yellow",
+                "green",
+                "cyan",
+                "lime",
+                "the_grey",
+                "red",
+                "brown",
+                "sky",
+                "tagged_cyan",
+                "edgy_red",
+                "tutor_silver",
+                "money_green",
+                "pirate_brown",
+                "pick_things_up_purple",
+                "orange"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Filter by type",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "exclusive",
+                "unlocked"
+              ]
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "description": "Filter by hidden",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "isDefault",
+            "in": "query",
+            "description": "Filter by isDefault",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of matching items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TitleDetail"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No search parameters provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/id/{id}": {
+      "get": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Get titles by ID",
+        "description": "Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/{id}": {
+      "get": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Get titles by ID (alias)",
+        "description": "Alias for /id/{id}. Returns the full data for a single item by its name-based ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The name-based ID of the item",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full item data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "List this week's jobs",
+        "description": "Returns every job board's jobs for the running week (weeks start Monday 00:00 UTC). Filters can be combined. Refreshed from the official API at most every 15 minutes.",
+        "parameters": [
+          {
+            "name": "board",
+            "in": "query",
+            "description": "Job board id, name-based (e.g. azurazera_job_board) or internal",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "description": "Job difficulty, e.g. easy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bonus",
+            "in": "query",
+            "description": "Only bonus (or non-bonus) jobs",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "item",
+            "in": "query",
+            "description": "Name-based item id required by a goal or one of its alternatives",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current week with its (filtered) jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsWeek"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown job board or invalid query parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Jobs are unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/board/{boardId}": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "List this week's jobs for a job board",
+        "description": "Shortcut for /jobs?board={boardId}.",
+        "parameters": [
+          {
+            "name": "boardId",
+            "in": "path",
+            "required": true,
+            "description": "Job board id, name-based (e.g. azurazera_job_board) or internal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current week with its (filtered) jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsWeek"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown job board",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Jobs are unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/maps": {
+      "get": {
+        "tags": [
+          "Maps"
+        ],
+        "summary": "List available maps",
+        "description": "Returns the list of downloadable map images with their metadata.",
+        "responses": {
+          "200": {
+            "description": "List of available maps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "maps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "Map file name, used as the {mapName} path parameter of GET /maps/{mapName} (e.g. \"worldmap.png\")"
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "description": "File size in bytes"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "Image width in pixels"
+                          },
+                          "height": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "Image height in pixels"
+                          },
+                          "modifiedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Last modification time of the file"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/maps/{mapName}": {
+      "get": {
+        "tags": [
+          "Maps"
+        ],
+        "summary": "Get map by name",
+        "description": "Returns the map image file. Use GET /maps to discover valid names.",
+        "parameters": [
+          {
+            "name": "mapName",
+            "in": "path",
+            "required": true,
+            "description": "Map file name (e.g. \"worldmap.png\")",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Map image file",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Map not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/icons/{iconPath}": {
       "get": {
         "tags": [
@@ -9076,7 +13538,7 @@
           "Health"
         ],
         "summary": "Health check",
-        "description": "Returns the current status and uptime of the API server.",
+        "description": "Returns the current status, uptime and data version of the API server. Does not require authentication.",
         "responses": {
           "200": {
             "description": "Server is healthy",
@@ -9093,6 +13555,11 @@
                       "type": "integer",
                       "description": "Server uptime in seconds",
                       "example": 3600
+                    },
+                    "version": {
+                      "type": "string",
+                      "description": "Combined API, asset and locale version hash",
+                      "example": "1a2b3c4d"
                     }
                   }
                 }

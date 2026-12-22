@@ -1,4 +1,5 @@
 import { rewardSourceGroupsHtml, openAchievementFromSource } from '../utils/reward-sources.js';
+import { showsStepsForYou, fillStepsForYou } from '../utils/steps-for-you.js';
 /**
  * ItemRow component
  * 
@@ -25,7 +26,7 @@ import { terminateStatLineHtml, buildTerminateTableHtml } from '../utils/termina
 import { ownedCountLabel } from '../utils/owned-quantity.js';
 import { ownedByQualityCache, ownedBlockHtml } from '../utils/owned-quality-breakdown.js';
 import { renderRequirementsRow } from '../utils/requirements.js';
-import { wikiDarkModeSuffix } from '../utils/wiki-link.js';
+import { wikiDarkModeSuffix, walkpediaLinkHtml } from '../utils/wiki-link.js';
 import { switchToTab } from '../pull-to-refresh.js';
 
 import { formatFixed, formatInt } from '../utils/number-format.js';
@@ -399,6 +400,7 @@ class ItemRow extends Component {
             const wikiUrl = `https://wiki.walkscape.app/wiki/${encodeURIComponent(wikiName).replace(/%2F/g, '/').replace(/%5F/g, '_')}${wikiDarkModeSuffix()}`;
             actionLinkHtml = `
                 <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link">Wiki</a>
+                ${walkpediaLinkHtml(this.props.item.name, { crafted: this.props.item.type === 'crafted_item' })}
                 <button class="btn-source-dropdown" title="Show sources for this item">Sources <span class="source-arrow">▼</span></button>
                 ${findBestSourceBtn}`;
         }
@@ -678,6 +680,7 @@ class ItemRow extends Component {
             <div class="item-details">
                 <div class="item-action-links">
                     <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link">Wiki</a>
+                    ${walkpediaLinkHtml(this.props.item.name, { type: 'pet' })}
                     <button class="btn-source-dropdown" title="Show sources for this item">Sources <span class="source-arrow">▼</span></button>
                 </div>
                 <div class="source-dropdown-container" style="display: none;"></div>
@@ -1025,6 +1028,17 @@ class ItemRow extends Component {
             }
         });
 
+        // Steps-for-you value row -> equip the report's gearset (col 2) and
+        // select the activity (col 3) via the report's own equip path.
+        this.$element.on('click', '.steps-for-you-equip', (e) => {
+            e.stopPropagation();
+            const $el = $(e.currentTarget);
+            const sp = window._statsReportPage;
+            if (sp && typeof sp._equipResult === 'function') {
+                sp._equipResult($el.attr('data-result-id') || '', $el);
+            }
+        });
+
         // Source dropdown toggle
         this.$element.on('click', '.btn-source-dropdown', (e) => {            e.stopPropagation();
             const $container = this.$element.find('.source-dropdown-container');
@@ -1300,6 +1314,11 @@ class ItemRow extends Component {
 
             let html = '<div class="source-dropdown-list">';
 
+            // Phase 1: "Steps for you" pinned at the top for target-item-gathered
+            // materials. Slot is filled async (dots -> rows) after the render.
+            const _showSFY = showsStepsForYou(this.props.item, sources);
+            if (_showSFY) html += '<div class="steps-for-you-slot"></div>';
+
             if (activityDrops.length > 0) {
                 html += '<div class="source-group-header">Dropped by</div>';
                 for (const src of activityDrops) {
@@ -1439,6 +1458,9 @@ class ItemRow extends Component {
             html += rewardSourceGroupsHtml(sources);
             html += '</div>';
             $container.html(html);
+            if (_showSFY) {
+                fillStepsForYou(this.$element.find('.steps-for-you-slot'), this.props.item, sources);
+            }
         } catch (err) {
             console.error('Failed to load item sources:', err);
             $container.html('<div class="source-empty">Failed to load sources</div>');

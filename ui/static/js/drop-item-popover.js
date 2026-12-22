@@ -17,7 +17,7 @@ import { rewardSourceGroupsHtml, openAchievementFromSource } from './utils/rewar
 import { renderRequirementsRow } from './utils/requirements.js';
 
 import { formatFixed } from './utils/number-format.js';
-import { wikiDarkModeSuffix } from './utils/wiki-link.js';
+import { wikiDarkModeSuffix, walkpediaLinkHtml } from './utils/wiki-link.js';
 import { ownedCountLabel } from './utils/owned-quantity.js';
 import { fetchOwnedByQuality, ownedBlockHtml } from './utils/owned-quality-breakdown.js';
 import { tradingButtonsHTML } from './trading-buttons.js';
@@ -54,6 +54,26 @@ function nextShowSeq() {
 // (scroll/outside-click) that would clear it. Mirrors info-popover.js.
 let anchorObserver = null;
 let staleAnchorCheckInterval = null;
+
+// Enforce "at most one popover per level" at the DOM level. The async show*
+// functions remove the current popover BEFORE their await, then append+assign
+// AFTER it. Two fast hovers (catalog/container fetches in flight) can each
+// append an element and overwrite active*{Drop,Child}Popover without removing
+// the other's node, orphaning popovers that no dismiss path can ever reach —
+// they stack on screen forever. (Firefox is worst: it does not fire mouseleave
+// on an element removed mid-hover.) Call this right after appendChild: it tears
+// down every same-level popover except the one just added, so the DOM can never
+// hold more than one parent (+ its one child). appendChild→sweep→assign runs
+// with no await between, so it is atomic per show.
+function sweepStrayPopovers(keepEl, includeChildren) {
+    const sel = includeChildren ? '.drop-item-popover' : '.drop-child-popover';
+    document.querySelectorAll(sel).forEach(el => {
+        if (el !== keepEl) el.remove();
+    });
+    // Drop any active* reference whose element we just removed.
+    if (activeDropPopover && !activeDropPopover.el.isConnected) activeDropPopover = null;
+    if (activeChildPopover && !activeChildPopover.el.isConnected) activeChildPopover = null;
+}
 
 // ============================================================================
 // CATALOG LOOKUP
@@ -408,6 +428,7 @@ function buildPopoverHtml(item, quality = null, opts = null) {
             ${ownedHtml}
             <div class="drop-popover-actions">
                 <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link">Wiki</a>
+                ${item.is_generic ? '' : walkpediaLinkHtml(item.name, { crafted: item.type === 'crafted_item' })}
                 <button class="btn-source-dropdown drop-popover-sources-btn" title="Show sources for this item">Sources <span class="source-arrow">▼</span></button>
                 ${(item.type === 'material' || item.type === 'consumable')
                     ? `<button class="btn-find-best-source drop-popover-find-source-btn" title="Run the optimized goals report for just this item to find its best activity source" data-item-name="${String(item.name || '').replace(/"/g, '&quot;')}">Find source</button>`
@@ -485,6 +506,7 @@ function buildPetEggPopoverHtml(pet, dropName) {
             <div class="drop-popover-name">${dropName || pet.egg_name || pet.name}</div>
             <div class="drop-popover-actions">
                 <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link">Wiki</a>
+                ${walkpediaLinkHtml(pet.egg_name || dropName)}
                 <button class="btn-source-dropdown drop-popover-sources-btn" title="Show sources for this item">Sources <span class="source-arrow">▼</span></button>
             </div>
             <div class="drop-popover-source-container" style="display: none;"></div>
@@ -599,6 +621,7 @@ function buildContainerPopoverHtml(container) {
             <div class="drop-popover-name">${container.name}</div>
             <div class="drop-popover-actions">
                 <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link">Wiki</a>
+                ${walkpediaLinkHtml(container.name)}
             </div>
             <div class="container-sections">${sectionsHtml}</div>
         </div>
@@ -652,6 +675,7 @@ export async function showContainerPopover(anchor, containerName, pinned = false
         ${buildContainerPopoverHtml(container)}
     `;
     document.body.appendChild(popover);
+    sweepStrayPopovers(popover, true);  // clear any orphan from a raced show
 
     positionPopover(popover, anchor);
 
@@ -958,6 +982,7 @@ export async function showDropPopover(anchor, itemName, pinned = false, quality 
         ${isPetEgg ? buildPetEggPopoverHtml(item, itemName) : buildPopoverHtml(item, quality, { showOwned: true, itemId: anchor.dataset.npOwnedItemId || item.id, ownedByQuality })}
     `;
     document.body.appendChild(popover);
+    sweepStrayPopovers(popover, true);  // clear any orphan from a raced show
 
     // Initial position (needs to be in DOM to measure)
     positionPopover(popover, anchor);
@@ -1171,6 +1196,7 @@ function buildAchievementPopoverHtml(ach) {
             <div class="drop-popover-name">${iconHtml}${_escHtml(name)}</div>
             <div class="drop-popover-actions">
                 <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link">Wiki</a>
+                ${walkpediaLinkHtml(name, { type: 'achievement' })}
             </div>
             <div class="drop-popover-reqs">${reqHtml}</div>
         </div>
@@ -1201,6 +1227,7 @@ export function showAchievementPopover(anchor, ach, pinned = false) {
         ${buildAchievementPopoverHtml(ach || {})}
     `;
     document.body.appendChild(popover);
+    sweepStrayPopovers(popover, true);  // clear any orphan from a raced show
     positionPopover(popover, anchor);
     const initialWidth = popover.getBoundingClientRect().width;
     popover.style.width = initialWidth + 'px';
@@ -1438,6 +1465,7 @@ async function showChildItemPopover(rowAnchor, itemName, pinned, parentPopover) 
         ${isPetEgg ? buildPetEggPopoverHtml(item, itemName) : buildPopoverHtml(item, null, { showOwned: true, itemId: item.id, ownedByQuality })}
     `;
     document.body.appendChild(popover);
+    sweepStrayPopovers(popover, false);  // clear orphan child(ren), keep parent
 
     // Position above/below the hovered row (same behavior as main drop cards).
     // It's fine — expected, even — that the child popover overlaps the parent

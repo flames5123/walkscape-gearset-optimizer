@@ -24,6 +24,7 @@ import { mountXyPriorityList, defaultRecipeEntries, ensureXyStyles, findScrollPa
 import { mountXyActivityPriorityList, defaultActivityEntries } from './xy-activity-priority-list.js';
 import { mountTravelPriorityList, defaultTravelEntries, normalizeTravelEntries } from './travel-priority-list.js';
 import { getNumberFormatPrefs, setNumberFormatPrefs } from '../utils/number-format.js';
+import { LINK_SETTINGS, isDetectedMobile, applyForceMobileClass, getLinkSetting, setLinkSetting } from '../utils/gearset-link.js';
 
 /**
  * Apply crafting tree depth line colors as CSS variables on a <style> tag.
@@ -95,6 +96,16 @@ class SettingsModal extends Component {
         this.nonOwnedUpgradeDisplay = this.loadNonOwnedUpgradeDisplay();
         this.hotkeysEnabled = this.loadBoolSetting('hotkeysEnabled', true);
         this.useWikiDarkMode = this.loadBoolSetting('useWikiDarkMode', true);
+        this.forceWalkpediaButtons = this.loadBoolSetting(LINK_SETTINGS.forceMobile, false);
+        // WalkScape link settings live in the session UI config.
+        for (const [prop, name] of [['exportLaunchWalkScape', 'launch'], ['exportShowQrDesktop', 'qrDesktop'],
+            ['autoOpenWalkScape', 'autoOpen'], ['walkpediaQrDesktop', 'walkpediaQr']]) {
+            Object.defineProperty(this, prop, {
+                get: () => getLinkSetting(name),
+                set: (v) => setLinkSetting(name, v),
+                configurable: true,
+            });
+        }
         this.numberFormat = getNumberFormatPrefs();
         this.aprilFoolsAnimations = isAnimationsEnabled();
         this.aprilFoolsText = isTextEnabled();
@@ -944,6 +955,20 @@ class SettingsModal extends Component {
                             font-style: italic;
                         ">Automatically copy the optimized gear set's export string to your clipboard when optimization completes.</p>
                     </div>
+
+                    <div style="margin-bottom: var(--spacing-md);">
+                        <label class="optimizer-checkbox">
+                            <input type="checkbox" class="auto-open-walkscape-checkbox" ${this.autoOpenWalkScape ? 'checked' : ''} />
+                            <span class="optimizer-checkbox-label">Auto open WalkScape after optimization</span>
+                        </label>
+                        <p style="
+                            color: var(--text-muted);
+                            font-size: 0.85em;
+                            margin-top: var(--spacing-xs);
+                            margin-left: 26px;
+                            font-style: italic;
+                        ">When optimization completes, try to open the gear set in the WalkScape app. Your browser will most likely block this, so a popup with a big Open WalkScape button appears too: one tap confirms it. On desktop this shows a QR code if that option is on. Can't be on at the same time as auto copy.</p>
+                    </div>
                     
                     <div style="margin-bottom: var(--spacing-md);">
                         <label class="optimizer-checkbox">
@@ -1374,6 +1399,35 @@ class SettingsModal extends Component {
                     Misc. UI Settings
                 </h3>
                 <div class="settings-collapsible-body" data-section="misc" style="${this.collapsedSections.misc ? 'display:none;' : ''}">
+                    <div class="setting-row gearset-link-settings" style="margin-bottom: var(--spacing-lg);">
+                        <label class="optimizer-checkbox">
+                            <input type="checkbox" class="export-launch-walkscape-checkbox" ${this.exportLaunchWalkScape ? 'checked' : ''} />
+                            <span class="optimizer-checkbox-label">Let Export buttons open WalkScape</span>
+                        </label>
+                        <p class="settings-help-text" style="color: var(--text-muted); font-size: 0.85em; margin-top: var(--spacing-xs); margin-left: 26px; font-style: italic;">On your phone, every gear set Export button also opens the WalkScape app and offers to import the set. The export string is still copied.</p>
+                        <div style="margin-left: 26px; margin-top: var(--spacing-sm);">
+                            <label class="optimizer-checkbox" style="${this.exportLaunchWalkScape ? '' : 'opacity:0.5;'}">
+                                <input type="checkbox" class="export-qr-desktop-checkbox" ${this.exportShowQrDesktop ? 'checked' : ''} ${this.exportLaunchWalkScape ? '' : 'disabled'} />
+                                <span class="optimizer-checkbox-label">On desktop, show a QR code instead</span>
+                            </label>
+                            <p style="color: var(--text-muted); font-size: 0.85em; margin-top: var(--spacing-xs); margin-left: 26px; font-style: italic;">On a computer, Export also shows a QR code. Scan it with your phone to open the set in WalkScape.</p>
+                        </div>
+                    </div>
+                    <div class="setting-row" style="margin-bottom: var(--spacing-lg);">
+                        <label class="optimizer-checkbox">
+                            <input type="checkbox" class="force-walkpedia-checkbox" ${this.forceWalkpediaButtons ? 'checked' : ''} />
+                            <span class="optimizer-checkbox-label">Treat this device as mobile</span>
+                        </label>
+                        <span class="keyword" style="margin-left: 26px; display: inline-block; margin-top: var(--spacing-xs);">This device is ${isDetectedMobile() ? '' : 'not '}detected as mobile</span>
+                        <p style="color: var(--text-muted); font-size: 0.85em; margin-top: var(--spacing-xs); margin-left: 26px; font-style: italic;">Always show the WalkPedia buttons, and let Export open WalkScape directly. Use this if your phone or browser is not detected as mobile. Saved on this device only.</p>
+                    </div>
+                    <div class="setting-row" style="margin-bottom: var(--spacing-lg);">
+                        <label class="optimizer-checkbox">
+                            <input type="checkbox" class="walkpedia-qr-desktop-checkbox" ${this.walkpediaQrDesktop ? 'checked' : ''} />
+                            <span class="optimizer-checkbox-label">Show QR code for WalkPedia buttons on desktop</span>
+                        </label>
+                        <p style="color: var(--text-muted); font-size: 0.85em; margin-top: var(--spacing-xs); margin-left: 26px; font-style: italic;">On a computer, show the WalkPedia buttons. Clicking one shows a QR code to scan with your phone.</p>
+                    </div>
                     <div class="setting-row" style="margin-bottom: var(--spacing-lg);">
                         <div style="display: flex; align-items: center; gap: var(--spacing-md); flex-wrap: wrap;">
                             <label style="color: var(--text-primary); font-size: 0.9em; min-width: 140px;">Minimum text size</label>
@@ -1520,7 +1574,7 @@ class SettingsModal extends Component {
                             ${window._featureFlags?.travel ? `<kbd class="hotkey-badge">T</kbd><span>Travel</span>` : ''}
                             ${window._featureFlags?.crafting_tree ? `<kbd class="hotkey-badge">C</kbd><span>Crafting Tree</span>` : ''}
                             ${window._featureFlags?.stats_report ? `<kbd class="hotkey-badge">O</kbd><span>Optimized Goals Report</span>` : ''}
-                            ${window._featureFlags?.sell_for_chips ? `<kbd class="hotkey-badge">M</kbd><span>Sell for Chips</span>` : ''}
+                            ${window._featureFlags?.sell_for_chips ? `<kbd class="hotkey-badge">M</kbd><span>Sell for Chips/Tokens</span>` : ''}
                         </div>
                     </div>
                     <div class="setting-row" style="margin-bottom: var(--spacing-lg);">
@@ -2298,6 +2352,33 @@ class SettingsModal extends Component {
             // Any open gear slot popup listens for this and re-renders its
             // equipped-item view to show/hide the quality chip row.
             window.dispatchEvent(new CustomEvent('craftedQualitySelectChanged', { detail: { value: this.enableCraftedQualitySelect } }));
+        });
+
+        // WalkScape gear set link settings (per device)
+        const _linkNoticeDone = () => {
+            localStorage.setItem(LINK_SETTINGS.noticeDismissed, 'true');
+            window.dispatchEvent(new CustomEvent('gearsetLinkNoticeDismissed'));
+        };
+        this.$element.on('change', '.export-launch-walkscape-checkbox', (e) => {
+            this.exportLaunchWalkScape = e.target.checked;
+            const $qr = this.$element.find('.export-qr-desktop-checkbox');
+            $qr.prop('disabled', !this.exportLaunchWalkScape).closest('label').css('opacity', this.exportLaunchWalkScape ? '' : '0.5');
+            _linkNoticeDone();
+        });
+        this.$element.on('change', '.export-qr-desktop-checkbox', (e) => {
+            this.exportShowQrDesktop = e.target.checked;
+            _linkNoticeDone();
+        });
+        this.$element.on('change', '.walkpedia-qr-desktop-checkbox', (e) => {
+            this.walkpediaQrDesktop = e.target.checked;
+            applyForceMobileClass();
+            _linkNoticeDone();
+        });
+        this.$element.on('change', '.force-walkpedia-checkbox', (e) => {
+            this.forceWalkpediaButtons = e.target.checked;
+            localStorage.setItem(LINK_SETTINGS.forceMobile, String(this.forceWalkpediaButtons));
+            applyForceMobileClass();
+            _linkNoticeDone();
         });
 
         // Use wiki dark mode checkbox
@@ -3476,7 +3557,22 @@ class SettingsModal extends Component {
         // Auto copy export string after optimization checkbox
         this.$element.on('change', '.auto-copy-export-checkbox', (e) => {
             this.autoCopyExport = e.target.checked;
+            if (this.autoCopyExport && this.autoOpenWalkScape) {
+                this.autoOpenWalkScape = false;
+                this.$element.find('.auto-open-walkscape-checkbox').prop('checked', false);
+            }
             this.saveGlobalOptimizationSettings();
+        });
+
+        this.$element.on('change', '.auto-open-walkscape-checkbox', (e) => {
+            this.autoOpenWalkScape = e.target.checked;
+            localStorage.setItem(LINK_SETTINGS.autoOpenNoticeDismissed, 'true');
+            window.dispatchEvent(new CustomEvent('autoOpenNoticeDismissed'));
+            if (this.autoOpenWalkScape && this.autoCopyExport) {
+                this.autoCopyExport = false;
+                this.$element.find('.auto-copy-export-checkbox').prop('checked', false);
+                this.saveGlobalOptimizationSettings();
+            }
         });
 
         // Lock current gear set slots checkbox

@@ -1726,7 +1726,7 @@ class Item:
 
     DOUBLE_TROUBLE_MITTENS = ItemInstance(
         name='Double trouble mittens',
-        uuid='item-double_trouble_mittens-from-api',
+        uuid="33ff644a-987c-4e33-a545-df601ca0b22a",
         stats={'fishing': {'global': {'work_efficiency': 6.0, 'fine_material_finding': 17.0}}},
         slot='hands',
         keywords=['Fishing'],
@@ -1866,7 +1866,7 @@ class Item:
 
     ENGRAVED_LEASH = ItemInstance(
         name='Engraved leash',
-        uuid='item-engraved_leash-from-api',
+        uuid="2dd57fa1-db0b-40f6-8bf7-6340ad66e587",
         stats={'agility': {'global': {'work_efficiency': 5.0, 'fine_material_finding': 20.0}}, 'foraging': {'global': {'work_efficiency': 10.0, 'fine_material_finding': 20.0}}},
         slot='tools',
         keywords=['Agility', 'Foraging'],

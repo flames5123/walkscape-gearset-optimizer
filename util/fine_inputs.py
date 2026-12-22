@@ -23,6 +23,9 @@ FINE_INPUT_BONUS = {
     "fine_material_finding": 2.00,
 }
 
+# Crafting a recipe with fine materials gives +75% base XP.
+FINE_CRAFT_XP_BONUS = 0.75
+
 
 def activity_benefits_from_fine_inputs(activity) -> bool:
     """True iff `activity` is a Hunting activity with a keyword-type input.

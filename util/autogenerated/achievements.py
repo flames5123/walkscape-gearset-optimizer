@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Achievements — game achievements with their rewards.
+Achievements — game achievements with their rewards and requirements.
 DO NOT EDIT MANUALLY
 """
 
@@ -21,7 +21,31 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/bone_to_pick.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activityGraveForage',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'graveyard_foraging',
+                    'value': 5,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.craftBonePick',
+                'opposite': False,
+                'requirement': {
+                    'category': 'craftingCompleted',
+                    'data': 'craft_a_spectral_pickaxe',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'a_friend_like_me': {
         'id': 'a_friend_like_me',
@@ -31,7 +55,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/afriendlikeme_pink.png',
         'cardBackImage': 'assets/achievements/card_backs/pink_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.useMemosphere',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemConsumed',
+                    'data': 'memosphere',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'all_the_things_i_could_do': {
         'id': 'all_the_things_i_could_do',
@@ -41,7 +78,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/space_cars_and_birds.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'earnedWealth',
+                'name': 'achievements.singulars.requirements.earnedWealth',
+                'opposite': False,
+                'requirement': {
+                    'amount': 100000
+                }
+            }
+        ]
     },
     'an_idiot_sandwich': {
         'id': 'an_idiot_sandwich',
@@ -59,7 +106,20 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/anidiotsandwich_green.png',
         'cardBackImage': 'assets/achievements/card_backs/pink_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.makeSandwich',
+                'opposite': False,
+                'requirement': {
+                    'category': 'craftingCompleted',
+                    'data': 'recipe_sandwich',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'and_my_axe!': {
         'id': 'and_my_axe!',
@@ -69,7 +129,26 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/andmyaxe_brown.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.craftHatchetOfHighestQuality',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromCrafting',
+                    'data': 'woodcuttingHatchet',
+                    'value': 1,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'id': 'ethereal',
+                            'type': 'rarity'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'another_mans_treasure': {
         'id': 'another_mans_treasure',
@@ -79,7 +158,26 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/another_mans_treasure.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.gainFineTrash',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'trash',
+                    'value': 1,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'id': 'fine',
+                            'type': 'rarity'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'arctic_explorer': {
         'id': 'arctic_explorer',
@@ -97,7 +195,17 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/arctic_explorer.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'exploreRealm',
+                'name': 'achievements.singulars.requirements.exploreJarvonia',
+                'opposite': False,
+                'requirement': {
+                    'realm': 'jarvonia'
+                }
+            }
+        ]
     },
     'are_you_sickle_of_it_yet?': {
         'id': 'are_you_sickle_of_it_yet?',
@@ -107,7 +215,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/are_you_sickle_of_it_yet.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activityGlacier',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'glacier_foraging',
+                    'value': 2500,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'barbarian_village': {
         'id': 'barbarian_village',
@@ -117,7 +238,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/barbarianvillage_green.png',
         'cardBackImage': 'assets/achievements/card_backs/green_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'unlocked',
+                'name': 'achievements.singulars.requirements.goToBarbantok',
+                'opposite': False,
+                'requirement': {
+                    'data': 'barbantok'
+                }
+            }
+        ]
     },
     'big_game_hunter': {
         'id': 'big_game_hunter',
@@ -127,7 +258,42 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/big_game_hunter.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.huntDeer',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'deer_hunting',
+                    'value': 200,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.huntBear',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'bear_hunting',
+                    'value': 100,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.huntAlligator',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'alligator_hunting',
+                    'value': 50,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'comrade': {
         'id': 'comrade',
@@ -152,7 +318,31 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/comrade.png',
         'cardBackImage': 'assets/achievements/card_backs/red_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'distinctKeywordItemsEquipped',
+                'name': 'achievements.singulars.requirements.haveSickleEquipped',
+                'opposite': False,
+                'requirement': {
+                    'quantity': 1,
+                    'keywords': [
+                        'sickle'
+                    ]
+                }
+            },
+            {
+                'type': 'distinctKeywordItemsEquipped',
+                'name': 'achievements.singulars.requirements.haveHammerEquipped',
+                'opposite': False,
+                'requirement': {
+                    'quantity': 1,
+                    'keywords': [
+                        'smithing_hammer'
+                    ]
+                }
+            }
+        ]
     },
     'doomsday_prepper': {
         'id': 'doomsday_prepper',
@@ -162,7 +352,21 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/doomsday_prepper.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'haveItemStack',
+                'name': 'achievements.singulars.requirements.haveFoodStackQuantity',
+                'opposite': False,
+                'requirement': {
+                    'item': None,
+                    'keywords': [
+                        'food'
+                    ],
+                    'quantity': 1000
+                }
+            }
+        ]
     },
     'enter_sandman': {
         'id': 'enter_sandman',
@@ -172,7 +376,24 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/enter_sandman.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'petAmount',
+                'name': 'achievements.singulars.requirements.hatchMummy',
+                'opposite': False,
+                'requirement': {
+                    'pet': 'mummy',
+                    'keywords': [],
+                    'rare': False,
+                    'level': None,
+                    'xp': None,
+                    'stage': 'juvenile',
+                    'canBeHigherStage': True,
+                    'amount': 1
+                }
+            }
+        ]
     },
     'feed_your_inner_child': {
         'id': 'feed_your_inner_child',
@@ -204,7 +425,42 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/feed_your_inner_child.png',
         'cardBackImage': 'assets/achievements/card_backs/green_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activitySand',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'sandcastle_building',
+                    'value': 15,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activitySled',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'sledding',
+                    'value': 25,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activityButterfly',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'butterfly_catching',
+                    'value': 35,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'fully_prepared': {
         'id': 'fully_prepared',
@@ -214,7 +470,30 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/fully_prepared.png',
         'cardBackImage': 'assets/achievements/card_backs/green_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'gearSlotEquipped',
+                'name': 'achievements.singulars.requirements.haveEverySlotFilled',
+                'opposite': False,
+                'requirement': {
+                    'slots': [
+                        'head',
+                        'cape',
+                        'back',
+                        'chest',
+                        'primary',
+                        'secondary',
+                        'hands',
+                        'legs',
+                        'neck',
+                        'feet',
+                        'ring'
+                    ],
+                    'bothRings': True
+                }
+            }
+        ]
     },
     'gold_digger': {
         'id': 'gold_digger',
@@ -224,7 +503,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/thegolddigger_yellow.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.mine1kGoldOres',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'gold_nugget',
+                    'value': 1000,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'gotta_hatch_em_all': {
         'id': 'gotta_hatch_em_all',
@@ -234,7 +526,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/gotta_hatch_them_all.png',
         'cardBackImage': 'assets/achievements/card_backs/green_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'petsHatched',
+                'name': 'achievements.singulars.requirements.petCollect',
+                'opposite': False,
+                'requirement': {
+                    'amount': 5
+                }
+            }
+        ]
     },
     'helan_går!': {
         'id': 'helan_går!',
@@ -244,7 +546,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/helan_gar.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.consumeBeer',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemConsumed',
+                    'data': 'beer',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'hells_kitchen': {
         'id': 'hells_kitchen',
@@ -254,7 +569,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/hellskitchen_red.png',
         'cardBackImage': 'assets/achievements/card_backs/pink_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.cookRecipes',
+                'opposite': False,
+                'requirement': {
+                    'category': 'craftingCompleted',
+                    'data': 'recipe_cooking',
+                    'value': 500,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'hoarder': {
         'id': 'hoarder',
@@ -264,7 +592,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/hoarder.png',
         'cardBackImage': 'assets/achievements/card_backs/green_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'stacksInBank',
+                'name': 'achievements.singulars.requirements.haveBankStacks',
+                'opposite': False,
+                'requirement': {
+                    'stacks': 100
+                }
+            }
+        ]
     },
     'human_fish': {
         'id': 'human_fish',
@@ -274,7 +612,42 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/human_fish.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activitySwimBeg',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'surface_swimming',
+                    'value': 200,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activitySwimInt',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'bodysurfing',
+                    'value': 100,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activitySwimExp',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'underwater_swimming',
+                    'value': 50,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'i_just_felt_like_running': {
         'id': 'i_just_felt_like_running',
@@ -284,7 +657,18 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/i_just_felt_like_running.png',
         'cardBackImage': 'assets/achievements/card_backs/pink_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png',
+        'requirements': [
+            {
+                'type': 'gameData',
+                'name': 'achievements.singulars.requirements.walkStepsInDay',
+                'opposite': False,
+                'requirement': {
+                    'gameDataId': 'highestDailySteps',
+                    'data': '{"int":"30000"}'
+                }
+            }
+        ]
     },
     'i_smell_dead_miners': {
         'id': 'i_smell_dead_miners',
@@ -294,7 +678,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/i_smell_dead_miners.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'itemAnywhere',
+                'name': 'achievements.singulars.requirements.findCrossword',
+                'opposite': False,
+                'requirement': {
+                    'item': 'jarvonian_crossword_puzzle'
+                }
+            }
+        ]
     },
     'if_it_is_broken,_fix_it': {
         'id': 'if_it_is_broken,_fix_it',
@@ -304,13 +698,24 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/ifitisbrokenfixit_brown.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'gameData',
+                'name': 'achievements.singulars.requirements.findMysteriousG',
+                'opposite': False,
+                'requirement': {
+                    'gameDataId': 'mysteriousGPressed',
+                    'data': '{"bool":"true"}'
+                }
+            }
+        ]
     },
     'infinity_stones': {
         'id': 'infinity_stones',
         'name': 'Infinity Stones',
         'desc': 'Perfectly balanced, as all things should be.',
-        'difficulty': 'hard',
+        'difficulty': 'normal',
         'itemRewards': [
             {
                 'type': 'item',
@@ -322,7 +727,20 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/infinitystones_yellow.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'distinctKeywordItemInInventory',
+                'name': 'achievements.singulars.requirements.have5DifferentGems',
+                'opposite': False,
+                'requirement': {
+                    'quantity': 6,
+                    'keywords': [
+                        'cut_gem'
+                    ]
+                }
+            }
+        ]
     },
     'its_a_marathon,_not_a_sprint': {
         'id': 'its_a_marathon,_not_a_sprint',
@@ -332,7 +750,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/itsamarathonnotasprint_blue.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'totalSteps',
+                'name': 'achievements.singulars.requirements.walkSteps',
+                'opposite': False,
+                'requirement': {
+                    'steps': 55000
+                }
+            }
+        ]
     },
     'its_a_trap!': {
         'id': 'its_a_trap!',
@@ -342,7 +770,29 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/its_a_trap.png',
         'cardBackImage': 'assets/achievements/card_backs/red_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.boxTrapHunt300',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'box_trapping',
+                    'value': 300,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'itemsWithKeywordCrafted',
+                'name': 'achievements.singulars.requirements.craft100BoxTraps',
+                'opposite': False,
+                'requirement': {
+                    'keyword': 'hunting_trap',
+                    'amount': 100
+                }
+            }
+        ]
     },
     'jack_of_all_trades': {
         'id': 'jack_of_all_trades',
@@ -437,7 +887,17 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/jack_of_all_trades_master_of_none.png',
         'cardBackImage': 'assets/achievements/card_backs/green_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'minimumSkillLevel',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'level': 50
+                }
+            }
+        ]
     },
     'lighthouse': {
         'id': 'lighthouse',
@@ -447,7 +907,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/lighthouse.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'distinctKeywordItemsEquipped',
+                'name': 'achievements.singulars.requirements.lights',
+                'opposite': False,
+                'requirement': {
+                    'quantity': 5,
+                    'keywords': [
+                        'light_source'
+                    ]
+                }
+            }
+        ]
     },
     'maid_of_the_dead': {
         'id': 'maid_of_the_dead',
@@ -457,7 +930,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/maid_of_the_dead.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'itemsGained',
+                'name': 'achievements.singulars.requirements.gain5000Ecto',
+                'opposite': False,
+                'requirement': {
+                    'items': [
+                        'ectoplasm'
+                    ],
+                    'amount': 5000
+                }
+            }
+        ]
     },
     'make_a_man_out_of_you': {
         'id': 'make_a_man_out_of_you',
@@ -467,7 +953,18 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/makeamanoutofyou_yellow.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'skillLevel',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'level': 80,
+                    'skill': 'agility'
+                }
+            }
+        ]
     },
     'master_has_given_dobby_a_sock': {
         'id': 'master_has_given_dobby_a_sock',
@@ -477,7 +974,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/masterhasgivendobbyasock_brown.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.gainSocksFromActivity',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'item_socks',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'masterchef': {
         'id': 'masterchef',
@@ -487,7 +997,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/masterchef_brown.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.cook20DifferentRecipes',
+                'opposite': False,
+                'requirement': {
+                    'category': 'craftingCompleted',
+                    'data': 'recipe_cooking',
+                    'value': 20,
+                    'distinct': True
+                }
+            }
+        ]
     },
     'my_back_hurts': {
         'id': 'my_back_hurts',
@@ -505,7 +1028,15 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/my_back_hurts.png',
         'cardBackImage': 'assets/achievements/card_backs/red_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'overencumbered',
+                'name': 'achievements.singulars.requirements.haveInventoryFilled',
+                'opposite': False,
+                'requirement': {}
+            }
+        ]
     },
     'my_precious': {
         'id': 'my_precious',
@@ -523,7 +1054,26 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/myprecious_red.png',
         'cardBackImage': 'assets/achievements/card_backs/red_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.gainRingWhileFishing',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'item_ring',
+                    'value': 1,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'type': 'keyword',
+                            'id': 'fishing'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'no_trashing': {
         'id': 'no_trashing',
@@ -533,7 +1083,19 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/no_trashing.png',
         'cardBackImage': 'assets/achievements/card_backs/green_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.dropItem',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemDropped',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'non_academic_electives': {
         'id': 'non_academic_electives',
@@ -543,7 +1105,42 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/non_academic_electives.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activityIce',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'ice_sculpting',
+                    'value': 50,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activityTinkering',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'tinkering',
+                    'value': 50,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.activityBasket',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'underwater_basket_weaving',
+                    'value': 50,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'not_in_al_kharid_anymore': {
         'id': 'not_in_al_kharid_anymore',
@@ -568,7 +1165,17 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/not_in_al_kharid_anymore.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'unlocked',
+                'name': 'achievements.singulars.requirements.goToArc',
+                'opposite': False,
+                'requirement': {
+                    'data': 'myriadian_arc'
+                }
+            }
+        ]
     },
     'one_does_not_simply_walk_into_mordor': {
         'id': 'one_does_not_simply_walk_into_mordor',
@@ -578,7 +1185,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/onedoesnotsimplywalkintomordor_yellow.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'totalSteps',
+                'name': 'achievements.singulars.requirements.walkSteps',
+                'opposite': False,
+                'requirement': {
+                    'steps': 3800000
+                }
+            }
+        ]
     },
     'only_two_fingers?': {
         'id': 'only_two_fingers?',
@@ -588,7 +1205,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/only_two_fingers.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'gearSlotEquipped',
+                'name': 'achievements.singulars.requirements.haveRingsEquipped',
+                'opposite': False,
+                'requirement': {
+                    'slots': [
+                        'ring'
+                    ],
+                    'bothRings': True
+                }
+            }
+        ]
     },
     'only_you_can_prevent_forest_fires': {
         'id': 'only_you_can_prevent_forest_fires',
@@ -598,7 +1228,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/onlyyoucanpreventforestfires_red.png',
         'cardBackImage': 'assets/achievements/card_backs/red_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.chop5kTrees',
+                'opposite': False,
+                'requirement': {
+                    'category': 'actionCompleted',
+                    'data': 'woodcuttingTrees',
+                    'value': 5000,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'ooh,_shinier!': {
         'id': 'ooh,_shinier!',
@@ -616,7 +1259,26 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/ooh_shinier.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.gainFineStarPearl',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'rough_star_pearl',
+                    'value': 1,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'id': 'fine',
+                            'type': 'rarity'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'ooh,_shiny!': {
         'id': 'ooh,_shiny!',
@@ -634,7 +1296,25 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/ooh_shiny.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.gainFineMaterial',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'value': 1,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'id': 'fine',
+                            'type': 'rarity'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'overprepared': {
         'id': 'overprepared',
@@ -644,7 +1324,30 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/overprepared.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'distinctKeywordItemsEquipped',
+                'name': 'achievements.singulars.requirements.EquipDivingGear',
+                'opposite': False,
+                'requirement': {
+                    'quantity': 3,
+                    'keywords': [
+                        'diving_gear'
+                    ]
+                }
+            },
+            {
+                'type': 'activityType',
+                'name': 'achievements.singulars.requirements.activityFountain',
+                'opposite': False,
+                'requirement': {
+                    'keywords': [],
+                    'skill': None,
+                    'activity': 'cleaning_the_holy_fountain'
+                }
+            }
+        ]
     },
     'peddle_to_the_mettle': {
         'id': 'peddle_to_the_mettle',
@@ -654,7 +1357,19 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/peddal_to_the_mettle.png',
         'cardBackImage': 'assets/achievements/card_backs/green_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.sellPlaces',
+                'opposite': False,
+                'requirement': {
+                    'category': 'shopsSoldTo',
+                    'value': 20,
+                    'distinct': True
+                }
+            }
+        ]
     },
     'pirates_of_the_algatean': {
         'id': 'pirates_of_the_algatean',
@@ -664,7 +1379,94 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/pirates_of_the_algatean.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_extreme.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'itemAnywhere',
+                'name': 'achievements.singulars.requirements.haveJarOfDirt',
+                'opposite': False,
+                'requirement': {
+                    'item': 'jar_of_dirt'
+                }
+            },
+            {
+                'type': 'itemAnywhere',
+                'name': 'achievements.singulars.requirements.haveSwashbucklerSword',
+                'opposite': False,
+                'requirement': {
+                    'item': 'swashbuckler_sword'
+                }
+            },
+            {
+                'type': 'itemsGained',
+                'name': 'achievements.singulars.requirements.havePirateHat',
+                'opposite': False,
+                'requirement': {
+                    'items': [
+                        'pirate_hat'
+                    ],
+                    'amount': 1
+                }
+            },
+            {
+                'type': 'itemsGained',
+                'name': 'achievements.singulars.requirements.haveEyePatch',
+                'opposite': False,
+                'requirement': {
+                    'items': [
+                        'eye_patch'
+                    ],
+                    'amount': 1
+                }
+            },
+            {
+                'type': 'itemsGained',
+                'name': 'achievements.singulars.requirements.haveAmuletofFinding',
+                'opposite': False,
+                'requirement': {
+                    'items': [
+                        'amulet_of_finding'
+                    ],
+                    'amount': 1
+                }
+            },
+            {
+                'type': 'itemsGained',
+                'name': 'achievements.singulars.requirements.have100FineSaltrum',
+                'opposite': False,
+                'requirement': {
+                    'items': [
+                        'saltrum'
+                    ],
+                    'tag': 'fine',
+                    'amount': 100
+                }
+            },
+            {
+                'type': 'itemsGained',
+                'name': 'achievements.singulars.requirements.have10UnidentifiedRemains',
+                'opposite': False,
+                'requirement': {
+                    'items': [
+                        'unidentified_remains'
+                    ],
+                    'amount': 20
+                }
+            },
+            {
+                'type': 'itemsGained',
+                'name': 'achievements.singulars.requirements.haveAnyEternalSpectralTool',
+                'opposite': False,
+                'requirement': {
+                    'keywords': [
+                        'spectral',
+                        'tool'
+                    ],
+                    'quality': 'ethereal',
+                    'amount': 1
+                }
+            }
+        ]
     },
     'pride_and_accomplishment': {
         'id': 'pride_and_accomplishment',
@@ -674,7 +1476,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/pride_and_accomplishment.png',
         'cardBackImage': 'assets/achievements/card_backs/red_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.openTreasureChest',
+                'opposite': False,
+                'requirement': {
+                    'category': 'chestOpened',
+                    'data': 'chest',
+                    'value': 100,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'prohibition_inhibition': {
         'id': 'prohibition_inhibition',
@@ -706,7 +1521,18 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/prohibition_inhibition.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'itemsWithKeywordCrafted',
+                'name': 'achievements.singulars.requirements.prepAlcohol',
+                'opposite': False,
+                'requirement': {
+                    'keyword': 'alcohol',
+                    'amount': 500
+                }
+            }
+        ]
     },
     'rare_find': {
         'id': 'rare_find',
@@ -716,7 +1542,24 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/rare_find.png',
         'cardBackImage': 'assets/achievements/card_backs/pink_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png',
+        'requirements': [
+            {
+                'type': 'petAmount',
+                'name': 'achievements.singulars.requirements.petEggRare',
+                'opposite': False,
+                'requirement': {
+                    'pet': None,
+                    'keywords': [],
+                    'rare': True,
+                    'level': None,
+                    'xp': None,
+                    'stage': 'egg',
+                    'canBeHigherStage': False,
+                    'amount': 1
+                }
+            }
+        ]
     },
     'residual_relic': {
         'id': 'residual_relic',
@@ -726,7 +1569,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/donttelltheelf_green.png',
         'cardBackImage': 'assets/achievements/card_backs/green_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.gainTrinketFromActivity',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'item_trinket',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'rock_and_stone!': {
         'id': 'rock_and_stone!',
@@ -736,7 +1592,26 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/rockandstone_brown.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.craftPickaxeOfHighestQuality',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromCrafting',
+                    'data': 'pickaxe',
+                    'value': 1,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'id': 'ethereal',
+                            'type': 'rarity'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'rockstar': {
         'id': 'rockstar',
@@ -754,7 +1629,26 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/rockstar_pink.png',
         'cardBackImage': 'assets/achievements/card_backs/pink_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/pink_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.mineOres',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'ore',
+                    'value': 10000,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'type': 'keyword',
+                            'id': 'mining_ores'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'shield_wall': {
         'id': 'shield_wall',
@@ -764,7 +1658,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/shield_wall.png',
         'cardBackImage': 'assets/achievements/card_backs/red_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'distinctKeywordItemInInventory',
+                'name': 'achievements.singulars.requirements.haveDifferentShields',
+                'opposite': False,
+                'requirement': {
+                    'quantity': 8,
+                    'keywords': [
+                        'shield'
+                    ]
+                }
+            }
+        ]
     },
     'spectral_specialist': {
         'id': 'spectral_specialist',
@@ -782,7 +1689,18 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/spectral_specialist.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'itemsWithKeywordCrafted',
+                'name': 'achievements.singulars.requirements.bectoTools',
+                'opposite': False,
+                'requirement': {
+                    'keyword': 'spectral',
+                    'amount': 20
+                }
+            }
+        ]
     },
     'stop_and_smell_the_flowers': {
         'id': 'stop_and_smell_the_flowers',
@@ -800,7 +1718,20 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/smell_the_flower.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.collect1kPlants',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'plant',
+                    'value': 1000,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'tailor_swiftly': {
         'id': 'tailor_swiftly',
@@ -810,7 +1741,26 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/tailor_swiftly.png',
         'cardBackImage': 'assets/achievements/card_backs/red_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'craftingType',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'skill': 'tailoring'
+                }
+            },
+            {
+                'type': 'workEfficiencyAt',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'atMaximum': False,
+                    'atPercentage': 1.3
+                }
+            }
+        ]
     },
     'taste_the_rainbow': {
         'id': 'taste_the_rainbow',
@@ -820,7 +1770,59 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/taste_the_rainbow.png',
         'cardBackImage': 'assets/achievements/card_backs/red_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'itemQualityEquipped',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'quality': 'common',
+                    'type': 'loot',
+                    'quantity': 5
+                }
+            },
+            {
+                'type': 'itemQualityEquipped',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'quality': 'uncommon',
+                    'type': 'loot',
+                    'quantity': 4
+                }
+            },
+            {
+                'type': 'itemQualityEquipped',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'quality': 'rare',
+                    'type': 'loot',
+                    'quantity': 3
+                }
+            },
+            {
+                'type': 'itemQualityEquipped',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'quality': 'epic',
+                    'type': 'loot',
+                    'quantity': 2
+                }
+            },
+            {
+                'type': 'itemQualityEquipped',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'quality': 'legendary',
+                    'type': 'loot',
+                    'quantity': 1
+                }
+            }
+        ]
     },
     'thanks,_herbert!': {
         'id': 'thanks,_herbert!',
@@ -830,7 +1832,33 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/thanks_herbert.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'itemEquipped',
+                'name': 'achievements.singulars.requirements.equipNet',
+                'opposite': False,
+                'requirement': {
+                    'item': 'basic_fishing_net'
+                }
+            },
+            {
+                'type': 'itemEquipped',
+                'name': 'achievements.singulars.requirements.equipHatchet',
+                'opposite': False,
+                'requirement': {
+                    'item': 'basic_hatchet'
+                }
+            },
+            {
+                'type': 'itemEquipped',
+                'name': 'achievements.singulars.requirements.equipPickaxe',
+                'opposite': False,
+                'requirement': {
+                    'item': 'basic_pickaxe'
+                }
+            }
+        ]
     },
     'thats_xcom_baby': {
         'id': 'thats_xcom_baby',
@@ -848,7 +1876,25 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/thatsxcombaby_blue.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.craftPerfectItem',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromCrafting',
+                    'value': 1,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'id': 'legendary',
+                            'type': 'rarity'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'they_grow_up_so_fast': {
         'id': 'they_grow_up_so_fast',
@@ -858,7 +1904,24 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/they_grow_up_so_fast.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'petAmount',
+                'name': 'achievements.singulars.requirements.petAdult',
+                'opposite': False,
+                'requirement': {
+                    'pet': None,
+                    'keywords': [],
+                    'rare': False,
+                    'level': None,
+                    'xp': None,
+                    'stage': 'adult',
+                    'canBeHigherStage': False,
+                    'amount': 1
+                }
+            }
+        ]
     },
     'time_to_party': {
         'id': 'time_to_party',
@@ -868,7 +1931,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/time_to_party.png',
         'cardBackImage': 'assets/achievements/card_backs/green_extreme.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'earnedWealth',
+                'name': 'achievements.singulars.requirements.earnedWealth',
+                'opposite': False,
+                'requirement': {
+                    'amount': 1000000
+                }
+            }
+        ]
     },
     'touch_the_grass': {
         'id': 'touch_the_grass',
@@ -878,7 +1951,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/touchthegrass_green.png',
         'cardBackImage': 'assets/achievements/card_backs/green_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'totalSkillLevelUps',
+                'name': 'achievements.singulars.requirements.levelUpAnySkill',
+                'opposite': False,
+                'requirement': {
+                    'levels': 1
+                }
+            }
+        ]
     },
     'travel_ized': {
         'id': 'travel_ized',
@@ -888,7 +1971,19 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/travelized.png',
         'cardBackImage': 'assets/achievements/card_backs/red_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.walkStepsTravel',
+                'opposite': False,
+                'requirement': {
+                    'category': 'stepsWalkedTraveling',
+                    'value': 100000,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'treasure_hunter': {
         'id': 'treasure_hunter',
@@ -898,7 +1993,20 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/treasure_hunter.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.gainTreasureChest',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'chest',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'trench_explorer': {
         'id': 'trench_explorer',
@@ -908,7 +2016,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/trench_explorer.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'unlocked',
+                'name': 'achievements.singulars.requirements.goToTrench',
+                'opposite': False,
+                'requirement': {
+                    'data': 'darktide_trench'
+                }
+            }
+        ]
     },
     'tutorial_complete': {
         'id': 'tutorial_complete',
@@ -918,7 +2036,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/tutorial_complete.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_extreme.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'characterLevel',
+                'name': 'achievements.singulars.requirements.characterLevel',
+                'opposite': False,
+                'requirement': {
+                    'level': 80
+                }
+            }
+        ]
     },
     'under_the_sea': {
         'id': 'under_the_sea',
@@ -936,7 +2064,26 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/underthesea_blue.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.catchCrabs',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'fish',
+                    'value': 100,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'type': 'keyword',
+                            'id': 'fishing'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'undersea_chef': {
         'id': 'undersea_chef',
@@ -946,7 +2093,42 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/undersea_chef.png',
         'cardBackImage': 'assets/achievements/card_backs/blue_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/blue_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.prepUnderwaterSalad',
+                'opposite': False,
+                'requirement': {
+                    'category': 'craftingCompleted',
+                    'data': 'prepare_an_underwater_salad',
+                    'value': 5,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.prepKelpRoll',
+                'opposite': False,
+                'requirement': {
+                    'category': 'craftingCompleted',
+                    'data': 'prepare_a_kelp_roll',
+                    'value': 5,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.prepSaltrum',
+                'opposite': False,
+                'requirement': {
+                    'category': 'craftingCompleted',
+                    'data': 'brew_saltrum',
+                    'value': 5,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'visitor_of_the_far_lands': {
         'id': 'visitor_of_the_far_lands',
@@ -956,7 +2138,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/visitorofthefarlands_green.png',
         'cardBackImage': 'assets/achievements/card_backs/green_extreme.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'totalSteps',
+                'name': 'achievements.singulars.requirements.walkSteps',
+                'opposite': False,
+                'requirement': {
+                    'steps': 12550821
+                }
+            }
+        ]
     },
     'walk_of_shame': {
         'id': 'walk_of_shame',
@@ -974,7 +2166,18 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/walkofshame_brown.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/brown_front.png',
+        'requirements': [
+            {
+                'type': 'gameData',
+                'name': 'achievements.singulars.requirements.walkStepsWithoutGear',
+                'opposite': False,
+                'requirement': {
+                    'gameDataId': 'stepsWithoutGear',
+                    'data': '{"int":"10000"}'
+                }
+            }
+        ]
     },
     'we_need_to_go_deeper': {
         'id': 'we_need_to_go_deeper',
@@ -984,7 +2187,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/need_to_go_deeper.png',
         'cardBackImage': 'assets/achievements/card_backs/green_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'itemAnywhere',
+                'name': 'achievements.singulars.requirements.explore',
+                'opposite': False,
+                'requirement': {
+                    'item': 'essence_of_the_swamp'
+                }
+            }
+        ]
     },
     'wetlands_explorer': {
         'id': 'wetlands_explorer',
@@ -1002,7 +2215,17 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/wetlands_explorer.png',
         'cardBackImage': 'assets/achievements/card_backs/green_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'exploreRealm',
+                'name': 'achievements.singulars.requirements.exploreGDTE',
+                'opposite': False,
+                'requirement': {
+                    'realm': 'grand_duchy_of_trellin_erdwise'
+                }
+            }
+        ]
     },
     'what_a_trip': {
         'id': 'what_a_trip',
@@ -1012,7 +2235,26 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/whatatrip_green.png',
         'cardBackImage': 'assets/achievements/card_backs/green_medium.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/green_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.collect1kMushrooms',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'mushroom',
+                    'value': 300,
+                    'distinct': False,
+                    'identifiers': [
+                        {
+                            'type': 'keyword',
+                            'id': 'plant_foraging'
+                        }
+                    ]
+                }
+            }
+        ]
     },
     'winnie_the_pooh': {
         'id': 'winnie_the_pooh',
@@ -1030,7 +2272,20 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/winniepooh_yellow.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_normal.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.forageHoney',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'honeycomb',
+                    'value': 100,
+                    'distinct': False
+                }
+            }
+        ]
     },
     'wow.': {
         'id': 'wow.',
@@ -1055,7 +2310,18 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/self_reflecting.png',
         'cardBackImage': 'assets/achievements/card_backs/brown_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_backs/brown_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_backs/brown_front.png',
+        'requirements': [
+            {
+                'type': 'skillLevel',
+                'name': '',
+                'opposite': False,
+                'requirement': {
+                    'level': 67,
+                    'skill': 'trinketry'
+                }
+            }
+        ]
     },
     'you_shall_not_pass!': {
         'id': 'you_shall_not_pass!',
@@ -1065,7 +2331,17 @@ ACHIEVEMENTS = {
         'itemRewards': [],
         'cardFrontImage': 'assets/achievements/card_fronts/youshallnotpass_red.png',
         'cardBackImage': 'assets/achievements/card_backs/red_easy.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/red_front.png',
+        'requirements': [
+            {
+                'type': 'unlocked',
+                'name': 'achievements.singulars.requirements.goToNoiselessPass',
+                'opposite': False,
+                'requirement': {
+                    'data': 'noiseless_pass'
+                }
+            }
+        ]
     },
     'youre_gonna_need_a_bigger_kitchen': {
         'id': 'youre_gonna_need_a_bigger_kitchen',
@@ -1083,6 +2359,30 @@ ACHIEVEMENTS = {
         ],
         'cardFrontImage': 'assets/achievements/card_fronts/youre_gonna_need_bigger_kitchen.png',
         'cardBackImage': 'assets/achievements/card_backs/yellow_hard.png',
-        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png'
+        'cardFrontBackgroundImage': 'assets/achievements/card_front_backgrounds/yellow_front.png',
+        'requirements': [
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.sharkFish',
+                'opposite': False,
+                'requirement': {
+                    'category': 'itemFromActivity',
+                    'data': 'raw_shark',
+                    'value': 1,
+                    'distinct': False
+                }
+            },
+            {
+                'type': 'historyData',
+                'name': 'achievements.singulars.requirements.sharkCook',
+                'opposite': False,
+                'requirement': {
+                    'category': 'craftingCompleted',
+                    'data': 'fry_a_shark',
+                    'value': 1,
+                    'distinct': False
+                }
+            }
+        ]
     }
 }

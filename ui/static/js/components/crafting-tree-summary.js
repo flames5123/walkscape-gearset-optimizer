@@ -741,7 +741,12 @@ class SummaryDashboard extends Component {
             const unit = Number(e.unit_value || 0);
             const total = Number(e.total_value || 0);
             const fineCls = e.is_fine ? ' fine' : '';
-            const rarityCls = e.is_fine ? '' : this._rowRarityClass(e);
+            // Chests (Container.*) get the chest-colored outline
+            // (--chest-outline-color) instead of a rarity outline.
+            const isChestRow = String(e.item_id || '').startsWith('Container.');
+            const rarityCls = isChestRow
+                ? ' chest-outline'
+                : (e.is_fine ? '' : this._rowRarityClass(e));
             const iconHtml = e.icon_path
                 ? `<img src="${this._escape(e.icon_path)}" class="tree-summary-row-icon${fineCls}${rarityCls}" alt="" onerror="this.style.display='none'"> `
                 : '';

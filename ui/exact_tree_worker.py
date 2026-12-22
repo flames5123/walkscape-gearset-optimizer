@@ -92,6 +92,9 @@ def run(in_file, out_file):
             session_uuid, nodes, global_settings, session_data, ui_config,
             node_budget=node_budget, log=_log,
         )
+        from ui.xp_per_recipe import apply_tree_metric
+        apply_tree_metric(nodes, global_settings, session_data, ui_config,
+                          session_uuid=session_uuid, log=_log)
         # Authoritative metrics from the tree's own display path (identical to
         # the former inline sequence in crafting_tree_optimize.py).
         try:

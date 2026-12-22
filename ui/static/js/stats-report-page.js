@@ -26,6 +26,8 @@ import { resetLocalGoalsReport, terminateLocalComputeWorkers } from './local-com
 import { buildGoalsReportConfig, applyGoalsReportConfig } from './utils/goals-report-selection.js';
 import { chestSubcategory, targetItemScope, rowMatchesResetScope } from './utils/goals-report-subcat-reset.js';
 import { injectGoalsReportAddToTracker } from './components/goals-report-add-to-tracker.js';
+import { installXpPerRecipe } from './components/xp-per-recipe-section.js';
+import { copyAndLaunchGearset } from './utils/gearset-link.js';
 
 // ============================================================================
 // CONSTANTS
@@ -39,6 +41,9 @@ const CATEGORIES = [
     { key: 'coins', label: 'Best Coin Farming Activities', hasSkillFilter: true },
     { key: 'target_items', label: 'Fastest Target Item Activities', hasSkillFilter: false },
     { key: 'fastest_craft', label: 'Steps per Recipe', hasSkillFilter: false, featureGate: 'fastest_craft_goals' },
+    // Solved server-side (see components/xp-per-recipe-section.js); chips are
+    // the artisan skills only.
+    { key: 'xp_per_recipe', label: 'XP per Recipe', hasSkillFilter: true, skillGroups: ['Artisan'], featureGate: 'xp_per_recipe_goals' },
 ];
 
 const isCategoryVisible = (cat) => !cat.featureGate || !!window._featureFlags?.[cat.featureGate];
@@ -130,6 +135,9 @@ const CATEGORY_COLORS = {
 const CATEGORY_ORDER = ['Gathering', 'Artisan', 'Utility'];
 
 const COLLAPSE_STATE_KEY = 'stats_report_collapse_state_v1';
+// One-time reset flag: clears stored Steps-per-Recipe expand/collapse keys once
+// so the new collapsed-by-default (preview + tree gear) takes effect.
+const FC_COLLAPSE_RESET_KEY = 'stats_report_fc_collapse_reset_v1';
 // Persist the user's skill selection (the chips under XP / Coin Farming)
 // across reloads. Keyed by category so XP and Coin Farming can be tuned
 // independently if the user wants. Empty array = explicit "no skills"
@@ -145,7 +153,7 @@ const SELECTED_CHESTS_KEY = 'stats_report_selected_chests_v1';
 // Categories whose WTO sub-filter is skill chips / chest chips. Selections are
 // kept per-category (see _selectedSkillsByCat / _selectedChestsByCat) so e.g.
 // "Trinketry chest" can be off for activities but on for recipes.
-const SKILL_CHIP_CATEGORIES = ['xp', 'coins'];
+const SKILL_CHIP_CATEGORIES = ['xp', 'coins', 'xp_per_recipe'];
 const CHEST_CHIP_CATEGORIES = ['chests', 'chests_recipes'];
 // Persist the run-config toggles (push notify, include pets, include
 // consumables). Single localStorage key holding a small JSON object so
@@ -182,6 +190,7 @@ const INCLUDE_FINE_KEY = 'stats_report_target_items_include_fine';
 const FIXED_TARGET_GROUPS = [
     'adventurers_guild_tokens', 'sea_shells',
     'bird_nest', 'ectoplasm',
+    'activity_drops_gear', 'activity_drops_tools', 'eggs',
 ];
 // NOTE: the group slugs here MUST mirror the backend's authoritative
 // build_target_groups() (util/stats_report/target_items.py), which derives
@@ -210,6 +219,9 @@ const TARGET_GROUP_META = {
     nugget:                   { label: 'Nugget',                color: '#b0bec5', icon: '/assets/icons/items/materials/silver_nugget.svg', kind: 'material' },
     plank:                    { label: 'Plank',                 color: '#a1887f', icon: '/assets/icons/keywords/plank.svg', kind: 'material' },
     trinket:                  { label: 'Trinket',               color: '#b06fd6', icon: '/assets/icons/keywords/trinket.svg', kind: 'material' },
+    activity_drops_gear:      { label: 'Activity Drops: Gear',  color: '#5B8BD9', icon: '/assets/icons/keywords/proper_gear.svg', kind: 'activity_drop' },
+    activity_drops_tools:     { label: 'Activity Drops: Tools', color: '#c98a3c', icon: '/assets/icons/keywords/tool.svg', kind: 'activity_drop' },
+    eggs:                     { label: 'Eggs',                  color: '#e8b84b', icon: '/assets/icons/keywords/pet_egg.svg', kind: 'activity_drop' },
     other:                    { label: 'Other',                 color: '#9aa4b2', icon: '/assets/icons/attributes/double_rewards.svg', kind: 'other' },
 };
 // Legacy compat: keep ALL_TARGET_CATEGORIES pointing at the slug list.
@@ -218,7 +230,7 @@ const TARGET_GROUP_META = {
 // material keyword groups alphabetically by label, then 'Other' last. Used by
 // both the selection chips and (mirrored) the report group order.
 const ALL_TARGET_CATEGORIES = (() => {
-    const byKind = { currency: [], finding: [], material: [], other: [] };
+    const byKind = { currency: [], finding: [], material: [], activity_drop: [], other: [] };
     for (const [slug, meta] of Object.entries(TARGET_GROUP_META)) {
         (byKind[meta.kind] || byKind.material).push(slug);
     }
@@ -226,8 +238,10 @@ const ALL_TARGET_CATEGORIES = (() => {
         String(TARGET_GROUP_META[a].label).localeCompare(String(TARGET_GROUP_META[b].label));
     byKind.finding.sort(byLabel);
     byKind.material.sort(byLabel);
-    // currency keeps insertion order (AGT, Sea Shells); other is last.
-    return [...byKind.currency, ...byKind.finding, ...byKind.material, ...byKind.other];
+    byKind.activity_drop.sort(byLabel);
+    // currency keeps insertion order (AGT, Sea Shells); activity-drop groups
+    // after materials; other is last.
+    return [...byKind.currency, ...byKind.finding, ...byKind.material, ...byKind.activity_drop, ...byKind.other];
 })();
 const TARGET_CATEGORY_META = TARGET_GROUP_META;
 // Legacy key name (unused, renamed to v2)
@@ -269,6 +283,19 @@ const FC_QUALITY_BORDER = {
 const FC_QUALITY_RARITY = {
     'Normal': 'common', 'Good': 'uncommon', 'Great': 'rare',
     'Excellent': 'epic', 'Perfect': 'legendary', 'Eternal': 'ethereal',
+};
+// Explicit left-bar color per item (lowercased name) for items whose icon
+// samples to the wrong color — flowers read their stem/leaf, bowstrings read
+// their wood. Checked before any icon sampling. See _resolveItemBarColor.
+const BAR_COLOR_OVERRIDES = {
+    "widow's kiss": '#DB3FFD',
+    'thistle': '#DB3FFD',
+    'snowdrop': '#C8CFDC',
+    'moondaisy': '#C8CFDC',
+    'fireflies in a jar': '#C8D45D',
+    'loverose': '#B4202A',
+    'simple bowstring': '#C8CFDC',
+    'strong bowstring': '#C8CFDC',
 };
 const fastestCraftChipIconHtml = (chip, size) => (chip && chip.icon
     ? `<img src="${escapeHtml(chip.icon)}" alt="" onerror="this.style.display='none'" style="width:${size}px;height:${size}px;margin-top:1px;margin-bottom:1px">`
@@ -549,8 +576,15 @@ export class StatsReportPage {
         this._pollFailures = 0;
         this._lastProgressAt = null;
         this._startedAt = null;
+        this._fcSolveStartedAt = null;  // solve-one Find's own elapsed baseline
         this._totalJobs = 0;
         this._completedJobs = 0;
+        // Peak done/total the LOCAL run reached (includes server-solved chests
+        // + FC cells). The completion poll overwrites _totalJobs/_completedJobs
+        // with the server's chest-blind counts, so the final summary reads
+        // these peaks instead (fixes "24/24" when progress showed "X/35").
+        this._peakLocalDone = 0;
+        this._peakLocalTotal = 0;
         this._lastRenderedCompleted = 0;   // gates the heavy results re-fetch/render in _pollProgress
         this._lastResultsRenderAt = 0;     // throttle marker for the heavy results render
         this._navIconState = 'idle'; // 'idle' | 'running' | 'unread'
@@ -579,9 +613,11 @@ export class StatsReportPage {
                 // -> 690 (recipe pass added). The true total within a run only
                 // grows, so never let the displayed total shrink. (2026-07-30)
                 this._totalJobs = Math.max(this._totalJobs || 0, d.total);
+                this._peakLocalTotal = Math.max(this._peakLocalTotal || 0, d.total);
             }
             if (typeof d.done === 'number') {
                 this._completedJobs = Math.max(this._completedJobs || 0, d.done);
+                this._peakLocalDone = Math.max(this._peakLocalDone || 0, d.done);
                 this._lastProgressAt = Date.now();
             }
             this._updateProgressBar();
@@ -831,6 +867,31 @@ export class StatsReportPage {
             localStorage.setItem(COLLAPSE_STATE_KEY, JSON.stringify(this._collapseState));
         } catch (_) { /* localStorage full or disabled — non-fatal */ }
         this._persistGoalsReportCollapse();
+    }
+
+    // One-time (per browser): drop every stored Steps-per-Recipe expand/collapse
+    // key so the new collapsed-by-default preview + tree gear takes effect. Only
+    // touches fastest_craft keys — other sections' saved layout is untouched.
+    _maybeResetFcCollapse() {
+        try {
+            if (localStorage.getItem(FC_COLLAPSE_RESET_KEY)) return;
+        } catch (_) { /* no localStorage — run once in-memory */ }
+        const st = this._collapseState;
+        if (st && typeof st === 'object') {
+            let changed = false;
+            for (const k of Object.keys(st)) {
+                if (k === 'section:fastest_craft'
+                    || k.startsWith('category:fastest_craft:')
+                    || k.startsWith('skill:fastest_craft:')
+                    || k.startsWith('fcprev:')
+                    || k.startsWith('fcgear:')) {
+                    delete st[k];
+                    changed = true;
+                }
+            }
+            if (changed) this._saveCollapseState();   // push cleaned map to local + session
+        }
+        try { localStorage.setItem(FC_COLLAPSE_RESET_KEY, '1'); } catch (_) { /* non-fatal */ }
     }
 
     /**
@@ -1420,6 +1481,10 @@ export class StatsReportPage {
         if (savedCollapse && typeof savedCollapse === 'object') {
             this._collapseState = { ...this._collapseState, ...savedCollapse };
         }
+        // One-time reset of the Steps-per-Recipe expand/collapse state (local +
+        // session), so the new collapsed-by-default preview/gear takes effect.
+        // Runs after the session merge so it also clears session-sourced keys.
+        this._maybeResetFcCollapse();
         // Per-(section, skill/chest) "show more" expanded set — same session
         // ui_config persistence as the collapse map, so expanded groups stay
         // expanded across a page reload.
@@ -1581,6 +1646,9 @@ export class StatsReportPage {
         if (key === 'config:what-to-optimize') return true;
         if (key.startsWith('gear:')) return false; // gear previews start collapsed
         if (key.startsWith('alt:')) return false; // alternative-locations start collapsed
+        if (key.startsWith('fcprev:')) return false; // Steps-per-Recipe preview starts collapsed
+        if (key.startsWith('fcgear:')) return false; // Steps-per-Recipe tree gear starts collapsed
+        if (key.startsWith('fcabout:')) return false; // Steps-per-Recipe "About" starts collapsed, independent of the category expanding
         return true; // categories and skills default-open inside an open section
     }
 
@@ -1700,6 +1768,8 @@ export class StatsReportPage {
 
     onNavigatedTo() {
         this._isPageOpen = true;
+        // XP per Recipe loads its own rows (server-side solve, own endpoints).
+        try { this._xpLoadResults(); } catch (_) { /* non-fatal */ }
         // Body-scroll (mobile): the window is the scroller, so track its scroll
         // position LIVE while the report is open. Reading it at close time is
         // unreliable — removing the open class reflows the layout (main columns
@@ -1910,7 +1980,7 @@ export class StatsReportPage {
                 </div>
 
                 <div class="stats-report-no-category-msg" id="stats-report-no-cat-msg"
-                    style="display:${this._selectedCategories.size === 0 ? 'block' : 'none'};color:var(--text-muted);font-size:0.85em;margin:-8px 0 12px 0">
+                    style="display:${(this._selectedCategories.size === 0 && !this._externalEntry) ? 'block' : 'none'};color:var(--text-muted);font-size:0.85em;margin:-8px 0 12px 0">
                     Select at least one category below to enable optimization.
                 </div>
 
@@ -2089,9 +2159,11 @@ export class StatsReportPage {
         // every skill in the group. The chip lights up with the group's
         // category color when ALL skills in the group are selected.
         const skillSet = this._skillsFor(categoryKey);
+        const onlyGroups = (CATEGORIES.find(c => c.key === categoryKey) || {}).skillGroups || null;
         let html = '<div class="sr-skill-flat-grid">';
         for (const group of SKILL_GROUPS) {
             if (group.skills.length === 0) continue;
+            if (onlyGroups && !onlyGroups.includes(group.label)) continue;
             const groupColor = CATEGORY_COLORS[group.label] || 'var(--text-muted)';
             const allSelected = group.skills.every(s => skillSet.has(s.name));
             const groupIcon = CATEGORY_ICONS[group.label] || '';
@@ -2421,14 +2493,38 @@ export class StatsReportPage {
      */
     _renderFastestCraftCategoryList(categoryKey) {
         this._ensureFastestCraftCategories();
+        // Collapsible "About" at the TOP of Steps per Recipe. Its open/closed
+        // state is a separate persisted key (fcabout:fastest_craft), so it never
+        // auto-expands when the category/card expands — only an explicit click.
+        const _aboutOpen = this._isExpanded('fcabout:fastest_craft');
+        const aboutHtml = `
+            <div class="stats-report-fcabout" style="margin:4px 2px 10px 2px;border:1px solid var(--border,rgba(255,255,255,0.08));border-radius:8px;padding:8px 10px;background:var(--bg-elevated,rgba(255,255,255,0.03))">
+                <div class="stats-report-fcabout-header" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;color:var(--text-secondary);font-weight:600;font-size:0.9em">
+                    <span class="stats-report-fcabout-arrow" style="display:inline-block;transition:transform 0.2s ease;transform:rotate(${_aboutOpen ? '0' : '-90'}deg);font-size:0.8em">▼</span><span>About</span>
+                </div>
+                <div class="stats-report-fcabout-body" style="display:${_aboutOpen ? 'block' : 'none'};margin-top:8px;color:var(--text-secondary);font-size:0.86em;line-height:1.5">
+                    <ul style="margin:0;padding-left:18px">
+                        <li style="margin:0 0 6px">It pulls from your <strong>Fastest Target Items</strong> and <strong>Best Chest Farming for Activities</strong> results if they already exist. If they don't, it optimizes them with your current settings and stores them too for reuse.</li>
+                        <li style="margin:0 0 6px">Sometimes the <strong>steps/item</strong> is less than the total steps of all the nodes. Stats like double rewards, double action, and no materials consumed can give you two of an item for one item's worth of work.</li>
+                        <li style="margin:0">When you click <strong>Crafting tree</strong>, the total there won't match the total here. The crafting tree rounds actions and steps up so the number is the real expected cost for at least one item. The more you craft in the same actions, the closer it gets to the steps/item shown here.</li>
+                    </ul>
+                </div>
+            </div>`;
         const groups = this._fastestCraftGroups.filter(g => g.chips.length > 0);
         if (!groups.length) {
-            return `<div style="margin:8px 0 2px 2px;color:var(--text-muted);font-size:0.85em">Loading craftable categories…</div>`;
+            // Single wrapper child so the fccat-list grid collapse (0fr) hides
+            // everything when the category is unchecked (see below).
+            return `<div class="stats-report-fccat-inner">${aboutHtml}<div style="margin:8px 0 2px 2px;color:var(--text-muted);font-size:0.85em">Loading craftable categories…</div></div>`;
         }
         const sel = this._selectedFastestCraftCategories;
         // Per-group parent toggles (below) now cover select/deselect-all, so the
         // old top-level "Select all" link is removed per user direction.
-        let html = '';
+        // The fccat-list collapses via a CSS grid (grid-template-rows 1fr->0fr)
+        // that only shrinks its ONE grid child. Wrap the About block + chip grid
+        // in a single inner div so unchecking "Steps per Recipe" collapses the
+        // whole section again (two direct children left the About block showing).
+        let html = '<div class="stats-report-fccat-inner">';
+        html += aboutHtml;
         html += '<div class="sr-skill-flat-grid" style="margin-top:4px">';
         for (const group of groups) {
             const groupSel = group.chips.every(c => sel.has(c.id));
@@ -2449,7 +2545,8 @@ export class StatsReportPage {
                     </div>`;
             }
         }
-        html += '</div>';
+        html += '</div>';   // .sr-skill-flat-grid
+        html += '</div>';   // .stats-report-fccat-inner
         return html;
     }
 
@@ -2618,6 +2715,7 @@ export class StatsReportPage {
         // consumable count silently failed to save.
         $el.off('.statsReport');
         $(document).off('keydown.stats-report');
+        this._xpBindEvents($el);
 
         // Report options panel — min-owned inline controls (rendered by the
         // shared chip factory inside the panel). Editing either implies enabling
@@ -2659,6 +2757,20 @@ export class StatsReportPage {
             // its end so rapid clicks don't queue.
             $body.stop(true, true).slideToggle(180);
             this._setExpanded('about:help', willOpen);
+        });
+
+        // Steps per Recipe "About" toggle — independent persisted key
+        // (fcabout:fastest_craft), so it stays closed when the category/card
+        // expands and only opens on an explicit click. stopPropagation keeps
+        // the click off the surrounding category row.
+        $el.on('click.statsReport', '.stats-report-fcabout-header', (e) => {
+            e.stopPropagation();
+            const $about = $(e.currentTarget).closest('.stats-report-fcabout');
+            const $body = $about.find('.stats-report-fcabout-body');
+            const willOpen = $body.is(':hidden');
+            $about.find('.stats-report-fcabout-arrow').css('transform', willOpen ? 'rotate(0deg)' : 'rotate(-90deg)');
+            $body.stop(true, true).slideToggle(180);
+            this._setExpanded('fcabout:fastest_craft', willOpen);
         });
 
         // Escape key closes the page (same as crafting tree)
@@ -2743,6 +2855,61 @@ export class StatsReportPage {
                 if (this._$el && this._$el.find) {
                     this._$el.find('.sr-fc-qpanel:visible').slideUp(150)
                         .closest('.sr-fc-qsel').find('.expand-arrow').removeClass('expanded');
+                }
+            });
+        }
+        // Steps-per-Recipe per-row ROUTE dropdown (items with 2+ ways to make
+        // them). Same open/close as the quality selector. Selecting a route
+        // POSTs the pick, then reloads so the card steps/craft, (i), preview and
+        // crafting-tree all follow it.
+        $el.on('click.statsReport mousedown.statsReport', '.sr-fc-route .target-dropdown-button', (e) => {
+            e.stopPropagation();
+            if (e.type !== 'click') return;
+            const $sel = $(e.currentTarget).closest('.sr-fc-route');
+            const $panel = $sel.find('.sr-fc-rpanel');
+            const open = $panel.is(':visible');
+            this._$el.find('.sr-fc-rpanel:visible').not($panel).slideUp(150)
+                .closest('.sr-fc-route').find('.expand-arrow').removeClass('expanded');
+            this._fcCloseOtherPanels($panel);
+            if (open) {
+                $panel.slideUp(150);
+                $sel.find('.expand-arrow').removeClass('expanded');
+            } else {
+                this._fcFloatPanel($sel, $panel);
+                $panel.stop(true, true).slideDown(180);
+                $sel.find('.expand-arrow').addClass('expanded');
+            }
+        });
+        $el.on('click.statsReport', '.sr-fc-route .target-item', (e) => {
+            e.stopPropagation();
+            const $item = $(e.currentTarget);
+            const $sel = $item.closest('.sr-fc-route');
+            const ref = $sel.attr('data-item-ref');
+            const variant = $sel.attr('data-variant') || 'normal';
+            const quality = $sel.attr('data-quality') || 'Normal';
+            const routeKey = $item.attr('data-value');
+            if (!ref || !routeKey) return;
+            $sel.find('.sr-fc-rpanel').slideUp(150);
+            $sel.find('.expand-arrow').removeClass('expanded');
+            fetch('/api/fastest-craft/route-select', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ item_ref: ref, route_key: routeKey, variant, quality }),
+            }).then(r => (r.ok ? r.json() : null)).then((resp) => {
+                if (resp && resp.success) {
+                    this._loadFastestCraftResults(['fastest_craft']).then(() => {
+                        try { this._applyFastestCraftSearch(); } catch (_) { /* non-fatal */ }
+                    });
+                }
+            }).catch(() => { /* non-fatal */ });
+        });
+        // Close any open FC route dropdown on an outside click (bound once).
+        if (!this._fcRouteOutsideBound) {
+            this._fcRouteOutsideBound = true;
+            $(document).on('click.srFcRoute', (e) => {
+                if ($(e.target).closest('.sr-fc-route').length) return;
+                if (this._$el && this._$el.find) {
+                    this._$el.find('.sr-fc-rpanel:visible').slideUp(150)
+                        .closest('.sr-fc-route').find('.expand-arrow').removeClass('expanded');
                 }
             });
         }
@@ -3184,8 +3351,30 @@ export class StatsReportPage {
                     ? this._fcRowVariantFor(it, q)
                     : ((it && this._fcFineWins(it, q)) ? 'fine' : 'normal');
             } catch (_) { variant = 'normal'; }
-            const cacheKey = `${ref}::${q}::${variant}`;
+            // Cache key carries the row's current steps value, so a re-solve
+            // (new number) misses and rebuilds while passive result reloads
+            // (same number) hit the cache.
+            let _sig = 'na';
+            try { const _s = this._fcRowSteps(it, q); if (_s != null) _sig = String(_s); } catch (_) {}
+            const cacheKey = `${ref}::${q}::${variant}::${_sig}`;
             if ($box.attr('data-loaded') === cacheKey) { if (instant) { $box.show(); } else { $box.slideDown(140); } $arrow.addClass('expanded'); this._restoreFcGearsIn($box); return; }
+            // Persistent per-page-load preview cache: the built tree HTML lives
+            // on the instance, NOT just the DOM. _renderResults() rebuilds the
+            // section DOM every time the user navigates back, wiping the per-box
+            // data-loaded cache and forcing a fresh /api/fastest-craft/tree fetch
+            // + rebuild. Keeping the HTML here lets a re-open reuse it with no
+            // fetch and no rebuild. Survives re-renders; auto-invalidated by the
+            // steps signature in cacheKey when the craft is re-solved.
+            this._fcPreviewCache = this._fcPreviewCache || {};
+            const _cachedHtml = this._fcPreviewCache[cacheKey];
+            if (_cachedHtml) {
+                $box.html(_cachedHtml);
+                $box.attr('data-loaded', cacheKey);
+                if (instant) { $box.show(); } else { $box.slideDown(140); }
+                $arrow.addClass('expanded');
+                this._restoreFcGearsIn($box);
+                return;
+            }
             $box.html('<span style="color:var(--text-muted,#9aa)">Building preview…</span>');
             if (instant) { $box.show(); } else { $box.slideDown(140); }
             $arrow.addClass('expanded');
@@ -3201,9 +3390,15 @@ export class StatsReportPage {
                 // (has the Normal/Fine selector) with Fine picked — a fine pine
                 // plank. Gear/tool rows pass fine only for their INPUTS.
                 const rootFine = !!(it && this._fcHasVariantSelector(it) && variant === 'fine');
-                $box.html(tree ? this._fcPreviewTreeHtml(tree, 0, variant === 'fine', q, rootFine, ref, variant)
-                    : '<span style="color:var(--text-muted,#9aa)">No preview available.</span>');
+                // A root that CANNOT be fine (gear/tools, no Normal/Fine selector)
+                // borders by the item's base rarity, not the quality tier.
+                const rootCanFine = !!(it && this._fcHasVariantSelector(it));
+                try { if (api && typeof api.getCatalog === 'function') await api.getCatalog(); } catch (_) { /* rarity falls back to quality color */ }
+                const _html = tree ? this._fcPreviewTreeHtml(tree, 0, variant === 'fine', q, rootFine, ref, variant, rootCanFine)
+                    : '<span style="color:var(--text-muted,#9aa)">No preview available.</span>';
+                $box.html(_html);
                 $box.attr('data-loaded', cacheKey);
+                if (tree) { try { this._fcPreviewCache[cacheKey] = _html; } catch (_) {} }
                 this._restoreFcGearsIn($box);
             } catch (err) {
                 console.warn('[StatsReportPage] fastest-craft preview failed:', err);
@@ -3327,6 +3522,8 @@ export class StatsReportPage {
             e.stopPropagation();
             const $tile = $(e.currentTarget);
             if ($tile.attr('data-disabled') === '1') return;
+            // XP per Recipe previews are read-only (the recalc is steps-only).
+            if ($tile.closest('.sr-xp-preview').length) return;
             const slot = $tile.data('slot');
             if (!slot) return;
             this._fcPreviewSlotClick($tile.closest('.sr-fc-preview-gear'), slot);
@@ -3535,6 +3732,8 @@ export class StatsReportPage {
                     this._runId = null;
                     this._totalJobs = 0;
                     this._completedJobs = 0;
+                    this._peakLocalDone = 0;
+                    this._peakLocalTotal = 0;
                     this._startedAt = null;
                     this._results = {};
                     this._alteredRows = new Map();
@@ -3615,7 +3814,7 @@ export class StatsReportPage {
             const exp = $btn.attr('data-gearset-export') || '';
             if (!exp) return;
             try {
-                await navigator.clipboard.writeText(exp);
+                await copyAndLaunchGearset(exp);
                 if (api && api.showSuccess) api.showSuccess('Export code copied to clipboard.');
                 const orig = $btn.text();
                 $btn.text('✓ Copied');
@@ -4123,7 +4322,9 @@ export class StatsReportPage {
         const $msg = this._$el.find('#stats-report-no-cat-msg');
         if (this._selectedCategories.size === 0) {
             $btn.prop('disabled', true);
-            $msg.show();
+            // Opened from Job Board / Trading forces categories, so the "select a
+            // category" hint just confuses — hide it for those entries.
+            if (this._externalEntry) $msg.hide(); else $msg.show();
         } else {
             $btn.prop('disabled', false);
             $msg.hide();
@@ -4345,6 +4546,7 @@ export class StatsReportPage {
      * _normalizeItemId so the leaf slug matches exactly.
      */
     async runForTargetItem(itemName) {
+        this._externalEntry = true;   // opened from Job Board / Trading
         const slug = this._normalizeItemId(itemName);
         if (!slug) return;
         // Open the report overlay if it isn't already the active hash. The
@@ -4374,6 +4576,7 @@ export class StatsReportPage {
     // "Find source" for a chest goal item — runs ONLY the Best Chest Farming
     // for Activities report, scoped to this one chest.
     async runForChest(chestName) {
+        this._externalEntry = true;
         if (!chestName) return;
         if (window.location.hash !== '#goals-report') {
             window.location.hash = '#goals-report';
@@ -4395,7 +4598,8 @@ export class StatsReportPage {
 
     // "Find and rerun steps for you" — run every stale / newly-unlocked scope
     // (the standard stale run), which refreshes the job items that need it.
-    async runAllStale() {
+    async runAllStale(runOpts = {}) {
+        this._externalEntry = true;
         if (window.location.hash !== '#goals-report') {
             window.location.hash = '#goals-report';
             await new Promise((r) => setTimeout(r, 80));
@@ -4406,7 +4610,7 @@ export class StatsReportPage {
         }
         this._scopedTargetItemName = null;
         this._scopedChestName = null;
-        await this._startRun();
+        await this._startRun(runOpts || {});
         this._scrollToTopProgress();
     }
 
@@ -4425,10 +4629,40 @@ export class StatsReportPage {
         return s.replace(/^_+|_+$/g, '');      // strip leading/trailing underscores
     }
 
+    // Clear the report's own search filters (Steps-per-Recipe + Target Items)
+    // before a deep-link reveal — a stale query filters the section and hides
+    // the very row we're revealing ("clicked a job-board number, landed on the
+    // report, but the row was filtered out"). Clears state + the live inputs and
+    // re-applies the (now empty) FC filter so the stored layout is restored.
+    _clearReportSearches() {
+        try {
+            this._fcSearchQuery = '';
+            this._tiSearchQuery = '';
+            this._xpSearchQuery = '';
+            const root = this._$el && this._$el[0];
+            if (root) {
+                const fc = root.querySelector('#stats-report-fc-search-input');
+                if (fc) fc.value = '';
+                const xp = root.querySelector('#stats-report-xp-search-input');
+                if (xp) xp.value = '';
+                const ti = root.querySelector('#stats-report-target-items-search-input');
+                if (ti) ti.value = '';
+            }
+            try { this._applyFastestCraftSearch(); } catch (_) { /* non-fatal */ }
+            try { if (typeof this._xpApplySearch === 'function') this._xpApplySearch(); } catch (_) { /* non-fatal */ }
+        } catch (_) { /* non-fatal */ }
+    }
+
     // Navigate to an item/chest in the report WITHOUT running anything (used
     // when the Job Board "Steps for you" number is already fresh).
     async revealReportItem(name, isChest) {
+        this._externalEntry = true;
         if (!name) return;
+        this._clearReportSearches();   // a stale search filter would hide the row
+        this._revealStartTs = Date.now();
+        console.log('[reveal] revealReportItem ENTER name=' + name + ' isChest=' + !!isChest
+            + ' pageOpen=' + this._isPageOpen + ' rendered=' + this._hasRendered
+            + ' cacheReady=' + this._activitiesCacheReady + ' t=' + this._revealStartTs);
         // cat is a HINT, not a hard filter: the finder searches this section
         // first, then falls back to every other section (see _revealInSection).
         const cat = isChest ? 'chests' : 'target_items';
@@ -4455,6 +4689,210 @@ export class StatsReportPage {
         // 150ms retry loop picks the row up as soon as the render lands.
         this._ensureResultsForReveal();
         this._runPendingReveal();
+    }
+
+    // Job Board "Find" for a CRAFT goal — solve + store Steps-per-Recipe for
+    // this ONE craft (all qualities/variants, plus its crafted intermediates)
+    // via the single-craft endpoint. Compute-only: does NOT navigate. The caller
+    // (job board) reloads its FC map and re-renders so the number appears in the
+    // steps cell; the user then clicks the number to open the report.
+    // Returns true on success. Dedups concurrent solves of the same ref.
+    async runForCraft(ref) {
+        this._externalEntry = true;
+        if (!ref) return false;
+        if (!this._fcSolvingRefs) this._fcSolvingRefs = new Set();
+        if (this._fcSolvingRefs.has(ref)) return false;
+        this._fcSolvingRefs.add(ref);
+        // Solve-one is the foreground action when Find is clicked, so ALWAYS
+        // give it a fresh elapsed baseline. The earlier guard (skip reset while
+        // a run flag is set) misfired when _localRunActive / _isRunning was left
+        // stuck true by an un-finalized local run, so the timer read a stale
+        // this._startedAt and showed a bogus "69m 0s elapsed". Reset
+        // unconditionally — a genuinely-live full run re-sets _startedAt from its
+        // own status on the next poll, so this is safe. Remember whether a run
+        // was active so the finally only tears the card/timer down when nothing
+        // else owns it.
+        const _fullRunActive = !!(this._isRunning || this._localRunActive);
+        // Solve-one uses its OWN elapsed baseline (_fcSolveStartedAt) that
+        // _loadInitialStatus / _pollProgress NEVER touch. Sharing this._startedAt
+        // let a background or stuck run's started_at (e.g. 89m ago) re-stamp over
+        // the Find baseline on the next status poll, so the card read "89m
+        // elapsed". Leave this._startedAt alone; _updateElapsedDisplay +
+        // _updateProgressBar prefer _fcSolveStartedAt while a Find is in flight.
+        this._fcSolveStartedAt = new Date().toISOString();
+        if (!_fullRunActive) { this._completedJobs = 0; this._totalJobs = 0; }
+        // Show the report's progress card so the single-craft solve isn't silent
+        // ("no way to tell that's what it's doing"). It's a blocking server call,
+        // so the bar is indeterminate (no N/M) and there's no cancel.
+        try {
+            this._showProgressSection();
+            const $h = this._$el.find('#stats-report-progress h3'); if ($h.length) $h.text('Optimizing this craft…');
+            const $lbl = this._$el.find('#stats-report-progress-label'); if ($lbl.length) $lbl.text('Solving…');
+            const $eta = this._$el.find('#stats-report-eta'); if ($eta.length) $eta.text('');
+            this._startElapsedTimer();
+            this._scrollToTopProgress();
+        } catch (_) { /* non-fatal */ }
+        try {
+            // Send the SAME pet/consumable + consumable-option selections the
+            // normal run threads onto ui_config, so solve-one optimizes
+            // identically (pets, consumables, fine) — not a pet/consumable-free
+            // solve. Mirrors the run payload + local-compute's _fcUi overlay.
+            const resp = await fetch('/api/fastest-craft/solve-one', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    item_ref: ref,
+                    include_pets: this._includePets,
+                    include_consumables: this._includeConsumables,
+                    use_pet_ability: this._usePetAbility,
+                    include_fine_consumables: this._includeFineConsumables !== false,
+                    consumable_min_owned_enabled: !!this._consumableMinOwnedEnabled,
+                    consumable_min_owned: Number.isFinite(this._consumableMinOwned) ? this._consumableMinOwned : 5,
+                    consumable_min_owned_operator: (this._consumableMinOwnedOperator === 'lte') ? 'lte' : 'lt',
+                    consumable_use_hidden: !!this._consumableUseHidden,
+                    use_fine_inputs: !!this._useFineInputs,
+                    include_fine: this._includeFine,
+                }),
+            }).then((r) => (r.ok ? r.json() : null));
+            if (!resp || !resp.ok) {
+                try { api.showError('Could not compute steps for this craft — try again.'); } catch (_) {}
+                return false;
+            }
+            // Pull the freshly-stored rows into the goals-report FC section too,
+            // so opening the report (via the number link) finds the row.
+            try { await this._loadFastestCraftResults(['fastest_craft']); } catch (_) {}
+            // solve-one also GENERATES the craft's chest leaves (Best Chest
+            // Farming, e.g. the Woodcutting chest a Hydrilium log splitter needs)
+            // and its gather sub-leaves (Fastest Target Item Activities). Those
+            // land in the stored stats-report results, NOT the FC results, so
+            // _loadFastestCraftResults above doesn't surface them — they only
+            // appeared after a full page reload. Merge just those sections from
+            // the stored results and re-render so they show up IMMEDIATELY,
+            // without clobbering any other category already in _results.
+            try {
+                const uuid = store.state.session?.uuid;
+                const rr = await api.getStatsReportResults(uuid);
+                if (rr && rr.success && rr.results) {
+                    this._results = this._results || {};
+                    ['chests', 'chests_recipes', 'target_items'].forEach((k) => {
+                        if (rr.results[k] !== undefined) this._results[k] = rr.results[k];
+                    });
+                    if (this._isPageOpen) { try { this._renderResults(); } catch (_) {} }
+                }
+            } catch (_) { /* non-fatal — a reload still shows them */ }
+            return true;
+        } catch (e) {
+            console.warn('[StatsReportPage] runForCraft failed:', (e && e.message) || e);
+            try { api.showError('Could not compute steps for this craft — try again.'); } catch (_) {}
+            return false;
+        } finally {
+            this._fcSolvingRefs.delete(ref);
+            // Release the solve-one baseline so the elapsed reverts to any
+            // background run's (or stops when nothing owns it).
+            this._fcSolveStartedAt = null;
+            // Tear down the card + timer only when nothing else owns the
+            // progress UI (no full run was active at start and none is now).
+            // _hideProgressSection only hides; it doesn't clear the interval, so
+            // stop the timer explicitly.
+            if (!_fullRunActive && !this._isRunning && !this._localRunActive) {
+                try { this._stopElapsedTimer(); } catch (_) {}
+                try { this._hideProgressSection(); } catch (_) {}
+            }
+        }
+    }
+
+    // Open the goals report and reveal a Steps-per-Recipe row at a specific
+    // quality (the Job Board craft "steps for you" number / Alt link). Sets the
+    // row's quality pill, ensures the FC section is loaded + rendered, expands
+    // it, and scrolls the row into view (retrying while the report reflows).
+    async revealFastestCraftItem(ref, quality) {
+        this._externalEntry = true;
+        if (!ref) return;
+        this._clearReportSearches();   // a stale search filter would hide the row
+        this._revealStartTs = Date.now();
+        console.log('[reveal] revealFastestCraftItem ENTER ref=' + ref + ' q=' + (quality || 'Normal')
+            + ' pageOpen=' + this._isPageOpen + ' rendered=' + this._hasRendered
+            + ' cacheReady=' + this._activitiesCacheReady + ' t=' + this._revealStartTs);
+        const q = quality || 'Normal';
+        if (!this._fcRowQuality) this._fcRowQuality = {};
+        this._fcRowQuality[ref] = q;
+        this._saveFcRowQuality();
+        if (window.location.hash !== '#goals-report') {
+            window.location.hash = '#goals-report';
+            await new Promise((r) => setTimeout(r, 80));
+        }
+        // Scroll to the row RIGHT AWAY from the DOM that's already there — do NOT
+        // block the scroll on a network reload. On a re-warm nav the FC section
+        // is already rendered with this row, so waiting on _loadFastestCraftResults
+        // was the ~5s "takes forever to even start scrolling" delay. The reload
+        // only matters when the row is missing; run it in the background and
+        // re-assert the reveal once it lands.
+        this._suppressScrollRestore = true;
+        this._pendingFcReveal = { ref, deadline: Date.now() + 15000, lastOff: undefined, stable: 0, hits: 0 };
+        this._runPendingFcReveal();
+        this._loadFastestCraftResults(['fastest_craft']).then(() => {
+            if (this._isPageOpen) { try { this._renderResults(); } catch (_) {} }
+            // If the first pass already settled (scroll released), the background
+            // re-render just rebuilt the DOM — re-assert the scroll onto the fresh
+            // row so it doesn't drift.
+            if (!this._pendingFcReveal) {
+                this._suppressScrollRestore = true;
+                this._pendingFcReveal = { ref, deadline: Date.now() + 8000, lastOff: undefined, stable: 0, hits: 0 };
+                this._runPendingFcReveal();
+            }
+        }).catch(() => {});
+    }
+
+    // The FC result row DOM element for a ref, scoped to the Steps-per-Recipe
+    // section (target-item rows also carry data-item-ref, so never search globally).
+    _fcRowEl(ref) {
+        const root = this._$el && this._$el[0];
+        if (!root || !ref) return null;
+        const sec = root.querySelector('.stats-report-section[data-section="fastest_craft"]');
+        if (!sec) return null;
+        const rows = sec.querySelectorAll('.stats-report-result-row[data-item-ref]');
+        for (const r of rows) {
+            if (r.getAttribute('data-item-ref') === ref) return r;
+        }
+        return null;
+    }
+
+    // Self-retrying scroll to an FC row (mirrors _runPendingReveal): the report
+    // reflows for a couple seconds after open, so MEASURE until the row holds
+    // the same spot, then scroll ONCE and release the scroll lock.
+    _runPendingFcReveal() {
+        if (this._pendingFcRevealTimer) { clearTimeout(this._pendingFcRevealTimer); this._pendingFcRevealTimer = null; }
+        const pr = this._pendingFcReveal;
+        if (!pr) return;
+        const done = () => { this._pendingFcReveal = null; this._suppressScrollRestore = false; };
+        if (Date.now() > pr.deadline) {
+            try { const el = this._fcRowEl(pr.ref); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+            return done();
+        }
+        if (this._isPageOpen && this._hasRendered) {
+            const el = this._fcRowEl(pr.ref);
+            if (el) {
+                // Persist + open the row's whole path (section + its cat/skill
+                // group), not just the section, so the background FC reload's
+                // re-render keeps the recipe open instead of re-collapsing it
+                // ("expands, then 5s later collapses").
+                try { const sec = el.closest('.stats-report-section'); if (sec) this._expandRevealPath(sec, el); } catch (_) {}
+                const off = Math.round(el.getBoundingClientRect().top);
+                const moved = (pr.lastOff === undefined) || (Math.abs(off - pr.lastOff) > 2);
+                pr.stable = moved ? 0 : (pr.stable + 1);
+                pr.lastOff = off; pr.hits += 1;
+                console.log('[reveal] fc tick ref=' + pr.ref + ' off=' + off + ' moved=' + moved + ' stable=' + pr.stable + ' hits=' + pr.hits);
+                if (pr.stable >= 3) {
+                    this._scrollRevealTarget(el);
+                    const _el = this._revealStartTs ? (Date.now() - this._revealStartTs) : -1;
+                    console.log('[reveal] fc settled -> scrolled ref=' + pr.ref + ' off=' + off + ' elapsed=' + _el + 'ms hits=' + pr.hits);
+                    return done();
+                }
+            }
+        } else {
+            console.log('[reveal] fc tick waiting-for-page isOpen=' + this._isPageOpen + ' rendered=' + this._hasRendered);
+        }
+        this._pendingFcRevealTimer = setTimeout(() => this._runPendingFcReveal(), 150);
     }
 
     // Make sure the goals-report result sections are in the DOM before/while a
@@ -4489,8 +4927,9 @@ export class StatsReportPage {
         if (Date.now() > pr.deadline) {
             // Never settled in time — do one best-effort scroll to wherever the
             // row is now, rather than leaving the user mid-report.
-            try { const ok = this._revealInSection(pr.cat, pr.name, false); if (ok && this._lastRevealEl) this._lastRevealEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
-            console.log('[reveal] deadline reached, final-scroll name=' + pr.name + ' hits=' + pr.hits);
+            try { const ok = this._revealInSection(pr.cat, pr.name, false); if (ok && this._lastRevealEl) this._scrollRevealTarget(this._lastRevealEl); } catch (_) {}
+            const _eld = this._revealStartTs ? (Date.now() - this._revealStartTs) : -1;
+            console.log('[reveal] deadline reached, final-scroll name=' + pr.name + ' hits=' + pr.hits + ' elapsed=' + _eld + 'ms');
             this._pendingReveal = null; this._suppressScrollRestore = false; return;
         }
         if (this._isPageOpen && this._hasRendered) {
@@ -4512,8 +4951,10 @@ export class StatsReportPage {
                 // Row has held the same spot for ~450ms AND results are built:
                 // the reflow is done. One smooth scroll, then release.
                 if (pr.stable >= 3 && this._activitiesCacheReady) {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    console.log('[reveal] settled -> scrolled & staying name=' + pr.name + ' off=' + off);
+                    this._scrollRevealTarget(el);
+                    const _el = this._revealStartTs ? (Date.now() - this._revealStartTs) : -1;
+                    console.log('[reveal] settled -> scrolled & staying name=' + pr.name + ' off=' + off
+                        + ' elapsed=' + _el + 'ms hits=' + pr.hits);
                     this._pendingReveal = null; this._suppressScrollRestore = false; return;
                 }
             } else {
@@ -4555,7 +4996,7 @@ export class StatsReportPage {
     _finalizeReveal(el, name) {
         this._pendingReveal = null;
         if (this._pendingRevealTimer) { clearTimeout(this._pendingRevealTimer); this._pendingRevealTimer = null; }
-        const doScroll = () => { try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {} };
+        const doScroll = () => { try { this._scrollRevealTarget(el); } catch (_) {} };
         doScroll();
         console.log('[reveal] settled -> scrolled name=' + name);
         setTimeout(doScroll, 220);
@@ -4589,6 +5030,28 @@ export class StatsReportPage {
     // Expand the section + its nested groups and scroll to the named row.
     // Returns true only when the SPECIFIC item/chest row was found (so the
     // caller's retry loop knows when the results have actually rendered).
+    // Scroll a revealed element into view. A GROUP target (a chest / skill /
+    // cat group — e.g. the foraging chest a chest-sourced item reveals to) is
+    // TOP-aligned just below the sticky page + section headers; centering a
+    // tall group showed its bottom (report: "scrolled to foraging chest but to
+    // the very bottom instead of the top"). A single leaf row still centers.
+    _scrollRevealTarget(el) {
+        if (!el || !el.scrollIntoView) return;
+        const isGroup = el.classList && (
+            el.classList.contains('stats-report-section')
+            || el.classList.contains('stats-report-skill-group')
+            || el.classList.contains('stats-report-cat-group')
+            || (el.hasAttribute && el.hasAttribute('data-chest-group')));
+        try {
+            if (isGroup) {
+                el.style.scrollMarginTop = 'calc(var(--header-height, 60px) + var(--sticky-section-h, 42px) + 8px)';
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } catch (_) { /* non-fatal */ }
+    }
+
     _revealInSection(cat, name, scroll = true) {
         this._lastRevealEl = null;
         this._lastRevealCat = null;
@@ -4617,11 +5080,16 @@ export class StatsReportPage {
                 }
             }
             if (target && foundSection) {
-                this._expandSection(foundSection);     // open the matched section + all its nested groups
+                // Open ONLY the reveal path (section -> the row's own groups) in
+                // both the DOM and the persisted collapse state, so a later
+                // re-render reproduces this exact layout and nothing collapses or
+                // shifts under the scroll. (Was _expandSection, which force-opened
+                // every sibling DOM-only and left them to snap shut on re-render.)
+                this._expandRevealPath(foundSection, target);
                 target.classList.add('open');
                 this._lastRevealEl = target;
                 this._lastRevealCat = foundSection.getAttribute('data-section');
-                if (scroll) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (scroll) this._scrollRevealTarget(target);
                 return true;
             }
             // Not found in any section. On a best-effort scroll, at least open +
@@ -4629,6 +5097,32 @@ export class StatsReportPage {
             if (scroll && hinted[0]) { this._expandSection(hinted[0]); hinted[0].scrollIntoView({ behavior: 'smooth', block: 'start' }); }
             return false;
         } catch (_) { /* non-fatal */ return false; }
+    }
+
+    // Record the revealed section + every ancestor group's expand key in
+    // _collapseState (mirrors the header click-handler key formats), so a
+    // re-render driven by _isExpanded keeps the revealed row open instead of
+    // re-collapsing it from the saved layout. Writes only on a false->true
+    // flip, so it runs at most once per group across the reveal's retry ticks.
+    _persistRevealExpansion(section, target) {
+        try {
+            const sectionId = section.getAttribute('data-section');
+            const setOnce = (key) => { if (key && !this._isExpanded(key)) this._setExpanded(key, true); };
+            if (sectionId) setOnce('section:' + sectionId);
+            let node = target;
+            while (node && node !== section) {
+                if (node.getAttribute) {
+                    const sid = node.getAttribute('data-section') || sectionId;
+                    const cg = node.getAttribute('data-cat-group');
+                    const sk = node.getAttribute('data-skill-group');
+                    const ch = node.getAttribute('data-chest-group');
+                    if (cg != null) setOnce(`category:${sid}:${cg}`);
+                    if (sk != null) setOnce(`skill:${sid}:${sk}`);
+                    else if (ch != null) setOnce(`chest:${sid}:${ch}`);
+                }
+                node = node.parentElement;
+            }
+        } catch (_) { /* non-fatal */ }
     }
 
     // Locate the item/chest row inside one section WITHOUT mutating the DOM.
@@ -4666,6 +5160,49 @@ export class StatsReportPage {
             .forEach((g) => g.classList.add('open'));
         section.querySelectorAll('.stats-report-section-body, .stats-report-cat-body, .stats-report-skill-body')
             .forEach((b) => { if (b.style.display === 'none') b.style.display = ''; });
+    }
+
+    // Open ONLY the target row's ancestor chain (its section -> cat/skill/chest
+    // groups) in BOTH the DOM and the persisted _collapseState, in the render's
+    // key format. Unlike _expandSection it does NOT force every sibling group
+    // open. That matters because a later _renderResults() (the background FC
+    // reload / stale-refresh re-poll) rebuilds the DOM from _collapseState: with
+    // the full reveal PATH persisted, the row stays open; and because we left
+    // siblings as the user had them, nothing shifts under the scroll. Fixes
+    // "it goes there then 5s later collapses" and "scrolled to the bottom of the
+    // section" (siblings were force-opened, then snapped shut, stranding the
+    // scroll). Idempotent + safe to call every reveal tick (persist writes only
+    // on a false->true flip).
+    _expandRevealPath(section, target) {
+        if (!section) return;
+        const openEl = (el, bodySel) => {
+            if (!el) return;
+            el.classList.add('open');
+            const body = el.querySelector(bodySel);
+            if (body && body.style.display === 'none') body.style.display = '';
+        };
+        const persist = (key) => { if (key && !this._isExpanded(key)) this._setExpanded(key, true); };
+        // Section root carries the RAW section id (e.g. "chests"); its key is
+        // `section:<raw>`. Sub-group elements carry data-section = sectionKey
+        // (e.g. "section:chests"), so their keys embed that already.
+        openEl(section, ':scope > .stats-report-section-body');
+        const rawSectionId = section.getAttribute('data-section');
+        if (rawSectionId) persist(`section:${rawSectionId}`);
+        let node = target;
+        while (node && node !== section) {
+            if (node.classList && (node.classList.contains('stats-report-cat-group')
+                || node.classList.contains('stats-report-skill-group'))) {
+                openEl(node, ':scope > .stats-report-cat-body, :scope > .stats-report-skill-body');
+                const sid = node.getAttribute('data-section');
+                const cg = node.getAttribute('data-cat-group');
+                const sk = node.getAttribute('data-skill-group');
+                const ch = node.getAttribute('data-chest-group');
+                if (sid != null && cg != null) persist(`category:${sid}:${cg}`);
+                else if (sid != null && sk != null) persist(`skill:${sid}:${sk}`);
+                else if (sid != null && ch != null) persist(`chest:${sid}:${ch}`);
+            }
+            node = node.parentElement;
+        }
     }
 
     // After a scoped single-item / single-chest run, expand that result section
@@ -4713,10 +5250,22 @@ export class StatsReportPage {
 
         let categories = Array.from(this._selectedCategories).filter(
             (key) => isCategoryVisible(CATEGORIES.find((c) => c.key === key) || {}));
-        const fastestCraftCategories = Array.from(this._selectedFastestCraftCategories);
-        if (this._fastestCraftCategoriesLoaded && fastestCraftCategories.length === 0) {
+        let fastestCraftCategories = Array.from(this._selectedFastestCraftCategories);
+        // Job Board "Find & rerun": solve EVERY craftable, not just the FC
+        // sub-filter the user has checked. An empty list means "all craftables"
+        // to the solver, so the board's recipes (not only toolboxes) get queued.
+        const _allFastestCraft = !!(runOpts && runOpts.allFastestCraft);
+        if (_allFastestCraft) {
+            fastestCraftCategories = [];
+        } else if (this._fastestCraftCategoriesLoaded && fastestCraftCategories.length === 0) {
             // Nothing selected in the sub-filter; an empty list would mean "all".
             categories = categories.filter((key) => key !== 'fastest_craft');
+        }
+        // XP per Recipe rides in the main run (a phase after Steps per Recipe,
+        // on the same worker pool). With no artisan skill picked it has nothing
+        // to solve, so drop it.
+        if (categories.includes('xp_per_recipe') && this._skillsFor('xp_per_recipe').size === 0) {
+            categories = categories.filter((key) => key !== 'xp_per_recipe');
         }
         const kinds = Array.from(this._selectedKinds);
         // 2026-10-27 (jwbail): "Find Best Source" single-item scope. When the
@@ -4873,6 +5422,10 @@ export class StatsReportPage {
                 target_item_slugs: targetItemSlugs,
                 target_item_groups: targetItemGroups,
                 fastest_craft_categories: fastestCraftCategories,
+                // Job-board "Find & rerun steps for you" scopes the FC solve to
+                // the board's own goal craft refs (null = every craftable).
+                fastest_craft_refs: (runOpts && Array.isArray(runOpts.fastestCraftRefs) && runOpts.fastestCraftRefs.length)
+                    ? runOpts.fastestCraftRefs : null,
                 chests: chests,
                 skills_by_category: skillsByCategory,
                 chests_by_category: chestsByCategory,
@@ -4903,6 +5456,8 @@ export class StatsReportPage {
                 && Array.isArray(categories) && categories.includes('fastest_craft'));
             this._totalJobs = result.total_jobs || 0;
             this._completedJobs = 0;
+            this._peakLocalDone = 0;
+            this._peakLocalTotal = 0;
             this._startedAt = new Date().toISOString();
             this._pollFailures = 0;
             this._lastProgressAt = Date.now();
@@ -4965,7 +5520,11 @@ export class StatsReportPage {
             }
 
             this._runId = status.run_id;
-            this._totalJobs = status.total_jobs || 0;
+            // A local run owns the total via statsReportLocalProgress (it adds
+            // the FC cells the server never counts). Don't overwrite it with the
+            // server's FC-blind total_jobs — that's the 58-vs-64 mismatch. Same
+            // gate as the main poll loop.
+            if (!this._localRunActive) this._totalJobs = status.total_jobs || 0;
             this._completedJobs = status.completed_jobs || 0;
             this._startedAt = status.started_at;
 
@@ -5015,6 +5574,7 @@ export class StatsReportPage {
                     }
                 }
                 this._loadFastestCraftResults(status.categories);
+                try { this._xpLoadResults(); } catch (_) { /* non-fatal */ }
                 // Surface the stale banner if the server flagged staleness
                 // and the user hasn't dismissed it for this run.
                 if (status.is_stale && !this._staleDismissed &&
@@ -5194,6 +5754,15 @@ export class StatsReportPage {
             // Update progress bar
             this._updateProgressBar();
 
+            // XP per Recipe rows land as each craft is solved; pull them in
+            // while the run is going (every 5s), same as Steps per Recipe.
+            if (this._isPageOpen && !status.is_complete
+                && Array.isArray(status.categories) && status.categories.includes('xp_per_recipe')
+                && (Date.now() - (this._xpLiveLoadAt || 0)) >= 5000) {
+                this._xpLiveLoadAt = Date.now();
+                try { this._xpLoadResults(); } catch (_) { /* non-fatal */ }
+            }
+
             // Update results incrementally — but only fetch the heavy results
             // payload + rebuild the results DOM (which recreates every gear/item
             // <img>) when new scopes have actually completed, throttled to at
@@ -5252,8 +5821,14 @@ export class StatsReportPage {
                 console.warn('[StatsReportPage] No progress in', STALL_TIMEOUT_MS, 'ms — possible stall (UI message suppressed)');
             }
 
-            // Check completion
-            if (status.is_complete) {
+            // Check completion. For a LOCAL run the server marks the run
+            // complete when its regular jobs finish (e.g. 32/32), but the
+            // browser's FC craft phase is STILL running (32/58). Don't finalize
+            // (summary + stop polling + terminate workers) until the local run
+            // itself settles — statsReportLocalRunFinished clears
+            // _localRunActive after the FC phase, and the next poll finalizes
+            // at the true 58/58. Server runs have _localRunActive=false always.
+            if (status.is_complete && !this._localRunActive) {
                 this._isRunning = false;
                 this._localRunActive = false;
                 this._finishingSince = null;
@@ -5285,6 +5860,7 @@ export class StatsReportPage {
                     this._updateNavIconState('idle');
                     if (!holdForFc) this._showRunSummary();
                     this._loadFastestCraftResults(status.categories);
+                    try { this._xpLoadResults(); } catch (_) { /* non-fatal */ }
                     // Show stale banner if needed
                     if (status.is_stale && !this._staleDismissed &&
                         !localStorage.getItem(`stats_report_stale_dismissed_${this._runId}`)) {
@@ -5341,8 +5917,11 @@ export class StatsReportPage {
             // total in a correct run, so clamp the denominator up to completed:
             // fixes "26/0" -> "26/26" and never regresses server runs (where
             // total >= completed already).
-            const completed = this._completedJobs || 0;
-            const total = Math.max(this._totalJobs || 0, completed);
+            // A local run reached a higher peak (chests + FC cells) than the
+            // completion poll's chest-blind server counts; honor the peak so
+            // the summary matches the "X/35" the bar showed, not "24/24".
+            const completed = Math.max(this._completedJobs || 0, this._peakLocalDone || 0);
+            const total = Math.max(this._totalJobs || 0, completed, this._peakLocalTotal || 0);
             let elapsedMs = 0;
             if (this._startedAt) {
                 const start = new Date(this._startedAt).getTime();
@@ -5363,6 +5942,15 @@ export class StatsReportPage {
     }
 
     _updateProgressBar() {
+        // A single-craft Find owns the card: indeterminate (no N/M). Keep the
+        // "Solving…" label + its OWN elapsed and skip the run-count math, which
+        // would otherwise flip the label to "Starting…"/counts and fold in a
+        // background run's progress + elapsed.
+        if (this._fcSolveStartedAt) {
+            try { this._$el.find('#stats-report-progress-label').text('Solving…'); } catch (_) { /* non-fatal */ }
+            this._updateElapsedDisplay();
+            return;
+        }
         // Fold Fastest Craft's live progress (from /api/fastest-craft/run-status,
         // tracked in _fastestCraftRunning) into the bar. On a LOCAL (Pyodide)
         // run with only Fastest Craft selected there are 0 regular jobs, so the
@@ -5424,8 +6012,11 @@ export class StatsReportPage {
     }
 
     _updateElapsedDisplay() {
-        if (!this._startedAt) return;
-        const elapsed = Math.floor((Date.now() - new Date(this._startedAt).getTime()) / 1000);
+        // A solve-one Find owns the baseline while in flight, so its elapsed is
+        // immune to _startedAt churn from _loadInitialStatus / _pollProgress.
+        const base = this._fcSolveStartedAt || this._startedAt;
+        if (!base) return;
+        const elapsed = Math.floor((Date.now() - new Date(base).getTime()) / 1000);
         const elapsedStr = elapsed < 60 ? `${elapsed}s` : `${Math.floor(elapsed / 60)}m ${elapsed % 60}s`;
         this._$el.find('#stats-report-elapsed').text(`${elapsedStr} elapsed`);
 
@@ -5524,6 +6115,11 @@ export class StatsReportPage {
     // ========================================================================
 
     _renderResults() {
+        if (this._pendingReveal || this._pendingFcReveal) {
+            const _since = this._revealStartTs ? (Date.now() - this._revealStartTs) : -1;
+            console.log('[reveal] _renderResults during pending reveal (pendingReveal=' + !!this._pendingReveal
+                + ' pendingFc=' + !!this._pendingFcReveal + ' +' + _since + 'ms) — rebuilds DOM from _collapseState');
+        }
         const $body = this._$el.find('#stats-report-results-body');
         if (!$body.length) return;
 
@@ -5538,7 +6134,8 @@ export class StatsReportPage {
         }
 
         const hasResults = Object.values(this._results).some(arr => arr.length > 0)
-            || this._fastestCraftItems.length > 0;
+            || this._fastestCraftItems.length > 0
+            || this._xpHasItems() || this._xpTaskRunning();
         if (!hasResults) {
             // No results to render — clear the previously-rendered body and
             // hide the wrapper so the user sees an empty UI after Reset.
@@ -5577,7 +6174,10 @@ export class StatsReportPage {
                         + `Couldn't render this section (${(e && e.message) || 'error'}). The data is saved; this is a display bug.</div></div>`;
                 }
             })
-            .join('') + this._renderFastestCraftSection();
+            .join('') + this._renderFastestCraftSection() + this._xpRenderSectionSafe();
+        const act = document.activeElement;
+        const focusId = (act && act.tagName === 'INPUT' && act.id && $body[0].contains(act)) ? act.id : '';
+        const focusSel = focusId ? [act.selectionStart || 0, act.selectionEnd || 0] : null;
         $body.html(html);
 
         // Phase 4 (Item Upgrades Tracker): inject "Add all to upgrades tracker"
@@ -5598,6 +6198,15 @@ export class StatsReportPage {
         // survives poll / stale-refresh re-renders instead of resetting.
         try { this._applyTargetItemsSearch(); } catch (_) { /* non-fatal */ }
         try { this._applyFastestCraftSearch(); } catch (_) { /* non-fatal */ }
+        try { if (typeof this._xpApplySearch === 'function') this._xpApplySearch(); } catch (_) { /* non-fatal */ }
+        // The body was rebuilt: put focus + caret back in the search box the
+        // user was typing in, so a live poll re-render doesn't cut them off.
+        if (focusId) {
+            const inp = $body[0].querySelector('#' + focusId);
+            if (inp) {
+                try { inp.focus({ preventScroll: true }); inp.setSelectionRange(focusSel[0], focusSel[1]); } catch (_) { /* non-fatal */ }
+            }
+        }
 
         // Wire (i) info icons (Secondary popover etc.). wireInfoIcons() is
         // idempotent — skips icons already wired — so calling it on every
@@ -5871,9 +6480,9 @@ export class StatsReportPage {
             clearTimeout(this._fastestCraftPollTimer);
             this._fastestCraftPollTimer = null;
         }
-        const included = Array.isArray(cats) && cats.includes('fastest_craft')
-            && !!window._featureFlags?.fastest_craft_goals;
-        if (!included) {
+        const featureOn = !!window._featureFlags?.fastest_craft_goals;
+        const inThisRun = Array.isArray(cats) && cats.includes('fastest_craft');
+        if (!featureOn) {
             const releasedHold = !!this._fcHoldActive;
             this._fcHoldActive = false;
             const hadItems = this._fastestCraftItems.length > 0;
@@ -5884,6 +6493,12 @@ export class StatsReportPage {
             if (hadItems || releasedHold) this._renderResults();
             return;
         }
+        // Feature ON: ALWAYS load stored Steps-per-Recipe rows, even when THIS
+        // run didn't include fastest_craft. FC results persist across runs (they
+        // are not re-solved every run like the other categories), so a later run
+        // of other goals must NOT blank the section. Only release the render hold
+        // when this run skipped FC.
+        if (!inThisRun) this._fcHoldActive = false;
         try {
             const resp = await fetch('/api/fastest-craft/results').then(r => (r.ok ? r.json() : null));
             const items = (resp && resp.count > 0 && resp.items) ? Object.values(resp.items) : [];
@@ -6227,6 +6842,43 @@ export class StatsReportPage {
             + ` drop-shadow(0 1px 0 ${c}) drop-shadow(0 -1px 0 ${c})`;
     }
 
+    /** 4-direction outline in an item's BASE RARITY color (from the catalog).
+     *  Used for a preview ROOT that cannot be fine (gear/tools like the log
+     *  splitter / miner's magnet): its border should read the item's rarity
+     *  (e.g. rare), NOT the craft-quality tier. null when rarity is unknown
+     *  (catalog not loaded) so the caller falls back to the quality color. */
+    /** True when the node's item has a Fine variant (materials/consumables that
+     *  can be fine). Gear/tools have none, so they border by rarity, never fine.
+     *  Reads the catalog's has_fine_material flag; unknown item => treat as
+     *  can't-be-fine so it falls back to a rarity border. */
+    _fcNodeCanBeFine(node) {
+        try {
+            const items = (window.api && window.api._catalogCache
+                && window.api._catalogCache.items) || [];
+            const ref = node && node.item_ref;
+            const nm = (node && node.name || '').toLowerCase();
+            const fi = items.find(it => (ref && (it.id === ref || it.uuid === ref))
+                || (nm && it.name && it.name.toLowerCase() === nm));
+            return !!(fi && (fi.has_fine_material || fi.has_fine));
+        } catch (_) { return false; }
+    }
+
+    _fcRootRarityOutline(node) {
+        try {
+            const items = (window.api && window.api._catalogCache
+                && window.api._catalogCache.items) || [];
+            const ref = node && node.item_ref;
+            const nm = (node && node.name || '').toLowerCase();
+            const fi = items.find(it => (ref && (it.id === ref || it.uuid === ref))
+                || (nm && it.name && it.name.toLowerCase() === nm));
+            const rarity = (fi && fi.rarity) ? String(fi.rarity).toLowerCase() : null;
+            if (!rarity) return null;
+            const c = `var(--rarity-${rarity}-border)`;
+            return `drop-shadow(1px 0 0 ${c}) drop-shadow(-1px 0 0 ${c})`
+                + ` drop-shadow(0 1px 0 ${c}) drop-shadow(0 -1px 0 ${c})`;
+        } catch (_) { return null; }
+    }
+
     /** Normal/Fine input-variant dropdown for an FC Material/Consumable row —
      *  same crafting-tree selector markup/animation as the quality dropdown. */
     _fcVariantSelectorHtml(ref, current) {
@@ -6293,7 +6945,7 @@ export class StatsReportPage {
     _fcCloseOtherPanels($keep) {
         if (!this._$el || !this._$el.find) return;
         const keepEl = ($keep && $keep[0]) || null;
-        this._$el.find('.sr-fc-qpanel:visible, .sr-fc-vpanel:visible').each((_i, el) => {
+        this._$el.find('.sr-fc-qpanel:visible, .sr-fc-vpanel:visible, .sr-fc-rpanel:visible').each((_i, el) => {
             if (el === keepEl) return;
             $(el).slideUp(120).closest('.target-selector')
                 .find('.expand-arrow').removeClass('expanded');
@@ -6320,12 +6972,49 @@ export class StatsReportPage {
         const items = availQ.map(qq =>
             `<div class="target-item quality-item" data-value="${escapeHtml(qq)}" style="background:${FC_QUALITY_BG[qq] || ''};"><span>${escapeHtml(qq)}</span></div>`
         ).join('');
-        return `<div class="target-selector sr-fc-qsel" data-item-ref="${ref}" style="margin:0;display:inline-block;vertical-align:middle;width:150px">
+        return `<div class="target-selector sr-fc-qsel" data-item-ref="${ref}" style="margin:0;display:inline-block;vertical-align:middle;width:auto;min-width:104px;max-width:150px">
             <div class="target-dropdown-button" style="${btnStyle}width:100%;box-sizing:border-box">
                 <div class="target-dropdown-value"><span>${escapeHtml(current)}</span></div>
                 <button class="target-dropdown-toggle" type="button"><span class="expand-arrow">▼</span></button>
             </div>
             <div class="target-dropdown sr-fc-qpanel" data-item-ref="${ref}" style="display:none;">${items}</div>
+        </div>`;
+    }
+
+    /** Stylized route dropdown (same widget as the quality selector) for an
+     *  item made by 2+ routes — each producing recipe AND each gather route
+     *  (e.g. Ectoplasm via Smelt/Cook/Cut/Weave + Ghost tag). Sorted cheapest
+     *  first, each row shows its steps/craft. The button shows the selected
+     *  route's skill and a red "!" when any route is stale (a losing skill got
+     *  new gear — reoptimize to refresh). Returns '' for single-route items. */
+    _fcRouteSelectorHtml(ref, variant, quality, it) {
+        const rmap = ((it.routes || {})[variant || 'normal']) || {};
+        const routes = rmap[quality] || [];
+        if (!routes || routes.length < 2) return '';
+        const cap = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : s);
+        const sel = routes.find(r => r.is_selected) || routes[0];
+        const anyStale = routes.some(r => r.is_stale);
+        const btnLabel = cap(sel.skill) || sel.source_id || sel.route_key;
+        const staleDot = anyStale
+            ? `<span title="New gear for one of these skills — reoptimize to refresh the routes" style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#e53935;color:#fff;font-size:0.68em;font-weight:700;margin-left:4px">!</span>`
+            : '';
+        const items = routes.map(r => {
+            const stale = r.is_stale
+                ? `<span style="color:#e53935;font-weight:700;margin-left:4px" title="Reoptimize to refresh this route">!</span>` : '';
+            const chk = r.is_selected ? '✓ ' : '';
+            const steps = (r.steps_per_craft != null) ? formatFixed(r.steps_per_craft, 1) : '—';
+            return `<div class="target-item fc-route-item${r.is_selected ? ' selected' : ''}" data-value="${escapeHtml(r.route_key)}" title="${escapeHtml(r.label || '')}">
+                <span style="display:flex;justify-content:space-between;gap:8px;width:100%;align-items:center">
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${chk}${escapeHtml(cap(r.skill) || r.source_id || r.route_key)}${stale}</span>
+                    <span style="opacity:0.8;font-size:0.85em;flex:0 0 auto">${steps}</span>
+                </span></div>`;
+        }).join('');
+        return `<div class="target-selector sr-fc-route" data-item-ref="${ref}" data-variant="${escapeHtml(variant || 'normal')}" data-quality="${escapeHtml(quality)}" style="margin:0;display:inline-block;vertical-align:middle;width:auto;min-width:120px;max-width:190px">
+            <div class="target-dropdown-button" style="width:100%;box-sizing:border-box">
+                <div class="target-dropdown-value"><span>${escapeHtml(btnLabel)}${staleDot}</span></div>
+                <button class="target-dropdown-toggle" type="button"><span class="expand-arrow">▼</span></button>
+            </div>
+            <div class="target-dropdown sr-fc-rpanel" data-item-ref="${ref}" style="display:none;">${items}</div>
         </div>`;
     }
 
@@ -6437,20 +7126,19 @@ export class StatsReportPage {
                     <label class="sr-fc-owned" title="Deduct materials you already own (your current stock). Does NOT change the optimized gear/route, just the step math." style="display:flex;align-items:center;gap:6px;font-size:0.82em;color:var(--text-muted,#9aa);cursor:pointer;user-select:none">
                         <input type="checkbox" class="sr-fc-owned-cb" data-item-ref="${ref}"${ownedChecked ? ' checked' : ''} style="margin:0;cursor:pointer">                        <span>with owned materials</span>
                     </label>${infoIcon}</div>`;
-        const staleBadge = it.stale
-            ? `<span title="Inputs changed since this was computed — re-run Optimize to refresh" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#e53935;color:#fff;font-size:0.72em;font-weight:700;margin-left:6px">!</span>`
-            : '';
+        // No per-row (!) on the report. FC staleness shows only on the "what to
+        // optimize" pills, never on the steps-per-recipe rows themselves.
         return `
             <div class="stats-report-result-row" data-item-ref="${ref}" data-item-name="${nameAttr}"
                  data-fc-icon="${escapeHtml(icon || '')}"
                  style="border-left:6px solid ${color};isolation:auto">
-                <div class="stats-report-row-top" style="display:flex;align-items:center;gap:10px">
+                <div class="stats-report-row-top" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                     ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="50" height="50" class="stats-report-activity-icon" style="flex-shrink:0;image-rendering:pixelated;filter:${iconOutline}" onerror="this.style.visibility='hidden'">` : ''}
-                    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left">
-                        <span class="stats-report-activity-name" style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}${staleBadge}</span>
+                    <div style="flex:1 1 140px;min-width:130px;display:flex;flex-direction:column;gap:2px;text-align:left">
+                        <span class="stats-report-activity-name" style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</span>
                         ${fineNote}
                     </div>
-                    <span style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">${qSel} ${vSel} ${this._fcRowResetBtn(ref)}</span>
+                    <span style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">${qSel} ${vSel} ${this._fcRouteSelectorHtml(ref, variant, q, it)} ${this._fcRowResetBtn(ref)}</span>
                 </div>
                 ${ownedRow}
                 <div class="stats-report-metric-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -6519,9 +7207,15 @@ export class StatsReportPage {
         // (the banked winner) — even when the box is unchecked — because that
         // is the variant the craft actually wants (owning fine mats makes fine
         // win). User C3: the (i) should match the after-checked headline.
+        // Match the row's DISPLAYED variant exactly: a Material/Consumable row
+        // with a Normal/Fine selector uses its explicit pick; an Item (gear/
+        // tool) row follows _fcFineWins — the SAME decision that drives the
+        // "Using fine materials" subtitle + the row's steps. (Was
+        // _fcCheckedWinnerVariant, which could disagree with the subtitle and
+        // show NORMAL material names under a "Using fine materials" craft.)
         const v = this._fcHasVariantSelector(it)
             ? this._fcRowVariantFor(it, q)
-            : this._fcCheckedWinnerVariant(it, q);
+            : (this._fcFineWins(it, q) ? 'fine' : 'normal');
         const at = (vv, qq) => (mut[vv] && mut[vv][qq]) || null;
         if (at(v, q)) return at(v, q);
         if (at(v, 'Normal')) return at(v, 'Normal');
@@ -6567,7 +7261,7 @@ export class StatsReportPage {
     /** Recursive HTML for the inline Preview mini-tree (Task 5.7): each node is
      *  icon + name + ×qty + steps/item, children indented beneath. V1 is a clean
      *  nested/indented layout; the fancy forking layout is a fast-follow. */
-    _fcPreviewTreeHtml(node, depth, fine, quality, rootFine, rootRef, variant) {
+    _fcPreviewTreeHtml(node, depth, fine, quality, rootFine, rootRef, variant, rootCanFine) {
         if (!node) return '';
         depth = depth || 0;
         const pad = 10 + depth * 20;
@@ -6577,10 +7271,21 @@ export class StatsReportPage {
         // using fine INPUTS is not itself fine, so it keeps its quality color —
         // quality is a property of that output, not its materials. Fine-material
         // inputs BELOW any root get the fine-color outline.
-        const outline = (depth === 0)
-            ? (rootFine ? this._fcIconOutline('Normal', 'fine')
-                        : this._fcIconOutline(quality || 'Normal', 'normal'))
-            : (fine ? this._fcIconOutline('Normal', 'fine') : '');
+        // Border: an item that CANNOT be fine (gear/tools — no fine variant,
+        // e.g. Log splitter / Miner's magnet / Hydrilium log splitter) ALWAYS
+        // borders by its base RARITY — at any depth, quality, or fine setting.
+        // A fine-capable material borders fine when this tree is fine (the root
+        // via rootFine), else quality tier at the root / nothing on a leaf.
+        let outline;
+        if (!this._fcNodeCanBeFine(node)) {
+            outline = this._fcRootRarityOutline(node)
+                || (depth === 0 ? this._fcIconOutline(quality || 'Normal', 'normal') : '');
+        } else if (depth === 0) {
+            outline = rootFine ? this._fcIconOutline('Normal', 'fine')
+                               : this._fcIconOutline(quality || 'Normal', 'normal');
+        } else {
+            outline = fine ? this._fcIconOutline('Normal', 'fine') : '';
+        }
         const icon = node.icon
             ? `<img src="${escapeHtml(node.icon)}" width="32" height="32" style="image-rendering:pixelated;vertical-align:middle;flex:0 0 auto;margin:0${outline ? `;filter:${outline}` : ''}" onerror="this.style.display='none'">`
             : '';
@@ -6917,31 +7622,80 @@ export class StatsReportPage {
         }
     }
 
-    /** Row-level name filter for the Steps-per-Recipe section (mirrors target items). */
+    /** Row-level name filter for the Steps-per-Recipe section (mirrors target items).
+     *  While a query is active, matching groups are TRANSIENTLY expanded so the
+     *  matched rows are visible even if the user had them collapsed — WITHOUT
+     *  touching the stored _collapseState. Clearing the query restores the
+     *  stored expand/collapse layout exactly. */
     _applyFastestCraftSearch() {
         const $el = this._$el;
         if (!$el) return;
-        const $section = $el.find('.stats-report-section[data-section="fastest_craft"]');
-        if (!$section.length) return;
+        const sectionEl = $el.find('.stats-report-section[data-section="fastest_craft"]')[0];
+        if (!sectionEl) return;
         const query = (this._fcSearchQuery || '').trim().toLowerCase();
         if (!query) {
-            $section.find('.stats-report-result-row, .stats-report-skill-group, .stats-report-cat-group')
-                .each((_i, el) => { el.style.display = ''; });
+            // Show everything, then put the stored layout back (the transient
+            // search-expand never persisted, so re-read _isExpanded per group).
+            sectionEl.querySelectorAll('.stats-report-result-row, .stats-report-skill-group, .stats-report-cat-group')
+                .forEach((el) => { el.style.display = ''; });
+            this._restoreFcCollapseLayout(sectionEl);
             return;
         }
-        $section.find('.stats-report-result-row').each((_i, row) => {
+        sectionEl.querySelectorAll('.stats-report-result-row').forEach((row) => {
             const nm = (row.dataset.itemName || '').toLowerCase();
             row.style.display = nm.includes(query) ? '' : 'none';
         });
-        $section.find('.stats-report-skill-group').each((_i, sg) => {
+        sectionEl.querySelectorAll('.stats-report-skill-group').forEach((sg) => {
             const anyRow = Array.from(sg.querySelectorAll('.stats-report-result-row'))
                 .some(r => r.style.display !== 'none');
             sg.style.display = anyRow ? '' : 'none';
+            if (anyRow) this._searchForceOpen(sg, '.stats-report-skill-body');
         });
-        $section.find('.stats-report-cat-group').each((_i, cg) => {
+        sectionEl.querySelectorAll('.stats-report-cat-group').forEach((cg) => {
             const anySg = Array.from(cg.querySelectorAll('.stats-report-skill-group'))
                 .some(s => s.style.display !== 'none');
             cg.style.display = anySg ? '' : 'none';
+            if (anySg) this._searchForceOpen(cg, '.stats-report-cat-body');
+        });
+        // Section itself must be open for any match to show.
+        this._searchForceOpen(sectionEl, '.stats-report-section-body');
+    }
+
+    /** Visually open a group (add .open, clear its body's inline display:none)
+     *  WITHOUT persisting — used for the transient search expand. */
+    _searchForceOpen(groupEl, ...bodySels) {
+        if (!groupEl) return;
+        groupEl.classList.add('open');
+        bodySels.forEach((sel) => {
+            const b = groupEl.querySelector(':scope > ' + sel);
+            if (b && b.style.display === 'none') b.style.display = '';
+        });
+    }
+
+    /** Re-apply the STORED expand/collapse layout to the Steps-per-Recipe section
+     *  (after a search filter clears). Pure DOM; reads _isExpanded only — never
+     *  writes — so the user's real layout returns intact. FC sub-groups carry
+     *  data-section="fastest_craft" (raw), so keys are category|skill:fastest_craft:X. */
+    _restoreFcCollapseLayout(sectionEl) {
+        if (!sectionEl) return;
+        const setOpen = (el, open, bodySel) => {
+            el.classList.toggle('open', open);
+            const b = el.querySelector(':scope > ' + bodySel);
+            if (b) b.style.display = open ? '' : 'none';
+        };
+        const sid = sectionEl.getAttribute('data-section');   // "fastest_craft"
+        setOpen(sectionEl, this._isExpanded(`section:${sid}`), '.stats-report-section-body');
+        sectionEl.querySelectorAll('.stats-report-cat-group').forEach((cg) => {
+            const ds = cg.getAttribute('data-section');
+            const cgName = cg.getAttribute('data-cat-group');
+            setOpen(cg, this._isExpanded(`category:${ds}:${cgName}`), '.stats-report-cat-body');
+        });
+        sectionEl.querySelectorAll('.stats-report-skill-group').forEach((sg) => {
+            const ds = sg.getAttribute('data-section');
+            const g = sg.getAttribute('data-skill-group');
+            const ch = sg.getAttribute('data-chest-group');
+            const key = g != null ? `skill:${ds}:${g}` : `chest:${ds}:${ch}`;
+            setOpen(sg, this._isExpanded(key), '.stats-report-skill-body');
         });
     }
 
@@ -7519,6 +8273,13 @@ export class StatsReportPage {
         // icons"). itemRef is already the base ref (classify keeps it).
         const iconName = isFine ? itemName.replace(/\s*\(Fine\)\s*$/i, '') : itemName;
         const itemIcon = resolveItemIcon({ itemRef, itemName: iconName });
+        // Materials-folder fallback: a material item (e.g. Ectoplasm) whose ref
+        // carries no/other type resolves to the equipment path and 404s, so the
+        // onerror hid its icon. Retry the materials path once before hiding.
+        const matFallback = `/assets/icons/items/materials/${iconName.toLowerCase().replace(/ /g, '_')}.svg`;
+        const onErr = (itemIcon && itemIcon !== matFallback)
+            ? `if(!this.dataset.fb){this.dataset.fb=1;this.src='${matFallback}'}else{this.style.display='none'}`
+            : `this.style.display='none'`;
         const fineFilter = isFine
             ? 'filter:drop-shadow(1px 0 0 var(--fine-color)) drop-shadow(-1px 0 0 var(--fine-color)) drop-shadow(0 1px 0 var(--fine-color)) drop-shadow(0 -1px 0 var(--fine-color)) !important;'
             : '';
@@ -7529,7 +8290,7 @@ export class StatsReportPage {
         const key = `skill:${sectionKey}:${sgId}`;
         const expanded = this._isExpanded(key);
         const iconHtml = itemIcon
-            ? `<img src="${itemIcon}" alt="${itemName}" width="28" height="28" style="${fineFilter}" onerror="this.style.display='none'">`
+            ? `<img src="${itemIcon}" alt="${itemName}" width="28" height="28" style="${fineFilter}" onerror="${onErr}">`
             : '';
         const _itemKeywords = Array.isArray(mj.item_keywords)
             ? mj.item_keywords.join(' ')
@@ -7568,7 +8329,7 @@ export class StatsReportPage {
         const root = ($body && $body[0]) ? $body[0] : (this._$el && this._$el[0]);
         if (!root) return;
         root.querySelectorAll('.stats-report-skill-group[data-ti-icon]').forEach((el) => {
-            this._sampleDominantIconColor(el.getAttribute('data-ti-icon'), (color) => {
+            this._resolveItemBarColor(el.getAttribute('data-item-name'), el.getAttribute('data-ti-icon'), (color) => {
                 el.style.setProperty('--chip-color', color);
                 el.style.setProperty('--glow-color', color);
             });
@@ -7584,11 +8345,50 @@ export class StatsReportPage {
         const root = ($body && $body[0]) ? $body[0] : (this._$el && this._$el[0]);
         if (!root) return;
         root.querySelectorAll('.stats-report-result-row[data-fc-icon]').forEach((el) => {
-            this._sampleDominantIconColor(el.getAttribute('data-fc-icon'), (color) => {
+            this._resolveItemBarColor(el.getAttribute('data-item-name'), el.getAttribute('data-fc-icon'), (color) => {
                 el.style.borderLeftColor = color;
                 el.style.setProperty('--glow-color', color);
             });
         });
+    }
+
+    /**
+     * Pick the left-bar color for an item, then invoke cb(color). Order:
+     *   1. Explicit per-item hex (BAR_COLOR_OVERRIDES) — icons that sample wrong.
+     *   2. Rings -> sample the GEM's material icon (gold/silver prefix stripped);
+     *      fall back to the icon's top-right quadrant if the gem icon is missing.
+     *   3. Tools (pickaxe/hatchet/sickle/arrows) -> sample the metal BAR icon;
+     *      fall back to the icon's upper third.
+     *   4. Amulets -> sample the icon's middle band.
+     *   5. Everything else -> whole-icon dominant color (original behavior).
+     * Material/gem/bar icons are same-origin (/assets) so sampling them is CORS-safe.
+     */
+    _resolveItemBarColor(name, iconUrl, cb) {
+        const key = (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const base = key.replace(/\s*\(fine\)\s*$/, '');
+        const override = BAR_COLOR_OVERRIDES[key] || BAR_COLOR_OVERRIDES[base];
+        if (override) { cb(override); return; }
+        const matUrl = (slug) => `/assets/icons/items/materials/${slug.replace(/\s+/g, '_')}.svg`;
+
+        if (/\bring\b/.test(base)) {
+            const gem = base.replace(/\bring\b.*$/, '').replace(/^\s*(gold|silver)\s+/, '').trim();
+            const fallback = () => this._sampleDominantIconColor(iconUrl, cb, { region: 'topright' });
+            if (gem) this._sampleDominantIconColor(matUrl(gem), cb, { onFail: fallback });
+            else fallback();
+            return;
+        }
+        if (/\b(pickaxe|hatchet|sickle|arrows?)\b/.test(base)) {
+            const metal = base.replace(/\b(pickaxe|hatchet|sickle|arrows?)\b.*$/, '').trim();
+            const fallback = () => this._sampleDominantIconColor(iconUrl, cb, { region: 'top' });
+            if (metal) this._sampleDominantIconColor(matUrl(metal + '_bar'), cb, { onFail: fallback });
+            else fallback();
+            return;
+        }
+        if (/\bamulet\b/.test(base)) {
+            this._sampleDominantIconColor(iconUrl, cb, { region: 'middle' });
+            return;
+        }
+        this._sampleDominantIconColor(iconUrl, cb);
     }
 
     /**
@@ -7598,13 +8398,22 @@ export class StatsReportPage {
      * icons (/assets) so canvas isn't tainted. Best-effort — failures just
      * leave the caller's default. Shared by _applyTargetItemColors and
      * _applyFastestCraftRowColors.
+     *
+     * opts.region restricts the pixel scan to a sub-rectangle of the 24x24
+     * canvas ('top' = upper third, 'middle' = middle band, 'topright' = top-
+     * right quadrant). opts.onFail fires when the icon can't load or yields no
+     * vivid color (used to fall back from a material-icon sample to a region
+     * sample of the item's own icon).
      */
-    _sampleDominantIconColor(url, cb) {
-        if (!url) return;
+    _sampleDominantIconColor(url, cb, opts = {}) {
+        if (!url) { if (opts.onFail) opts.onFail(); return; }
+        const region = opts.region || '';
+        const cacheKey = region ? `${url}#${region}` : url;
         this._tiColorCache = this._tiColorCache || {};
-        if (this._tiColorCache[url]) { cb(this._tiColorCache[url]); return; }
+        if (this._tiColorCache[cacheKey]) { cb(this._tiColorCache[cacheKey]); return; }
         const img = new Image();
         img.crossOrigin = 'anonymous';
+        img.onerror = () => { if (opts.onFail) opts.onFail(); };
         img.onload = () => {
             try {
                 const c = document.createElement('canvas');
@@ -7612,9 +8421,16 @@ export class StatsReportPage {
                 const ctx = c.getContext('2d');
                 ctx.drawImage(img, 0, 0, w, h);
                 const d = ctx.getImageData(0, 0, w, h).data;
+                // Sub-rectangle for region sampling (inclusive-exclusive).
+                let x0 = 0, x1 = w, y0 = 0, y1 = h;
+                if (region === 'top') { y1 = Math.round(h / 3); }
+                else if (region === 'middle') { y0 = Math.round(h / 3); y1 = Math.round(2 * h / 3); }
+                else if (region === 'topright') { x0 = Math.round(w / 2); y1 = Math.round(h / 2); }
                 const counts = {};
                 let best = null, bestScore = 0;
                 for (let i = 0; i < d.length; i += 4) {
+                    const p = i >> 2, px = p % w, py = (p / w) | 0;
+                    if (px < x0 || px >= x1 || py < y0 || py >= y1) continue; // outside region
                     const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
                     if (a < 128) continue;                 // transparent
                     const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
@@ -7634,10 +8450,12 @@ export class StatsReportPage {
                 }
                 if (best) {
                     const color = `rgb(${best[0]},${best[1]},${best[2]})`;
-                    this._tiColorCache[url] = color;
+                    this._tiColorCache[cacheKey] = color;
                     cb(color);
+                } else if (opts.onFail) {
+                    opts.onFail();                         // no vivid pixel in region
                 }
-            } catch (_) { /* canvas/CORS — leave default */ }
+            } catch (_) { if (opts.onFail) opts.onFail(); /* canvas/CORS — leave default */ }
         };
         img.src = url;
     }
@@ -10151,7 +10969,9 @@ export class StatsReportPage {
             if (!status || !status.success) return;
             if (status.status === 'running') {
                 this._isRunning = true;
-                this._totalJobs = status.total_jobs || 0;
+                // Don't let the server's FC-blind total_jobs clobber a live
+                // local run's UI total (58 vs 64). Same gate as the poll loop.
+                if (!this._localRunActive) this._totalJobs = status.total_jobs || 0;
                 this._completedJobs = status.completed_jobs || 0;
                 this._runId = status.run_id || null;
                 this._startedAt = status.started_at || null;
@@ -10207,5 +11027,7 @@ export class StatsReportPage {
         }, 10000);
     }
 }
+
+installXpPerRecipe(StatsReportPage);
 
 export default StatsReportPage;

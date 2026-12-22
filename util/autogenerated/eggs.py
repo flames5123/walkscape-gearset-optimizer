@@ -5,6 +5,29 @@ DO NOT EDIT MANUALLY
 """
 
 EGGS = {
+    'lightning_bug_egg': {
+        'id': 'lightning_bug_egg',
+        'name': 'Lightning bug egg',
+        'desc': "A glowy looking egg from a lightning bug. It isn't bright enough to really light anything up, but you can see it in the dark pretty nicely.",
+        'keywords': [
+            'pet_egg',
+            'egg'
+        ],
+        'type': 'egg',
+        'quality': 'common',
+        'itemValue': {
+            'currency': 'money',
+            'value': {
+                'common': 100
+            }
+        },
+        'canBeFine': False,
+        'canBeSold': True,
+        'canBeBanked': True,
+        'canBeTraded': True,
+        'canBeDropped': True,
+        'icon': 'assets/icons/pets/lighting_bug/lighting_bug_egg_static.png'
+    },
     'living_flame_egg': {
         'id': 'living_flame_egg',
         'name': 'Living flame egg',

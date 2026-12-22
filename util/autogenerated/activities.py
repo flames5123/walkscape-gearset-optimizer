@@ -904,6 +904,7 @@ class Activity:
         ],
         secondary_drop_table=[
             DropEntry(item_name='Hunting chest', item_ref="Container.HUNTING_CHEST", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0.996, row_weight=10, table_weight=10),
+            DropEntry(item_name='Lightning bug egg', item_ref="Egg.LIGHTNING_BUG_EGG", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0.99826, row_weight=10, table_weight=10),
         ],
         base_steps=222,
         base_xp=99,
@@ -3310,6 +3311,7 @@ class Activity:
         ],
         secondary_drop_table=[
             DropEntry(item_name='Woodcutting chest', item_ref="Container.WOODCUTTING_CHEST", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0.996, row_weight=10, table_weight=10),
+            DropEntry(item_name='Lightning bug egg', item_ref="Egg.LIGHTNING_BUG_EGG", quantity=Quantity(min_qty=1, max_qty=1), no_drop_chance=0.99869, row_weight=10, table_weight=10),
         ],
         base_steps=150,
         base_xp=75,

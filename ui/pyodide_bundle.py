@@ -51,6 +51,7 @@ UI_FILES = (
     "ui/fastest_craft.py",  # client-side Steps per Recipe (Fastest Craft) orchestrator — run_fastest_craft(db=None, with_details=True) computes in the browser; persistence/banked/stale (the only DB-bound layer) is POSTed back to /api/fastest-craft/local-result for the server to apply.
     "ui/catalog.py",  # fastest_craft._classify_output -> consumable_skill_tabs, and taxonomy; needed by the client-side FC compute.
     "ui/fastest_craft_service_frontier.py",  # Phase 1 service-frontier (opt-in via global_settings['fc_service_frontier']); imported by the exact driver's recipe solve.
+    "ui/xp_per_recipe.py",  # client-side XP per Recipe unit solve (solve_xp_unit, db=None); persistence goes through /api/xp-per-recipe/local-result.
 )
 
 # Non-.py data files the optimizers read at RUNTIME (via open()). These live

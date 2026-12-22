@@ -26,7 +26,7 @@ import { getPetIconPath } from '../utils/pet-utils.js';
 import { wireInfoIcons } from '../info-popover.js';
 
 import { formatFixed } from '../utils/number-format.js';
-import { wikiDarkModeSuffix } from '../utils/wiki-link.js';
+import { wikiDarkModeSuffix, walkpediaLinkHtml } from '../utils/wiki-link.js';
 
 const SKILL_ICON_FALLBACK = {
     'traveling': '🧭',
@@ -2664,7 +2664,7 @@ class RecipeInfoSection extends Component {
                         ${arrowIcon}
                     </div>
                     <div class="recipe-info-content" style="display: ${this.isExpanded ? 'block' : 'none'};">
-                        <div class="info-wiki-link-wrapper"><a href="https://wiki.walkscape.app/wiki/${encodeURIComponent((this.recipe.output_item_name || this.recipe.name).replace(/ /g, '_'))}${wikiDarkModeSuffix()}#recipeSection" target="_blank" rel="noopener noreferrer" class="wiki-link info-wiki-link">Wiki</a>${window._featureFlags?.crafting_tree ? ` <button class="crafting-tree-btn" data-output-item="${this.recipe.output_item || ''}" title="Open Crafting Tree Calculator" style="display:inline-flex">🌳 Crafting Tree</button>` : ''}</div>
+                        <div class="info-wiki-link-wrapper"><a href="https://wiki.walkscape.app/wiki/${encodeURIComponent((this.recipe.output_item_name || this.recipe.name).replace(/ /g, '_'))}${wikiDarkModeSuffix()}#recipeSection" target="_blank" rel="noopener noreferrer" class="wiki-link info-wiki-link">Wiki</a>${walkpediaLinkHtml(this.recipe.name, { type: 'recipe' })}${window._featureFlags?.crafting_tree ? ` <button class="crafting-tree-btn" data-output-item="${this.recipe.output_item || ''}" title="Open Crafting Tree Calculator" style="display:inline-flex">🌳 Crafting Tree</button>` : ''}</div>
                         ${contentHtml}
                     </div>
                 </div>

@@ -1117,8 +1117,9 @@ def _item_value(item) -> int:
         return 0
 
 
-def _greedy_is_better(cand_metric: float, best_metric, cand_item, best_item, is_reverse: bool) -> bool:
-    """Strict better on metric; on exact ties, prefer higher item value.
+def _greedy_is_better(cand_metric: float, best_metric, cand_item, best_item, is_reverse: bool,
+                      cand_tiebreak=None, best_tiebreak=None) -> bool:
+    """Strict better on metric; on exact ties, prefer fewer float steps, then higher item value.
 
     Mirrors the ad-hoc comparison that used to live inline in the greedy
     pick loops. The new behavior: if two candidates produce the same
@@ -1127,6 +1128,13 @@ def _greedy_is_better(cand_metric: float, best_metric, cand_item, best_item, is_
     on surface routes with a diving-gear keyword gate" class of bug,
     but generalizes to any keyword-gated route where multiple items
     tie on active stats.
+
+    `cand_tiebreak`/`best_tiebreak` carry the float-precision effective steps
+    (lower is better). When supplied, a tie on the ceil'd integer primary is
+    broken by them BEFORE item value, so the higher-WE tool wins when work
+    efficiency has saturated the per-action ceil (bug a5a6578b: Greenwood
+    hacker tied Trekking poles at 292 integer steps even though trekking's
+    higher WE gives fewer real steps).
     """
     if best_metric is None:
         return True
@@ -1134,12 +1142,18 @@ def _greedy_is_better(cand_metric: float, best_metric, cand_item, best_item, is_
         if cand_metric > best_metric:
             return True
         if cand_metric == best_metric:
+            if (cand_tiebreak is not None and best_tiebreak is not None
+                    and cand_tiebreak != best_tiebreak):
+                return cand_tiebreak < best_tiebreak
             return _item_value(cand_item) > _item_value(best_item)
         return False
     # minimize
     if cand_metric < best_metric:
         return True
     if cand_metric == best_metric:
+        if (cand_tiebreak is not None and best_tiebreak is not None
+                and cand_tiebreak != best_tiebreak):
+            return cand_tiebreak < best_tiebreak
         return _item_value(cand_item) > _item_value(best_item)
     return False
 
@@ -1332,6 +1346,7 @@ def optimize_single_route(route, character, all_items, items_by_slot, gear_slots
 
         best_item = None
         best_score = None
+        best_tiebreak = None
 
         for item in items_by_slot.get(slot, []):
             if item is None:
@@ -1347,6 +1362,19 @@ def optimize_single_route(route, character, all_items, items_by_slot, gear_slots
                 metrics = score_function(test_gearset)
                 metric_value = metrics[primary_key]
 
+                # Float-precision effective steps for raw-steps primaries,
+                # used BOTH for the empty-slot gate and as the tie-breaker in
+                # the candidate comparison below. Matches the gate convention:
+                # tool slots net out secondary_bonus, gear/ring slots don't.
+                if primary_is_raw_steps:
+                    cand_steps_float = metrics.get('total_steps_float', metric_value)
+                    if is_tool_slot:
+                        cand_effective = cand_steps_float - metrics.get('secondary_bonus', 0.0)
+                    else:
+                        cand_effective = cand_steps_float
+                else:
+                    cand_effective = metrics.get(primary_key, metric_value)
+
                 # Boost items with needed keywords (prioritize meeting requirements)
                 has_needed_keyword = False
                 if hasattr(item, 'keywords') and needed_keywords:
@@ -1361,15 +1389,6 @@ def optimize_single_route(route, character, all_items, items_by_slot, gear_slots
                 #     bonus tiebreak on tool slots).
                 #   - Steps/Target Item primary: the composite metric directly.
                 if not has_needed_keyword and empty_effective is not None:
-                    if primary_is_raw_steps:
-                        cand_steps_float = metrics.get('total_steps_float', metric_value)
-                        if is_tool_slot:
-                            cand_secondary = metrics.get('secondary_bonus', 0.0)
-                            cand_effective = cand_steps_float - cand_secondary
-                        else:
-                            cand_effective = cand_steps_float
-                    else:
-                        cand_effective = metrics.get(primary_key, metric_value)
                     helps = cand_effective < empty_effective - 1e-9
                     if not helps:
                         continue
@@ -1381,9 +1400,16 @@ def optimize_single_route(route, character, all_items, items_by_slot, gear_slots
                     else:
                         metric_value /= 10000  # Strong boost for minimize
 
-                if _greedy_is_better(metric_value, best_score, item, best_item, primary_is_reverse):
+                # Break exact ties on the ceil'd integer primary by the
+                # float-precision effective steps, so the higher-WE item wins
+                # when WE has saturated the per-action ceil (bug a5a6578b).
+                cand_tb = cand_effective if primary_is_raw_steps else None
+                if _greedy_is_better(metric_value, best_score, item, best_item,
+                                     primary_is_reverse,
+                                     cand_tiebreak=cand_tb, best_tiebreak=best_tiebreak):
                     best_item = item
                     best_score = metric_value
+                    best_tiebreak = cand_tb
             except:
                 continue
 
@@ -3127,6 +3153,27 @@ def detect_unlocked_regions(character_config: dict) -> dict:
     }
 
 
+def max_wearable_tools(tools, cap) -> int:
+    """Most of `tools` that can be worn at once: at most `cap` (tool
+    slots) and no two sharing a tool keyword (validate_tool_keywords)."""
+    from itertools import combinations
+    from util.optimization_utils import validate_tool_keywords
+    tools = [t for t in tools if t is not None]
+    cap = max(0, min(int(cap or 0), len(tools)))
+    if len(tools) > 16:
+        # Too many to try every mix; greedy is a safe lower bound.
+        picked = []
+        for t in tools:
+            if len(picked) < cap and validate_tool_keywords(picked + [t]):
+                picked.append(t)
+        return len(picked)
+    for n in range(cap, 0, -1):
+        for combo in combinations(tools, n):
+            if validate_tool_keywords(list(combo)):
+                return n
+    return 0
+
+
 def detect_locked_locations(character_config: dict) -> set:
     """Return a set of location names that are locked for this character.
 
@@ -3194,6 +3241,10 @@ def detect_locked_locations(character_config: dict) -> set:
     adv_div_ring_qty = 0
     exp_div_ring_qty = 0
     seen_ring_uuids = set()
+    # Tools have several slots, so each different tool counts on its own.
+    light_tools = {}
+    adv_div_tools = {}
+    exp_div_tools = {}
 
     try:
         from util.autogenerated.export_names import get_item_from_export_name
@@ -3250,6 +3301,14 @@ def detect_locked_locations(character_config: dict) -> set:
                 if item_uuid in seen_uuids:
                     continue
                 seen_uuids.add(item_uuid)
+                if slot == 'tools':
+                    if is_light:
+                        light_tools[item_uuid] = item
+                    if is_exp_div:
+                        exp_div_tools[item_uuid] = item
+                    if is_adv_div:
+                        adv_div_tools[item_uuid] = item
+                    continue
                 if is_light:
                     light_source_slots.add(slot)
                 if is_exp_div:
@@ -3260,10 +3319,19 @@ def detect_locked_locations(character_config: dict) -> set:
     except Exception:
         pass
 
-    # Ring slot capacity is 2 (ring1 + ring2)
-    light_count = len(light_source_slots) + min(light_ring_qty, 2)
-    advanced_diving_count = len(advanced_diving_slots) + min(adv_div_ring_qty, 2)
-    expert_diving_count = len(expert_diving_slots) + min(exp_div_ring_qty, 2)
+    # Ring slot capacity is 2 (ring1 + ring2); tool capacity is the
+    # character's tool slot count.
+    try:
+        from util.walkscape_constants import character_level_from_steps, tool_slots_for_level
+        tool_cap = tool_slots_for_level(character_level_from_steps(int(character_config.get('steps') or 0)))
+    except Exception:
+        tool_cap = 3
+    light_count = (len(light_source_slots) + min(light_ring_qty, 2)
+                   + max_wearable_tools(light_tools.values(), tool_cap))
+    advanced_diving_count = (len(advanced_diving_slots) + min(adv_div_ring_qty, 2)
+                             + max_wearable_tools(adv_div_tools.values(), tool_cap))
+    expert_diving_count = (len(expert_diving_slots) + min(exp_div_ring_qty, 2)
+                           + max_wearable_tools(exp_div_tools.values(), tool_cap))
 
     # Collectible-gated locations
     if not has_northern_map:

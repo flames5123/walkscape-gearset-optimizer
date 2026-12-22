@@ -35,7 +35,7 @@ import CollapsibleSection from './collapsible.js';
 import store from '../state.js';
 import api from '../api.js';
 import { renderRequirementsRow } from '../utils/requirements.js';
-import { wikiDarkModeSuffix } from '../utils/wiki-link.js';
+import { wikiDarkModeSuffix, walkpediaLinkHtml } from '../utils/wiki-link.js';
 import { unhideAlt } from '../utils/unhide-item.js';
 import { tradingButtonsHTML } from '../trading-buttons.js';
 
@@ -458,6 +458,7 @@ class NonOwnedUpgradesSection extends CollapsibleSection {
         const actionsHtml = `
             <div class="alt-action-links">
                 <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link" onclick="event.stopPropagation()">Wiki</a>
+                ${fullItem && fullItem.is_generic ? '' : walkpediaLinkHtml(baseName, { crafted: fullItem ? fullItem.type === 'crafted_item' : undefined })}
                 <a href="#" class="wiki-link nou-sources-btn" data-row-key="${rowKey}" data-item-name="${this._escape(baseName)}" onclick="event.preventDefault();">Sources <span class="source-arrow">▼</span></a>
                 ${equipLinks}
                 ${unhideLink}

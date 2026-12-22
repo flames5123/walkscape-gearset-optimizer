@@ -497,7 +497,7 @@ _FILL_SLOTS = _DOM_GEAR_SLOTS + ('primary', 'secondary')
 
 
 def _fill_empty_slots_global(gear, skill, location, character, log, session_uuid,
-                             hidden_items=None):
+                             hidden_items=None, owned_keys=None):
     """Dummy pass: fill each EMPTY equip slot with the best owned item that adds
     a beneficial GLOBAL stat (item-finding / XP / inventory) and carries NO
     craft-steps stat.
@@ -539,6 +539,9 @@ def _fill_empty_slots_global(gear, skill, location, character, log, session_uuid
             return None
         # Any craft-axis stat => the solve owns this decision; skip.
         if any(st.get(k) for k in _FILL_CRAFT_AXES):
+            return None
+        # Stats the caller's own solve already judged (e.g. target finds).
+        if owned_keys and any(st.get(k) for k in owned_keys):
             return None
         score = 0.0
         cnt = 0
@@ -613,7 +616,7 @@ def _fill_empty_slots_global(gear, skill, location, character, log, session_uuid
 
 def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
                          more_axes=_DOM_MORE_IS_BETTER, less_axes=_DOM_LESS_IS_BETTER,
-                         activity=None):
+                         activity=None, keyword_reqs=None):
     """Single-swap dominance guard (bug cccc3581 / 1f19d6da). The exact B&B can
     hit its node budget on a large pool (e.g. a 15-pet candidate set bloats the
     search) and return a NON-proof-optimal incumbent that leaves a strictly
@@ -638,6 +641,33 @@ def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
     """
     if not isinstance(gear, dict):
         return gear
+
+    # Keyword-count feasibility guard. The engine's own B&B honours the
+    # activity/service keyword_counts (e.g. Underwater Kitchen's 'diving gear':
+    # 3), but this per-slot stat sweep did not — so it could swap a required
+    # diving piece for a higher-stat non-diving item and silently drop the count
+    # below 3, producing a gearset that can't craft there. Never accept a swap
+    # that breaks a keyword requirement. Empty reqs -> no change (common case).
+    _kw = dict(keyword_reqs or {})
+    if not _kw and activity is not None:
+        _kw = dict((getattr(activity, 'requirements', {}) or {}).get('keyword_counts', {}) or {})
+    _kw = {str(k).lower(): int(v) for k, v in _kw.items() if int(v or 0) > 0}
+
+    def _item_keywords(item):
+        return [str(k).lower() for k in
+                (list(getattr(item, 'keywords', None) or [])
+                 + list(getattr(item, 'counts_as_keywords', None) or []))]
+
+    def _meets_kw(gd):
+        # Same membership test the engine uses: substring match against an
+        # item's keywords + counts_as_keywords (e.g. Bubble berries counts as
+        # diving gear underwater).
+        for kw, need in _kw.items():
+            cnt = sum(1 for it in gd.values()
+                      if it is not None and any(kw in k for k in _item_keywords(it)))
+            if cnt < need:
+                return False
+        return True
 
     def _rel_stats(item):
         if item is None or not hasattr(item, 'get_stats_for_skill'):
@@ -701,6 +731,13 @@ def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
                 continue
             cstats = _rel_stats(cand)
             if _dominates(cstats, best_stats):
+                # Reject a stat-dominant swap that would break a keyword
+                # requirement (e.g. swapping out the 3rd diving-gear piece).
+                if _kw:
+                    _trial = dict(gear)
+                    _trial[slot] = cand
+                    if not _meets_kw(_trial):
+                        continue
                 best, best_stats = cand, cstats
         if best is not cur:
             gear[slot] = best
@@ -799,6 +836,108 @@ def _resolve_node_service(node):
     return svc
 
 
+def _try_native_chest_solve(n, nid, item, cum, character, session_data, global_settings,
+                            tq, use_fine, helpers, leaf_memo, log, session_uuid):
+    """Reuse the native "Best Chest Farming for Activities" result for a chest
+    leaf: pull its gear-optimized gearset for this chest onto the node, then let
+    the shared display formula (_node_cumulative_steps -> calculate_node_metrics)
+    turn steps-per-chest into steps-per-item by dividing by the target's per-chest
+    drop rate. Returns a per-node diag dict, or None to fall back to the generic
+    leaf solve (e.g. the chest/optimizer couldn't be resolved)."""
+    (encode_gearset, RECIPES_BY_NAME, ACTIVITIES_BY_NAME, exact_target_rate_optimize,
+     exact_craft_steps_optimize, quality_prob_for, _get_gear_stats, _spa) = helpers
+    try:
+        from ui.crafting_tree import _load_game_data
+        gd = _load_game_data()
+        cont = (gd.get('containers', {}) or {}).get(n.get('source_id'))
+        if cont is None or not getattr(cont, 'name', None):
+            return None
+
+        # 1) THREADED REUSE MAP (works in the browser worker — pure data, no DB,
+        # no chest-optimizer import). The FC run pins the chest leaf to the EXACT
+        # number the Best-Chest-Farming report saved (pet/consumable included),
+        # instead of re-solving it with throughput gear (the 57k bug). Pinned via
+        # node['_reuse_steps_per_chest'] so calculate_node_metrics uses it
+        # verbatim and never recomputes a divergent gear-only value.
+        _cmap = (global_settings or {}).get('_fc_chest_reuse')
+        _mentry = _cmap.get(cont.name.lower()) if isinstance(_cmap, dict) else None
+        if _mentry and _mentry.get('steps_per_chest'):
+            gc = n.setdefault('gear_config', {})
+            if _mentry.get('gearset_export'):
+                gc['optimized_export'] = _mentry['gearset_export']
+            # Pet + consumable live outside the export; copy them verbatim so
+            # the reused chest node shows the SAME pet/food the report solved.
+            if _mentry.get('optimized_pet'):
+                gc['optimized_pet'] = _mentry['optimized_pet']
+            if _mentry.get('optimized_consumable'):
+                gc['optimized_consumable'] = _mentry['optimized_consumable']
+            if _mentry.get('activity_name'):
+                n['parent_activity_id'] = _mentry['activity_name']
+            n['_reuse_steps_per_chest'] = float(_mentry['steps_per_chest'])
+            cum[nid] = _node_cumulative_steps(
+                n, 'chest', n.get('source_id'), [], cum, character, session_data,
+                global_settings, tq, use_fine, _get_gear_stats, _spa,
+                quality_prob_for, RECIPES_BY_NAME)
+            log(f"  [ct-exact] chest leaf {item}: reuse-map "
+                f"{_mentry.get('activity_name')} = {_mentry['steps_per_chest']:.1f} "
+                f"steps/chest -> {cum[nid]:.1f} steps/item", session_uuid)
+            return {'node_id': nid, 'item': item, 'kind': 'chest',
+                    'source': n.get('source_id'), 'slots_filled': 0, 'tools_used': 0,
+                    'pet_used': False, 'cons_used': False, 'cum_steps_per_item': cum[nid]}
+
+        # 2) DB PULL / SOLVE (web process only — ui.app loaded). Pull a saved
+        # chest-farming result, or solve + save it so it shows in the report and
+        # is reused. The exact_tree_worker has no DB and can't import the chest
+        # optimizer, so this whole branch is skipped there (the map above is how
+        # the worker gets its number).
+        from ui.stats_report_worker import chest_farming_results_for_container
+        cache = leaf_memo.setdefault('__chest_farm__', {}) if leaf_memo is not None else None
+        _db = None
+        try:
+            import sys as _sys
+            if 'ui.app' in _sys.modules:
+                _db = _sys.modules['ui.app'].get_db()
+        except Exception:
+            _db = None
+        res = chest_farming_results_for_container(
+            cont.name, character, cache=cache, db=_db, session_uuid=session_uuid)
+        if not res:
+            return None
+        # Honor a pinned chest:activity; otherwise take the cheapest activity —
+        # the same activity the Best-chest-farming report lists first.
+        chosen = None
+        if n.get('chest_source') == 'activity' and n.get('parent_activity_id') in res:
+            chosen = n.get('parent_activity_id')
+        if chosen is None:
+            chosen = min(res, key=lambda a: res[a]['steps_per_chest'])
+        info = res[chosen]
+        gc = n.setdefault('gear_config', {})
+        if info.get('gearset_export'):
+            gc['optimized_export'] = info['gearset_export']
+        if info.get('optimized_pet'):
+            gc['optimized_pet'] = info['optimized_pet']
+        if info.get('optimized_consumable'):
+            gc['optimized_consumable'] = info['optimized_consumable']
+        # Store the resolved activity so skill/gear-stat decode, the slot popup
+        # and "equip" all point at the same activity the report shows.
+        n['parent_activity_id'] = chosen
+        # cum via the SAME display path, which reads the gearset we just set and
+        # divides steps-per-chest by the target's per-chest drop rate.
+        cum[nid] = _node_cumulative_steps(
+            n, 'chest', n.get('source_id'), [], cum, character, session_data,
+            global_settings, tq, use_fine, _get_gear_stats, _spa,
+            quality_prob_for, RECIPES_BY_NAME)
+        log(f"  [ct-exact] chest leaf {item}: native best-chest-farming "
+            f"{chosen} = {info['steps_per_chest']:.1f} steps/chest -> "
+            f"{cum[nid]:.1f} steps/item", session_uuid)
+        return {'node_id': nid, 'item': item, 'kind': 'chest',
+                'source': n.get('source_id'), 'slots_filled': 0, 'tools_used': 0,
+                'pet_used': False, 'cons_used': False, 'cum_steps_per_item': cum[nid]}
+    except Exception as e:  # noqa: BLE001 — fall back to the generic leaf solve
+        log(f"  [ct-exact] native chest solve failed {nid}: {e!r}", session_uuid)
+        return None
+
+
 def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
                 use_fine, node_budget, helpers, log, session_uuid,
                 pets_pool=None, consumables_pool=None, hidden_items=None,
@@ -826,6 +965,18 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
     uid = n.get('underlying_source_id') or n.get('source_id')
     loc = n.get('selected_location_id')
     item = n.get('item_id') or ''
+    # CHEST leaves: a chest's target item (e.g. Miner's magnet) does NOT drop
+    # directly from the activity — it drops from the CHEST. Re-deriving gear here
+    # optimizes the wrong objective (throughput, ignoring chest_finding). Instead
+    # PULL the already-solved "Best Chest Farming for Activities" gearset for this
+    # chest and let the display formula divide by the per-chest drop rate. Single
+    # source of truth; matches column-3 drops and the goals report exactly.
+    if ut == 'chest':
+        _nres = _try_native_chest_solve(
+            n, nid, item, cum, character, session_data, global_settings,
+            tq, use_fine, helpers, leaf_memo, log, session_uuid)
+        if _nres is not None:
+            return _nres
     gear = None
     node_skill = None
     # Initialized up front so the slot-alternatives block below can reference
@@ -848,6 +999,39 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
     try:
         if ut in ('activity', 'chest'):
             aid = n.get('parent_activity_id') if ut == 'chest' else uid
+            # Best-chest aggregate: a chest_source='best' node carries no single
+            # parent_activity_id (the aggregate spans every activity that drops
+            # the chest), so `aid` is None and the leaf gear solve below would
+            # skip entirely — leaving the chosen chest leaf with NO gearset (no
+            # import, no proper-gear WE bonus). Resolve it to the cheapest parent
+            # activity (the one the display metric picks) so gear is optimized
+            # against that activity. Ranking is pre-gear (empty stats) at the
+            # character's level for the chest's skill — stable across the
+            # same-skill activities that share the container.
+            if ut == 'chest' and not aid and n.get('chest_source') == 'best':
+                try:
+                    from ui.crafting_tree import (_best_chest_activity_source,
+                                                  _load_game_data as _ldg_chest)
+                    _gd_chest = _ldg_chest()
+                    _cont_chest = (_gd_chest.get('containers', {}) or {}).get(n.get('source_id'))
+                    _lvl_chest = 0
+                    for _s in (n.get('available_sources') or []):
+                        if _s.get('chest_source') == 'activity' and _s.get('parent_activity_id'):
+                            _first_act = (_gd_chest.get('activities', {}) or {}).get(_s['parent_activity_id'])
+                            try:
+                                if _first_act is not None and getattr(_first_act, 'skill_requirements', None):
+                                    _sk_chest = list(_first_act.skill_requirements.keys())[0]
+                                    _lvl_chest = character.get_skill_level(str(_sk_chest).lower())
+                            except Exception:
+                                _lvl_chest = 0
+                            break
+                    _best_aid, _, _ = _best_chest_activity_source(
+                        n, _cont_chest, item, {}, _lvl_chest, _gd_chest)
+                    if _best_aid:
+                        aid = _best_aid
+                except Exception as _chest_aid_err:  # noqa: BLE001
+                    log(f"  [ct-exact] chest:best activity resolve failed {nid}: "
+                        f"{_chest_aid_err!r}", session_uuid)
             act = ACTIVITIES_BY_NAME.get(aid)
             if act is not None:
                 # Target must MATCH the drop-table display-name key that
@@ -1091,9 +1275,15 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
                         mitm_cache=(leaf_memo.setdefault('__craft_mitm_memo__', {})
                                     if leaf_memo is not None else None))
                     if g:
+                        # Pass the pinned service's keyword requirements (e.g.
+                        # 'diving gear': 3) so the dominance sweep can't swap out
+                        # a required piece the engine deliberately kept.
+                        _svc_kw = dict((getattr(_svc_obj, 'requirements', {}) or {})
+                                       .get('keyword_counts', {}) or {})
                         g = _dominance_swap_gear(
                             g, node_skill, _rl, character, log, session_uuid,
-                            more_axes=_DOM_CRAFT_MORE, less_axes=_DOM_LESS_IS_BETTER)
+                            more_axes=_DOM_CRAFT_MORE, less_axes=_DOM_LESS_IS_BETTER,
+                            keyword_reqs=_svc_kw)
                     _result = (g, pcm, ppm)
                     if _rk is not None:
                         leaf_memo.setdefault('__recipe_memo__', {})[_rk] = _result
@@ -1507,7 +1697,9 @@ def _resolve_best_routes_exact(nodes, global_settings, session_data, character,
         bid = bn['node_id']
         cands = _cap_route_candidates(
             route_candidates(bn.get('available_sources') or [],
-                             skip_shops=skip_shops, skip_chests=skip_chests))
+                             skip_shops=skip_shops, skip_chests=skip_chests,
+                             target_quality=global_settings.get('target_quality', 'Normal'),
+                             item_ref=bn.get('item_id')))
         if not cands:
             continue
         if len(cands) == 1:
@@ -1538,6 +1730,17 @@ def _resolve_best_routes_exact(nodes, global_settings, session_data, character,
             except Exception as e:  # noqa: BLE001
                 log(f"  [ct-exact-route] trial solve failed {bid} "
                     f"{cand.get('type')}:{cand.get('source_id')}: {e!r}", session_uuid)
+                continue
+            # A real route ALWAYS costs > 0 steps. A 0/negative (or inf) trial
+            # score is a degenerate/failed leaf solve — e.g. an activity that
+            # does not actually drop this item scoring 0.0 (report: rough star
+            # pearl via Fossil mining). Skip it, or it falsely wins the min and
+            # makes the whole parent craft infeasible (stored null -> perpetual
+            # "Find"). The final calculate_tree gives that route inf anyway.
+            if not (isinstance(spi, (int, float)) and spi > 0 and spi != float('inf')):
+                log(f"  [ct-exact-route] {bn.get('item_id')} via "
+                    f"{cand.get('type')}:{cand.get('source_id')} -> non-positive/inf "
+                    f"steps ({spi}) -> skipped", session_uuid)
                 continue
             # Feasibility gate (report 65a22653): exclude a candidate route the
             # character CAN'T actually perform. The exact leaf optimizer only
@@ -1674,6 +1877,25 @@ def optimize_tree_exact(session_uuid, nodes, global_settings, session_data,
             nodes, global_settings, session_data, character, game_data, node_budget,
             helpers, log, session_uuid,
             pets_pool=pets_pool, consumables_pool=consumables_pool, leaf_memo=leaf_memo)
+        # Resolve each recipe's material-group Best(auto) to the cheapest group
+        # (linen: bamboo 1x over hemp 2x). Must run AFTER route resolution — a
+        # route splice rebuilds the recipe's children from the default group and
+        # would clobber the pick. The winning group's freshly-built gather
+        # subtree can contain NEW Best(auto) nodes, so route-resolve once more so
+        # they get a concrete source (and thus a gearset in _run_bottom_up).
+        try:
+            from ui.crafting_tree import resolve_auto_material_groups
+            resolve_auto_material_groups(
+                nodes, global_settings=global_settings, session_data=session_data,
+                game_data=game_data,
+                spoiler_protection=(global_settings or {}).get('spoiler_protection', False),
+                log=lambda m: log(m, session_uuid))
+            resolutions += _resolve_best_routes_exact(
+                nodes, global_settings, session_data, character, game_data, node_budget,
+                helpers, log, session_uuid,
+                pets_pool=pets_pool, consumables_pool=consumables_pool, leaf_memo=leaf_memo)
+        except Exception as e:  # noqa: BLE001
+            log(f"  [ct-exact] material-group resolve failed: {e!r}", session_uuid)
     cum, per_node = _run_bottom_up(
         nodes, character, session_data, global_settings, node_budget, helpers,
         log, session_uuid, scope_ids=scope_ids, cum_seed=cum_seed,

@@ -19,6 +19,7 @@ import store from '../state.js';
 import api from '../api.js';
 import { getPetIconPath } from '../utils/pet-utils.js';
 import { GearSlotGrid } from './gear-slot-grid.js';
+import { copyAndLaunchGearset, normalizeGearsetImport, LINK_SETTINGS } from '../utils/gearset-link.js';
 
 class ActionButtons extends Component {
     /**
@@ -78,7 +79,7 @@ class ActionButtons extends Component {
      * Requirements: 5.1, 5.2
      */
     async importGearSet() {
-        const exportString = this.importText.trim();
+        const exportString = normalizeGearsetImport(this.importText);
 
         if (!exportString) {
             api.showError('Please paste a gearset export string');
@@ -379,6 +380,12 @@ class ActionButtons extends Component {
                 + `${targetSlot === 2 ? 'GS2' : 'GS1'} (forceSlot=${targetSlot}, single bulk update)`);
             store.updateGearSlotsBulk(slots, { forceSlot: targetSlot });
 
+            // A game link code can carry the set's name: put it in the name field.
+            const importedName = typeof gearsetData.name === 'string' ? gearsetData.name.trim() : '';
+            if (importedName) {
+                store.update(targetSlot === 2 ? 'gearsets.gearset2SavedName' : 'gearsets.selectedName', importedName.slice(0, 100));
+            }
+
             // Close popup and show success
             this.hideImportPopup();
             api.showSuccess('Gear set imported successfully');
@@ -515,7 +522,7 @@ class ActionButtons extends Component {
             const exportString = this.encodeGearset(activeGear);
 
             // Copy to clipboard
-            await navigator.clipboard.writeText(exportString);
+            await copyAndLaunchGearset(exportString);
 
             // Show success toast
             api.showSuccess('Export code copied to clipboard');
@@ -808,7 +815,20 @@ class ActionButtons extends Component {
         const activeSlot = store.state.gearsets.activeGearsetSlot || 1;
         const copyLabel = activeSlot === 1 ? 'Copy to Set 2' : 'Copy to Set 1';
 
+        const notice = (key, text) => localStorage.getItem(LINK_SETTINGS[key]) === 'true' ? '' : `
+            <div class="crafting-tree-beta-banner gearset-link-notice" data-notice="${key}" role="status">
+                <div class="gearset-link-notice-head">
+                    <span class="crafting-tree-beta-tag">NEW</span>
+                    <button class="crafting-tree-beta-dismiss gearset-link-notice-close" title="Dismiss this notice" aria-label="Dismiss">✕</button>
+                </div>
+                <div class="gearset-link-notice-text">
+                    ${text}
+                    <a href="#" class="gearset-link-notice-open">Set it up →</a>
+                </div>
+            </div>`;
         const html = `
+            ${notice('noticeDismissed', 'Export can now open your gear set in the WalkScape app.')}
+            ${notice('autoOpenNoticeDismissed', 'Optimize can now open the new gear set in the WalkScape app when it finishes. You will most likely need one tap to confirm.')}
             <div class="action-buttons">
                 <button class="action-button import-button-main">Import</button>
                 <button class="action-button export-button">Export</button>
@@ -877,6 +897,37 @@ class ActionButtons extends Component {
         });
 
         // Import from clipboard button
+        const _hideNotice = (key) => this.$element.find(`.gearset-link-notice[data-notice="${key}"]`)
+            .slideUp(180, function () { $(this).remove(); });
+        this.$element.on('click.actionBtns', '.gearset-link-notice-close', (e) => {
+            e.preventDefault();
+            const key = $(e.currentTarget).closest('.gearset-link-notice').data('notice');
+            localStorage.setItem(LINK_SETTINGS[key], 'true');
+            _hideNotice(key);
+        });
+        this.$element.on('click.actionBtns', '.gearset-link-notice-open', async (e) => {
+            e.preventDefault();
+            const sm = window.settingsModal;
+            if (!sm) return;
+            const autoOpen = $(e.currentTarget).closest('.gearset-link-notice').data('notice') === 'autoOpenNoticeDismissed';
+            if (sm.collapsedSections) sm.collapsedSections[autoOpen ? 'global' : 'misc'] = false;
+            await sm.show(autoOpen ? 'optimization' : 'ui');
+            const target = autoOpen
+                ? document.querySelector('.auto-open-walkscape-checkbox')?.closest('div')
+                : document.querySelector('.gearset-link-settings');
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                target.classList.add('setting-row-flash');
+                setTimeout(() => target.classList.remove('setting-row-flash'), 1800);
+            }
+        });
+        if (!this._linkNoticeListener) {
+            this._linkNoticeListener = () => _hideNotice('noticeDismissed');
+            this._autoOpenNoticeListener = () => _hideNotice('autoOpenNoticeDismissed');
+            window.addEventListener('gearsetLinkNoticeDismissed', this._linkNoticeListener);
+            window.addEventListener('autoOpenNoticeDismissed', this._autoOpenNoticeListener);
+        }
+
         this.$element.on('click.actionBtns', '.import-from-clipboard-button', () => {
             this.importFromClipboard();
         });

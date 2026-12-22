@@ -18,7 +18,7 @@ import api from './api.js';
 import { openUpgradesTrackerAddPopup, entryKey } from './components/upgrades-tracker-add-popup.js';
 import { resolveItemIcon } from './utils/resolve-item-icon.js';
 import { decodeGearsetSlots, renderMiniGearPreview } from './utils/gearset-decode.js';
-import { wikiDarkModeSuffix } from './utils/wiki-link.js';
+import { wikiDarkModeSuffix, walkpediaLinkHtml } from './utils/wiki-link.js';
 import { rewardSourceGroupsHtml } from './utils/reward-sources.js';
 import { wireDropAnchor } from './drop-item-popover.js';
 
@@ -436,6 +436,7 @@ export class UpgradesTrackerPage {
                 <button class="btn-source-dropdown iut-sources-btn" data-iut-action="upg-sources" data-item-name="${_esc(clean)}" title="Show where this item comes from">Sources <span class="source-arrow">▼</span></button>
                 <button class="btn-source-dropdown tree-summary-drop-anchor iut-stats-btn" data-drop-name="${_esc(clean)}"${dq} title="Show this item's stats" type="button">Stats</button>
                 <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link" onclick="event.stopPropagation()">Wiki</a>
+                ${walkpediaLinkHtml(clean)}
             </div>
             <div class="tree-upgrade-sources-container iut-sources-container" style="display:none"></div>
             <table class="tree-summary-table tree-upgrade-nodes-table">

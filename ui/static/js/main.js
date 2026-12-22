@@ -148,6 +148,7 @@ import TravelMap from './travel-map.js';
 import GearsetComparisonSection from './components/gearset-comparison-section.js';
 import { initAprilFools } from './april-fools.js';
 import { getInstantActionsPet } from './utils/pet-utils.js';
+import { applyForceMobileClass } from './utils/gearset-link.js';
 
 // ---------------------------------------------------------------------------
 // Synchronous, load-time-safe readers for the "unlock all" family of optimizer
@@ -278,6 +279,7 @@ async function initializeApp() {
                 document.body.classList.add('swap-mobile-bars');
             }
         } catch (_e) { /* non-fatal */ }
+        applyForceMobileClass();
 
         // Fetch static data from API (fired in parallel with the session above).
         const [itemsData, skillsData] = await _staticDataPromise;
@@ -1463,16 +1465,16 @@ function xpToLevelCharacter(level) {
  * @returns {number} Character level
  */
 function characterLevelFromSteps(steps) {
+    // Level L spans [xpToLevelCharacter(L-1), xpToLevelCharacter(L)); level 1
+    // starts at 0 steps (below ~382 you are level 1).
     let charLevel = 1;
     while (charLevel < 999) {
-        const requiredXp = xpToLevelCharacter(charLevel + 1);
-        if (steps < requiredXp) {
+        if (steps < xpToLevelCharacter(charLevel)) {
             break;
         }
         charLevel++;
     }
-    // +1 to match the game's display level (game starts at level 1, not 0)
-    return charLevel + 1;
+    return charLevel;
 }
 
 /**
@@ -1501,6 +1503,22 @@ function calculateCharacterLevel(character) {
 
 // Expose globally so components (GearSlotGrid, ItemSelectionPopup) can use it
 window.calculateCharacterLevel = calculateCharacterLevel;
+
+/**
+ * Minimum total steps that displays as a given character level.
+ * Inverse of characterLevelFromSteps: level L shows when
+ * xpToLevelCharacter(L-1) <= steps < xpToLevelCharacter(L).
+ * @param {number} level - Displayed character level (1-99)
+ * @returns {number} Minimum total steps for that level
+ */
+function characterStepsForLevel(level) {
+    if (level <= 1) return 0;
+    // Ceil so the stored (floored) steps never land just below the level's
+    // floor, which would read back one level low.
+    return Math.ceil(xpToLevelCharacter(level - 1));
+}
+window.characterStepsForLevel = characterStepsForLevel;
+window.characterLevelFromSteps = characterLevelFromSteps;
 
 /**
  * Remove tools from locked slots on page load.

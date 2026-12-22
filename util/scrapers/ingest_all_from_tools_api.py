@@ -136,6 +136,8 @@ def run_internal_ids(client: ToolsAPIClient, *, use_cache: bool = True) -> int:
         encoding='utf-8',
     )
     print(f'  [internal_ids       ] wrote {len(mapping)} entries → {out_path.name}')
+    from util.scrapers import emit_gearset_link_keys
+    emit_gearset_link_keys.emit()
     return len(mapping)
 
 

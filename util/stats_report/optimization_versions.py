@@ -11,6 +11,18 @@ When a row's stored `optimization_version` is less than the current
 constant, stale-check flags it as `version_bump` stale.
 
 History (newest first):
+  - 2026-12-10 (fastest_craft v2): the FC exact driver's post-solve dominance
+    sweep (_dominance_swap_gear) ignored the pinned service's keyword_counts, so
+    it could swap a required gear piece for a higher-stat one that lacks the
+    keyword — e.g. Underwater Kitchen requires 3x diving gear but the sweep left
+    only 1, an invalid gearset that can't craft there. The sweep is now keyword-
+    aware and never breaks a service requirement. Selected gearset can change for
+    any service-with-keyword-requirement craft, so bump to re-optimize all FC rows.
+  - 2026-12-18 (target_items v5): item-finding gear now counts for every item
+    in its IF category (Crustacean call -> crab/lobster/shrimp on all fishing,
+    Zip pouch -> every gem on every activity, bait, fibrous plant, junk). The
+    gear is kept in the pool for those item targets. Partial bump: only rows
+    for items in an IF category re-run (TARGET_ITEMS_PARTIAL_BUMPS).
   - 2026-09-01 (target_items v4): force one-time re-optimization of all stored
     target_items rows to clear stuck red (!) badges (bug report 8990f0e4).
     Root cause: the per-scope effective-owned dominance_bitmap stored at
@@ -417,13 +429,29 @@ Future bumps go here, e.g.:
     optimize_activity_gearsets._compute_spr_for_target).
 """
 
+# 2026-12-18: xp/coins/chests/chests_recipes/new_items/target_items bumped.
+# The pet pool dropped two-word pets (Golden Frog, Pet Rock, ...).
 OPTIMIZATION_VERSIONS = {
-    "xp": 13,
-    "coins": 14,
-    "chests": 12,
-    "chests_recipes": 32,
-    "new_items": 13,
-    "target_items": 4,
+    "xp": 14,
+    "coins": 15,
+    "chests": 13,
+    "chests_recipes": 33,
+    "new_items": 14,
+    "target_items": 6,
+    # Fastest Craft rows go stale under the same funnel as the categories above.
+    # Bump when the FC tree/solve code can produce a different plan for the same
+    # character state; stored rows below the constant are version_bump stale.
+    "fastest_craft": 2,
+    # XP per Recipe rows (fastest_craft_results.type='xp') use the same funnel.
+    "xp_per_recipe": 8,  # 8: gather MITM (fine searches finish); 7: gear maps carry the disposal plan; 3: free disposal (DR/NMC one-way) + run cache; 4: search sees tree service + rep bonuses, root DR disposal; 5: +75% fine-input XP, (base+add)*(1+pct); 6: two-way finds on gathers, dummy fill skips target finds
+}
+
+
+# target_items versions that only apply to some rows. A row outside the
+# named scope only needs the version below it.
+#   'if_items' -- items listed in an ItemFindingCategory.
+TARGET_ITEMS_PARTIAL_BUMPS = {
+    5: 'if_items',
 }
 
 

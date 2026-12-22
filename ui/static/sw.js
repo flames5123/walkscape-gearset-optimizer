@@ -54,14 +54,13 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const req = event.request;
-    // Cache-first ONLY for the version-pinned Pyodide CDN runtime. Everything
-    // else (app JS/CSS/API/session data) passes straight through so deploys
-    // are never served stale.
+    // Cache-first ONLY for the version-pinned Pyodide CDN runtime.
     if (req.method === 'GET' && req.url.indexOf(PYODIDE_CDN_PREFIX) === 0) {
         event.respondWith(cacheFirst(req));
         return;
     }
-    event.respondWith(fetch(req));
+    // Everything else: don't call respondWith, so the browser fetches it
+    // directly. Proxying via fetch() could hang iOS PWA page loads.
 });
 
 // ============================================================================

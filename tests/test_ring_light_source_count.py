@@ -161,8 +161,8 @@ class TestCountCharacterSlots:
         """Halfling Campgrounds case: 3 non-ring slots = 3 (regression check).
 
         User owns mining_helmet (head), hand_lantern (tools), simple_torch
-        (tools). Tools share a single 'tools' slot key, so this should yield
-        2 (head + tools), preserving prior behavior.
+        (tools). Players have several tool slots and these two tools share no
+        tool keyword, so each counts: head + 2 tools = 3 (bug 9fc1db7a).
         """
         from ui.crafting_tree import _count_character_slots
         session = _swamp_session(
@@ -170,8 +170,7 @@ class TestCountCharacterSlots:
             item_quantities={'mining_helmet': 1, 'hand_lantern': 1, 'simple_torch': 1},
         )
         lc, adc, edc, _ls, _ads, _eds = _count_character_slots(session)
-        assert lc == 2, ("non-ring tools dedupe by slot key — head + tools "
-                        "= 2 unique slots")
+        assert lc == 3, "head light + 2 wearable light tools should give 3"
 
 
 # -----------------------------------------------------------------------------

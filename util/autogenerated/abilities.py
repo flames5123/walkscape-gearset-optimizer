@@ -175,6 +175,27 @@ ABILITIES = {
         ],
         'icon': 'assets/icons/activities/emergency_escape_global.png'
     },
+    'emergency_swim_escape!_2': {
+        'id': 'emergency_swim_escape!_2',
+        'name': 'Emergency Swim Escape!',
+        'type': 'emergency',
+        'desc': 'You swim to <object id="old_arena_ruins" />.',
+        'requirements': [],
+        'cooldown': None,
+        'data': [
+            {
+                'dataType': 'normal',
+                'actions': [
+                    {
+                        'type': 'teleport',
+                        'runtimeType': 'teleport',
+                        'location': 'old_arena_ruins'
+                    }
+                ]
+            }
+        ],
+        'icon': 'assets/icons/activities/emergency_escape_global.png'
+    },
     'explore_bog_bottom': {
         'id': 'explore_bog_bottom',
         'name': 'Explore Bog Bottom',
@@ -361,6 +382,41 @@ ABILITIES = {
             }
         ],
         'icon': 'assets/icons/abilities/i_miss_the_sun.png'
+    },
+    'lightbringer': {
+        'id': 'lightbringer',
+        'name': 'Lightbringer',
+        'type': 'passive',
+        'desc': 'Counts as a <object id="light_source" />',
+        'requirements': [],
+        'data': [],
+        'attributes': [
+            {
+                'id': '6084f9cf-71f4-4f54-9c86-69be476d7a4d',
+                'customIcon': None,
+                'customTextLocalizationKey': '',
+                'customText': '',
+                'textLocalizationKey': '',
+                'text': '',
+                'statText': 'to <object id="{keyword}" /> count',
+                'skillText': '',
+                'tables': None,
+                'requirements': None,
+                'stats': [
+                    {
+                        'stat': 'to_<object_id={keyword}_/>_count',
+                        'name': 'to <object id="{keyword}" /> count',
+                        'type': 'countsAsKeyword',
+                        'isPercent': False,
+                        'value': 1,
+                        'isNegative': False,
+                        'isMultiplicative': True,
+                        'keyword': 'lightSource'
+                    }
+                ]
+            }
+        ],
+        'icon': 'assets/icons/abilities/lightbringer.png'
     },
     'like_clockwork': {
         'id': 'like_clockwork',

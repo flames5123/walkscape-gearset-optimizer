@@ -711,6 +711,7 @@ class CraftingTreeView extends Component {
                 skip_chests: existing.skip_chests !== undefined ? existing.skip_chests : fromServer.skip_chests,
                 fast_chests: existing.fast_chests !== undefined ? existing.fast_chests : fromServer.fast_chests,
                 exact_tree: existing.exact_tree !== undefined ? existing.exact_tree : fromServer.exact_tree,
+                optimize_metric: existing.optimize_metric !== undefined ? existing.optimize_metric : fromServer.optimize_metric,
             };
             this.globalSettings.target_quality = _normalizeTargetQuality(this.globalSettings.target_quality);
             console.log('[ct-theme] after merge', {
@@ -1471,7 +1472,16 @@ class CraftingTreeView extends Component {
         // 'Calculate & Optimize All' to refresh — no auto-recalc here,
         // per explicit request: invalidate the whole tree on change.
         // use_owned_quantities is handled separately below (recalc, not blank).
-        const INVALIDATING_KEYS = ['target_quality', 'target_quantity', 'buffer_percentage'];
+        // use_fine / use_fine_inputs rewrite which material each node consumes
+        // (fine variants) and change gear optimality — the same class of
+        // tree-math change as target_quality. They were omitted here, so
+        // toggling "Fine materials" on an already-built (e.g. FC-deep-linked)
+        // tree left the PREVIOUS non-fine steps/item on screen as if current:
+        // gear re-optimized on the next run but the stale steps looked wrong.
+        // Invalidating them blanks the stale numbers so a re-run rebuilds
+        // steps+gear for fine, matching a fresh fine entry.
+        const INVALIDATING_KEYS = ['target_quality', 'target_quantity', 'buffer_percentage',
+                                   'use_fine', 'use_fine_inputs'];
         const prev = this.globalSettings || {};
         const changedInvalidating = INVALIDATING_KEYS.some(k => prev[k] !== settings[k]);
         // "Use banked materials" (use_owned_quantities) only changes quantity
@@ -1481,6 +1491,18 @@ class CraftingTreeView extends Component {
         const bankedChanged = prev.use_owned_quantities !== settings.use_owned_quantities;
         this.globalSettings = settings;
         if (changedInvalidating) {
+            // Drop the FC-import gather pin (_fc_pinned_steps_per_item) from every
+            // node. The "Crafting tree" button stamps the goals-report gather
+            // steps onto gather leaves so the OPENED tree matches the report, but
+            // that pin is variant/quality-locked to the import. After a Fine (or
+            // quality) toggle the next optimize MUST recompute gather steps from
+            // the new settings — the pin kept e.g. Silver ore frozen at the
+            // NORMAL ~16 steps instead of the fine ~465. Stripping it here (the
+            // same settings-change path that blanks stale metrics) makes both the
+            // local (Pyodide) and server re-solve compute fresh.
+            try {
+                (this.treeNodes || []).forEach((n) => { if (n) delete n._fc_pinned_steps_per_item; });
+            } catch (_) { /* non-fatal */ }
             this._invalidateTreeMetrics();
         } else if (bankedChanged) {
             this._calculateOnly(true).catch(err => console.warn('[ct] banked recalc failed (non-fatal):', err));

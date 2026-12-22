@@ -1,4 +1,5 @@
 import { formatFixed } from './utils/number-format.js';
+import { copyAndLaunchGearset } from './utils/gearset-link.js';
 /**
  * RouteGearset - A single gearset slot within a RegionCard.
  *
@@ -802,7 +803,7 @@ export default class RouteGearset {
         }
 
         try {
-            await navigator.clipboard.writeText(exportString);
+            await copyAndLaunchGearset(exportString);
             if (window.api) window.api.showSuccess('Export string copied to clipboard.');
             // Notify parent callback
             this._onExport();

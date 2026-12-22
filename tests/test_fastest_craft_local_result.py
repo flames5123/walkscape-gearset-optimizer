@@ -225,7 +225,8 @@ class TestGenerateMissingTargetItems(unittest.TestCase):
                                       kw.get("chest_name")))
                 return True
 
-            def _fake_build(run_id, sid, character, include_fine=True, target_groups=None):
+            def _fake_build(run_id, sid, character, include_fine=True, target_groups=None,
+                            db_path=None):
                 allj = [self._job("plant", "kelp"), self._job("ore", "volcanic_rock"),
                         self._job("ore", "iron_ore")]
                 tg = set(target_groups or [])

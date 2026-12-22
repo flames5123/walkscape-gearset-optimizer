@@ -44,5 +44,7 @@ ENV GIT_COMMIT_DATE=$GIT_COMMIT_DATE
 ENV GIT_COMMIT_HASH=$GIT_COMMIT_HASH
 ENV GIT_COMMIT_RELATIVE=$GIT_COMMIT_RELATIVE
 
-# Run the FastAPI app with uvicorn
-CMD ["uvicorn", "ui.app:app", "--host", "0.0.0.0", "--port", "6969"]
+# Run the FastAPI app with uvicorn. Shell form so WALKSCAPE_UVICORN_WORKERS
+# (default 1) can scale workers; >1 needs the in-process SSE state (see
+# _optimization_events) made cross-worker first, so it defaults to 1.
+CMD ["sh", "-c", "uvicorn ui.app:app --host 0.0.0.0 --port 6969 --workers ${WALKSCAPE_UVICORN_WORKERS:-1}"]

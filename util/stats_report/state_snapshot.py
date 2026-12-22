@@ -98,7 +98,8 @@ class CharacterStateSnapshot:
     def character_level(self) -> int:
         try:
             from util.walkscape_constants import character_level_from_steps
-            return 1 + character_level_from_steps(self.steps)
+            # character_level_from_steps now returns the true level (no +1).
+            return character_level_from_steps(self.steps)
         except ImportError:
             return 1
 

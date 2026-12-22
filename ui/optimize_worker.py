@@ -406,6 +406,109 @@ def _resolve_entry_target_for_activity(entry, activity, owned_collectibles=None)
     return dataclasses.replace(entry, target=resolved)
 
 
+def _activity_exact_seed(request, activity, character):
+    """Exact goals-report gearset to start column-3 local search from (FAC
+    exact_seed). Returns (gearset, is_for_first_entry) or (None, False)."""
+    if not request.get('exact_seed'):
+        return None, False
+    import time
+    import optimize_activity_gearsets as oag
+    from util import exact_seed as es
+    from util.gearset_utils import is_gearset_valid
+    if oag.INSTANT_ACTIONS:
+        return None, False
+    entry, first = es.pick_seed_entry(oag.SORTING_PRIORITY)
+    plan = es.activity_seed_plan(entry)
+    if plan is None:
+        print(f"[exact-seed] no seed for {entry!r}")
+        return None, False
+    locked = dict(oag.LOCKED_SLOTS or {})
+    pets = list(oag.PET_ITEMS or []) if oag.INCLUDE_PETS else None
+    cons = (list(oag.CONSUMABLE_ITEMS or [])
+            if (oag.INCLUDE_CONSUMABLES or 'consumable' in locked) else None)
+    t0 = time.time()
+    try:
+        pool = es.build_pool(character, oag.IGNORED_ITEMS, locked)
+        with es.pinned(locked):
+            seed = es.solve_activity_seed(
+                plan, activity, character, location=oag.SELECTED_LOCATION,
+                pets=pets, consumables=cons, input_item=oag.INPUT_ITEM, pool=pool)
+        seed, changed = es.apply_locks(seed, locked, character.get_tool_slots())
+        if seed and not is_gearset_valid(seed, character, activity=activity,
+                                         check_requirements=changed):
+            print("[exact-seed] seed invalid after locks, skipped")
+            seed = None
+    except Exception as e:
+        print(f"[exact-seed] failed: {type(e).__name__}: {e}")
+        seed = None
+    print(f"[exact-seed] plan={plan} first={first} ok={bool(seed)} "
+          f"{(time.time() - t0) * 1000:.0f}ms")
+    return (seed, first) if seed else (None, False)
+
+
+def _install_recipe_exact_seed(request, recipe, character):
+    """Point optimize_craft_gearsets at the exact recipe-chest solve when the
+    first 100% sort entry is a chest target (FAC exact_seed)."""
+    import optimize_craft_gearsets as ocg
+    ocg.SEED_FN = None
+    if not request.get('exact_seed') or ocg.INSTANT_ACTIONS:
+        return
+    from util import exact_seed as es
+    entry, first = es.pick_seed_entry(ocg.SORTING_PRIORITY)
+    chest = es.recipe_chest_name(entry, recipe)
+    if not chest:
+        print(f"[exact-seed] no recipe seed for {entry!r}")
+        return
+    locked = dict(ocg.LOCKED_SLOTS or {})
+    ignored = ocg.IGNORED_ITEMS
+
+    def _seed(rec, service, char, location):
+        import time
+        t0 = time.time()
+        gs = es.solve_recipe_seed(rec, service, char, chest, location, ignored, locked)
+        gs, _ = es.apply_locks(gs, locked, char.get_tool_slots())
+        print(f"[exact-seed] recipe chest={chest} service={getattr(service, 'name', None)} "
+              f"ok={bool(gs)} {(time.time() - t0) * 1000:.0f}ms")
+        return gs
+
+    ocg.SEED_FN = _seed
+    ocg.SEED_FIRST = first
+
+
+def _pick_better_start(seed, greedy, activity, character):
+    """Use the seed unless greedy is strictly better on the #1 entry."""
+    import optimize_activity_gearsets as oag
+    from util.walkscape_constants import Sorting
+    try:
+        ms, _ = oag.calculate_gearset_metrics(seed, activity, character, consumable=seed.get('consumable'))
+        mg, _ = oag.calculate_gearset_metrics(greedy, activity, character, consumable=greedy.get('consumable'))
+        if Sorting.is_better(mg, ms, oag.SORTING_PRIORITY[:1]):
+            print("[exact-seed] greedy start beat the seed on #1, kept greedy")
+            return greedy
+    except Exception as e:
+        print(f"[exact-seed] start compare failed: {e}")
+        return greedy
+    return seed
+
+
+def _better_activity_final(final_gearset, seed, activity, character):
+    """Refine from the seed too and keep whichever final gearset is better."""
+    import optimize_activity_gearsets as oag
+    from util.walkscape_constants import Sorting
+    try:
+        alt = oag.local_search_refine(seed, activity, character, oag.MAX_ITERATIONS)
+        ma, _ = oag.calculate_gearset_metrics(alt, activity, character, consumable=alt.get('consumable'))
+        mf, _ = oag.calculate_gearset_metrics(final_gearset, activity, character, consumable=final_gearset.get('consumable'))
+        floors, _, _ = oag.calculate_optimization_floors(activity, character)
+        if Sorting.is_better_with_floors(ma, mf, oag.SORTING_PRIORITY, oag.SORTING_WEIGHTS, floors):
+            print("[exact-seed] seeded run won")
+            return alt
+        print("[exact-seed] normal run won")
+    except Exception as e:
+        print(f"[exact-seed] seeded refine failed: {e}")
+    return final_gearset
+
+
 def _resolve_input_items_for_activity(input_items_raw, activity, use_fine_inputs):
     """Resolve UI input_items_raw into a concrete Item/Material instance.
     
@@ -3379,6 +3482,177 @@ def compute_tree_node_slot_alternatives(
     return {}, {}, {}
 
 
+def _describe_recipe_gearset(gearset, request, use_ability):
+    """Export string + consumable/pet info for one gearset, in the same
+    shape the recipe result uses (so save_result_to_db can build slots)."""
+    from util.gearset_utils import encode_gearset
+    out = {'export': encode_gearset(gearset)}
+    cons = gearset.get('consumable')
+    if cons:
+        out['consumable'] = {'name': cons.name, 'id': getattr(cons, 'id', None)}
+    pet = gearset.get('pet')
+    if pet:
+        out['pet'] = {
+            'name': pet.name,
+            'level': getattr(pet, 'level', 1),
+            'variant': _resolve_pet_variant_from_request(request, pet.name),
+            'useAbility': use_ability,
+        }
+    return out
+
+
+def _recipe_pareto_sweep(request, recipe, service, character,
+                         final_gearset, final_metrics, use_ability):
+    """Trace the trade-off between the first two recipe goals.
+    Returns the 'pareto' result dict, or None when there aren't two goals."""
+    import optimize_craft_gearsets
+    from util.walkscape_constants import Sorting
+    from util.pareto_sweep import run_pareto_sweep, metric_value
+
+    entries = [Sorting._as_entry(e) for e in optimize_craft_gearsets.SORTING_PRIORITY]
+    entries = [e for e in entries if e.weight > 0]
+    if len(entries) < 2:
+        print("[pareto] needs two goals; skipped")
+        return None
+    a, b = entries[0], entries[1]
+
+    def describe(gs, _metrics):
+        return _describe_recipe_gearset(gs, request, use_ability)
+
+    extra = []
+    if final_gearset and final_metrics:
+        av, bv = metric_value(final_metrics, a), metric_value(final_metrics, b)
+        if av is not None and bv is not None:
+            pt = {'weight': None, 'a': av, 'b': bv, 'current': True}
+            pt.update(describe(final_gearset, final_metrics))
+            extra.append(pt)
+
+    print(f"[pareto] sweeping {a!r} vs {b!r}")
+    return run_pareto_sweep(optimize_craft_gearsets, recipe, service, character,
+                            a, b, describe, extra_points=extra)
+
+
+def _consumable_pet_slots(response_data):
+    """slots_json entries for the consumable and pet named in a result."""
+    slots_json = {}
+    if response_data.get('consumable'):
+        consumable_info = response_data['consumable']
+        from ui.catalog import get_item_catalog
+        catalog = get_item_catalog()
+        
+        def find_in_catalog(obj, name, item_type=None):
+            if isinstance(obj, dict):
+                if obj.get('name') == name and (item_type is None or obj.get('type') == item_type):
+                    return obj
+                for value in obj.values():
+                    result = find_in_catalog(value, name, item_type)
+                    if result:
+                        return result
+            elif isinstance(obj, list):
+                for item in obj:
+                    result = find_in_catalog(item, name, item_type)
+                    if result:
+                        return result
+            return None
+        
+        consumable_item = find_in_catalog(catalog.categories, consumable_info['name'], 'consumable')
+        if consumable_item:
+            slots_json['consumable'] = {
+                'itemId': consumable_item.get('id'),
+                'name': consumable_item.get('name'),
+                'icon_path': consumable_item.get('icon_path'),
+                'rarity': consumable_item.get('rarity', 'common'),
+                'stats': consumable_item.get('stats', {}),
+                'slot': 'consumable',
+                'type': 'consumable',
+                'keywords': consumable_item.get('keywords', []),
+                'counts_as_keywords': consumable_item.get('counts_as_keywords', []),
+                'counts_as_location': consumable_item.get('counts_as_location'),
+            }
+        else:
+            # Try fine consumable
+            is_fine = consumable_info['name'].endswith('(Fine)')
+            if is_fine:
+                base_name = consumable_info['name'].replace(' (Fine)', '')
+                base_item = find_in_catalog(catalog.categories, base_name, 'consumable')
+                if base_item:
+                    slots_json['consumable'] = {
+                        'itemId': base_item.get('id') + '_fine',
+                        'name': consumable_info['name'],
+                        'icon_path': base_item.get('icon_path'),
+                        'rarity': 'fine',
+                        'stats': base_item.get('stats_fine', base_item.get('stats', {})),
+                        'slot': 'consumable',
+                        'type': 'consumable',
+                        'is_fine': True,
+                        'keywords': base_item.get('keywords', []),
+                        'counts_as_keywords': base_item.get('counts_as_keywords', []),
+                        'counts_as_location': base_item.get('counts_as_location'),
+                    }
+    
+    if response_data.get('pet'):
+        pet_info = response_data['pet']
+        from ui.catalog import get_item_catalog
+        catalog = get_item_catalog()
+        
+        def find_in_catalog_local(obj, name, item_type=None):
+            if isinstance(obj, dict):
+                if obj.get('name') == name and (item_type is None or obj.get('type') == item_type):
+                    return obj
+                for value in obj.values():
+                    result = find_in_catalog_local(value, name, item_type)
+                    if result:
+                        return result
+            elif isinstance(obj, list):
+                for item in obj:
+                    result = find_in_catalog_local(item, name, item_type)
+                    if result:
+                        return result
+            return None
+        
+        pet_catalog_item = find_in_catalog_local(catalog.categories, pet_info['name'], 'pet')
+        if pet_catalog_item:
+            pet_level = pet_info.get('level', 1)
+            pet_max_level = pet_catalog_item.get('max_level', 3)
+            pet_variant = pet_info.get('variant') or 'normal'
+            # Determine correct icon based on level (not egg) + user's variant
+            pet_base = pet_info['name'].lower()
+            is_adult = pet_level >= pet_max_level if pet_max_level > 0 else pet_level >= 3
+            if is_adult:
+                pet_icon = f"/assets/icons/items/pets/{pet_base}_adult_{pet_variant}.svg"
+            else:
+                pet_icon = f"/assets/icons/items/pets/{pet_base}_juvenile_{pet_variant}.svg"
+            
+            slots_json['pet'] = {
+                'itemId': pet_catalog_item.get('id'),
+                'name': pet_catalog_item.get('name'),
+                'icon_path': pet_icon,
+                'slot': 'pet',
+                'type': 'pet',
+                'rarity': 'common',
+                'level': pet_level,
+                'variant': pet_variant,
+                'max_level': pet_max_level,
+                'levels': pet_catalog_item.get('levels', {}),
+                'stats': (pet_catalog_item.get('levels', {}).get(str(pet_level), {}) or {}).get('stats', {}),
+                'useAbility': pet_info.get('useAbility', False),
+            }
+    return slots_json
+
+
+def _pareto_slots(pareto):
+    """Store-ready copy of a pareto result: each point gets its own
+    consumable/pet slots so it can be equipped later."""
+    if not pareto or not pareto.get('points'):
+        return None
+    points = []
+    for p in pareto['points']:
+        q = {k: v for k, v in p.items() if k not in ('consumable', 'pet')}
+        q['slots'] = _consumable_pet_slots(p)
+        points.append(q)
+    return {**pareto, 'points': points}
+
+
 def save_result_to_db(response_data, session_uuid, db_path, sorting_priority, opt_type):
     """Save optimization result directly to the database.
     
@@ -3474,108 +3748,13 @@ def save_result_to_db(response_data, session_uuid, db_path, sorting_priority, op
         
         # Build slots_json — only consumable info needed
         # Generic items are resolved from store by generic::item::UUID on frontend load
-        slots_json = {}
-        
-        if response_data.get('consumable'):
-            consumable_info = response_data['consumable']
-            from ui.catalog import get_item_catalog
-            catalog = get_item_catalog()
-            
-            def find_in_catalog(obj, name, item_type=None):
-                if isinstance(obj, dict):
-                    if obj.get('name') == name and (item_type is None or obj.get('type') == item_type):
-                        return obj
-                    for value in obj.values():
-                        result = find_in_catalog(value, name, item_type)
-                        if result:
-                            return result
-                elif isinstance(obj, list):
-                    for item in obj:
-                        result = find_in_catalog(item, name, item_type)
-                        if result:
-                            return result
-                return None
-            
-            consumable_item = find_in_catalog(catalog.categories, consumable_info['name'], 'consumable')
-            if consumable_item:
-                slots_json['consumable'] = {
-                    'itemId': consumable_item.get('id'),
-                    'name': consumable_item.get('name'),
-                    'icon_path': consumable_item.get('icon_path'),
-                    'rarity': consumable_item.get('rarity', 'common'),
-                    'stats': consumable_item.get('stats', {}),
-                    'slot': 'consumable',
-                    'type': 'consumable',
-                    'keywords': consumable_item.get('keywords', []),
-                }
-            else:
-                # Try fine consumable
-                is_fine = consumable_info['name'].endswith('(Fine)')
-                if is_fine:
-                    base_name = consumable_info['name'].replace(' (Fine)', '')
-                    base_item = find_in_catalog(catalog.categories, base_name, 'consumable')
-                    if base_item:
-                        slots_json['consumable'] = {
-                            'itemId': base_item.get('id') + '_fine',
-                            'name': consumable_info['name'],
-                            'icon_path': base_item.get('icon_path'),
-                            'rarity': 'fine',
-                            'stats': base_item.get('stats_fine', base_item.get('stats', {})),
-                            'slot': 'consumable',
-                            'type': 'consumable',
-                            'is_fine': True,
-                            'keywords': base_item.get('keywords', []),
-                        }
-        
-        if response_data.get('pet'):
-            pet_info = response_data['pet']
-            from ui.catalog import get_item_catalog
-            if 'catalog' not in dir():
-                catalog = get_item_catalog()
-            
-            def find_in_catalog_local(obj, name, item_type=None):
-                if isinstance(obj, dict):
-                    if obj.get('name') == name and (item_type is None or obj.get('type') == item_type):
-                        return obj
-                    for value in obj.values():
-                        result = find_in_catalog_local(value, name, item_type)
-                        if result:
-                            return result
-                elif isinstance(obj, list):
-                    for item in obj:
-                        result = find_in_catalog_local(item, name, item_type)
-                        if result:
-                            return result
-                return None
-            
-            pet_catalog_item = find_in_catalog_local(catalog.categories, pet_info['name'], 'pet')
-            if pet_catalog_item:
-                pet_level = pet_info.get('level', 1)
-                pet_max_level = pet_catalog_item.get('max_level', 3)
-                pet_variant = pet_info.get('variant') or 'normal'
-                # Determine correct icon based on level (not egg) + user's variant
-                pet_base = pet_info['name'].lower()
-                is_adult = pet_level >= pet_max_level if pet_max_level > 0 else pet_level >= 3
-                if is_adult:
-                    pet_icon = f"/assets/icons/items/pets/{pet_base}_adult_{pet_variant}.svg"
-                else:
-                    pet_icon = f"/assets/icons/items/pets/{pet_base}_juvenile_{pet_variant}.svg"
-                
-                slots_json['pet'] = {
-                    'itemId': pet_catalog_item.get('id'),
-                    'name': pet_catalog_item.get('name'),
-                    'icon_path': pet_icon,
-                    'slot': 'pet',
-                    'type': 'pet',
-                    'rarity': 'common',
-                    'level': pet_level,
-                    'variant': pet_variant,
-                    'max_level': pet_max_level,
-                    'levels': pet_catalog_item.get('levels', {}),
-                    'stats': (pet_catalog_item.get('levels', {}).get(str(pet_level), {}) or {}).get('stats', {}),
-                    'useAbility': pet_info.get('useAbility', False),
-                }
-        
+        slots_json = _consumable_pet_slots(response_data)
+
+        # Trade-off curve points (see _recipe_pareto_sweep).
+        _par = _pareto_slots(response_data.get('pareto'))
+        if _par:
+            slots_json['_pareto'] = _par
+
         # Store alternatives in slots_json if present.
         # Use `is not None` (not truthy) so empty dicts are preserved — this lets
         # the client distinguish "alternatives computed but none found" from
@@ -5344,7 +5523,15 @@ def main():
             
             # Run optimization ONCE - consumable is treated as a slot
             initial_gearset = optimize_activity_gearsets.get_greedy_initial_solution(activity, character)
+            _seed, _seed_first = _activity_exact_seed(request, activity, character)
+            if _seed is not None and _seed_first:
+                # #1 is 100%: start local search from the exact gearset.
+                initial_gearset = _pick_better_start(_seed, initial_gearset, activity, character)
+                _seed = None
             final_gearset = optimize_activity_gearsets.local_search_refine(initial_gearset, activity, character, optimize_activity_gearsets.MAX_ITERATIONS)
+            if _seed is not None:
+                # #1 is below 100%: also refine from the exact gearset, keep the better.
+                final_gearset = _better_activity_final(final_gearset, _seed, activity, character)
             final_metrics, final_stats = optimize_activity_gearsets.calculate_gearset_metrics(final_gearset, activity, character, final=True, consumable=final_gearset.get('consumable'))
             
             best_gearset = final_gearset
@@ -6065,6 +6252,7 @@ def main():
             # optimize_for_service exactly ONCE with consumable=None and read the
             # chosen consumable back off the resulting gearset. This replaces the
             # old outer loop that re-ran the full optimize per consumable.
+            _install_recipe_exact_seed(request, recipe, character)
             if _recipe_opt_services and service is not None:
                 # Optimize services: jointly optimize a gearset for each
                 # unlocked + region-accessible candidate service (deduped by
@@ -6110,6 +6298,7 @@ def main():
                 final_gearset, final_metrics, iterations = optimize_craft_gearsets.optimize_for_service(
                     recipe, service, character, consumable=None
                 )
+            optimize_craft_gearsets.SEED_FN = None  # never leak into later runs (Pyodide reuses modules)
             best_consumable = final_gearset.get('consumable') if final_gearset else None
             
             if best_consumable:
@@ -6212,6 +6401,20 @@ def main():
                     result['alternatives'] = {}
                     result['locked_alternatives'] = {}
                     result['hidden_alternatives'] = {}
+
+            # Trade-off curve between the first two goals (feature request
+            # 7a7c1e32). Runs after alternatives so those still use the
+            # user's own priority list.
+            if request.get('pareto_sweep'):
+                try:
+                    result['pareto'] = _recipe_pareto_sweep(
+                        request, recipe, service, character,
+                        final_gearset, final_metrics, equipped_pet_use_ability,
+                    )
+                except Exception as e:
+                    import traceback
+                    print(f"⚠ Pareto sweep failed: {e}")
+                    traceback.print_exc()
             
             sys.stdout = old_stdout
             print(json.dumps(result))

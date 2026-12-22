@@ -1,3 +1,4 @@
+import { normalizeGearsetImport } from './utils/gearset-link.js';
 /**
  * Travel Import Gearset Modal
  *
@@ -147,7 +148,7 @@ export function showImportGearsetModal({ slotName = '', onConfirm, onCancel } = 
     // -----------------------------------------------------------------------
     const confirmBtn = overlay.querySelector('.travel-import-confirm-btn');
     confirmBtn.addEventListener('click', () => {
-        const raw = textarea.value.trim();
+        const raw = normalizeGearsetImport(textarea.value);
         if (!raw) {
             showError('Please paste a gearset export string.');
             return;

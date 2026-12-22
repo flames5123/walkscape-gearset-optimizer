@@ -23,7 +23,7 @@
 // goals-report worker-recycle fix was deployed + served no-store, yet Firefox
 // kept executing the OLD worker, so the OOM persisted). Bump WORKER_BUILD
 // whenever optimize-local-worker.js changes to force a fresh fetch.
-const WORKER_BUILD = 'fc-overlap-2';
+const WORKER_BUILD = 'xp-unit-3';
 const WORKER_URL = "/static/js/optimize-local-worker.js?b=" + WORKER_BUILD;
 const _workers = {}; // task -> Worker (one persistent instance each)
 
@@ -590,7 +590,12 @@ export function runStatsReportLocal(payload, onProgress) {
   // PHASE after the regular passes (mirroring the server's monolithic
   // run_fastest_craft_category), inside THIS shared path, before finalize.
   const _hasFC = _allCatsRaw.indexOf('fastest_craft') !== -1;
-  const _allCats = _allCatsRaw.filter((c) => c !== 'fastest_craft');
+  // XP per Recipe is also not a sharded job category: it runs as its own
+  // phase after Steps per Recipe (its trees build on the FC result), fanned
+  // across the same worker pool, one (item, variant) unit per task.
+  const _xpSkills = (((payload && payload.run_params && payload.run_params.skills_by_category) || {}).xp_per_recipe) || [];
+  const _hasXP = _allCatsRaw.indexOf('xp_per_recipe') !== -1 && _xpSkills.length > 0;
+  const _allCats = _allCatsRaw.filter((c) => c !== 'fastest_craft' && c !== 'xp_per_recipe');
   const _capOf = (c) => Math.max(1, Math.min(SR_CATEGORY_WORKER_CAP[c] || defaultWorkers, defaultWorkers));
   const _chunkOf = (c) => SR_CATEGORY_RECYCLE_CHUNK[c] || SR_RECYCLE_CHUNK;
   const _groupMap = new Map();
@@ -622,12 +627,38 @@ export function runStatsReportLocal(payload, onProgress) {
   // and folded into the denominator from the FIRST tick, so the count never
   // JUMPS when the FC phase starts and never GROWS mid-run.
   let _fcReserve = 0;      // fixed FC cell count added to every emit's total
+  let _chestDone = 0;      // chest activities /plan already solved server-side;
+                           // added to BOTH done and total so they show as done.
   let _fcPlanEarly = null; // the /plan response, reused by the FC phase
+  // The goals report's OWN pet/consumable options live in run_params, not the
+  // global ui_config. Forward them to /plan so server-side chest generation
+  // solves with the SAME settings (pets, consumables, "ignore < N owned").
+  const _fcPlanOpts = (rp) => {
+    const o = {}; rp = rp || {};
+    ['include_pets', 'include_consumables', 'use_pet_ability',
+     'include_fine_consumables', 'consumable_min_owned_enabled',
+     'consumable_min_owned', 'consumable_min_owned_operator',
+     'consumable_use_hidden'].forEach((k) => { if (rp[k] !== undefined) o[k] = rp[k]; });
+    // Job-board "Find & rerun steps for you" scopes the FC solve to the board's
+    // own goal craft refs; /plan intersects its candidate set with them so the
+    // local run's todo_refs (-> fcPayload.only_refs) cover only those items.
+    if (Array.isArray(rp.fastest_craft_refs) && rp.fastest_craft_refs.length) {
+      o.fastest_craft_refs = rp.fastest_craft_refs;
+    }
+    return o;
+  };
+  // Every progress emit goes through _report, which adds the XP per Recipe
+  // units (reserved up front) on top of the regular + FC counts.
+  let _xpReserve = 0, _xpDone = 0, _lastD = 0, _lastT = 0;
+  const _report = (d, t) => {
+    _lastD = d; _lastT = t;
+    if (onProgress) onProgress(d + _xpDone, t + _xpReserve);
+  };
   const emit = () => {
     if (!onProgress) return;
     let done = doneBase + perShardDone.reduce((a, b) => a + b, 0);
     if (globalTotal > 0) done = Math.min(done, globalTotal);
-    try { onProgress(done, globalTotal + _fcReserve); } catch (e) { /* ignore */ }
+    try { _report(done + _chestDone, globalTotal + _fcReserve + _chestDone); } catch (e) { /* ignore */ }
   };
 
   console.log(tag, 'running locally: ' + _groups.map(g => g.cats.join('+') + '@' + g.workers + 'w/c' + g.chunk).join(', '));
@@ -1002,8 +1033,31 @@ export function runStatsReportLocal(payload, onProgress) {
     const craftTotal = units.reduce((a, u) => a + (u.is_item ? (u.variant === 'fine' ? 5 : 6) : 1), 0);
     let _craftDone = 0;
     const _emitCraft = () => { try { onFcProgress && onFcProgress(_craftDone, craftTotal); } catch (_) { /* ignore */ } };
+    // Incremental persistence: items whose details changed since the last flush.
+    // Flushed to the server at intervals (below) so a mid-run refresh/cancel
+    // KEEPS the crafts solved so far — every other goals-report category already
+    // posts back incrementally; the overlap pipeline used to persist only at the
+    // very end, so a 5-min run that was refreshed/cancelled stored NOTHING.
+    const _dirty = new Set();
     const _put = (ref, variant, quality, detail) => {
-      const d = _pi(ref).details; (d[variant] || (d[variant] = {}))[quality] = detail; _craftDone++; _emitCraft();
+      const d = _pi(ref).details; (d[variant] || (d[variant] = {}))[quality] = detail; _dirty.add(ref); _craftDone++; _emitCraft();
+    };
+    const _flushRefs = async (refs) => {
+      for (const ref of refs) {
+        const pi = perItem[ref];
+        if (!pi || !Object.keys(pi.details).length) continue;
+        try {
+          await _postJsonWithRetry('/api/fastest-craft/local-result', {
+            session_uuid: fcPayload.session_uuid,
+            items: [{ output_ref: ref, recipe_name: pi.recipe_name, details: pi.details }],
+            gather_scope_keys: Array.from(pi.gk) });
+        } catch (e) { console.error(tag, 'overlap incremental persist failed ' + ref + ':', e); }
+      }
+    };
+    const _flushDirty = async () => {
+      if (!_dirty.size) return;
+      const refs = Array.from(_dirty); _dirty.clear();
+      await _flushRefs(refs);
     };
     let _tiAbs = 0;
     const _setTi = (abs) => { if (abs > _tiAbs) { _tiAbs = abs; try { onTiProgress && onTiProgress(_tiAbs); } catch (_) { /* ignore */ } } };
@@ -1148,10 +1202,15 @@ export function runStatsReportLocal(payload, onProgress) {
       signal();
       await craftLoop(worker);
     };
+    // Flush completed crafts to the server every few seconds while the pass
+    // runs, so a refresh/cancel keeps everything solved up to that point.
+    const _flushTimer = setInterval(() => { _flushDirty().catch(() => {}); }, 3000);
     try { await Promise.all(pool.map((w, k) => workerJob(w, k))); }
     catch (e) { console.error(tag, 'overlap scheduler threw:', e); anyErr = true; }
     gatherPassDone = true; signal();
     try { await poll; } catch (_) { /* ignore */ }
+    clearInterval(_flushTimer);
+    try { await _flushDirty(); } catch (_) { /* best-effort final incremental flush */ }
     if (anyErr) return false;
     if (_craftDone < craftTotal) { console.warn(tag, 'overlap incomplete ' + _craftDone + '/' + craftTotal + ' -> fallback'); return false; }
 
@@ -1226,14 +1285,40 @@ export function runStatsReportLocal(payload, onProgress) {
       try {
         const _rp0 = payload.run_params || {};
         const _pr0 = await _postJsonWithRetry('/api/fastest-craft/plan',
-          { categories: _rp0.fastest_craft_categories || [] });
+          Object.assign({ categories: _rp0.fastest_craft_categories || [] },
+            _fcPlanOpts(_rp0)));
         if (_pr0 && _pr0.ok) {
           _fcPlanEarly = await _pr0.json();
+          // target_items_missing counts the gathers the crafts need. When the
+          // run ALSO selected the target_items category, the regular passes
+          // already solve those gathers and count them in globalTotal — so
+          // adding target_items_missing here DOUBLE-COUNTS them (58 -> 90). Only
+          // reserve the FC gathers when target_items is NOT a selected category
+          // (an FC-only run must solve its own gathers).
+          const _tiSel = Array.isArray(_rp0.categories)
+            && _rp0.categories.indexOf('target_items') !== -1;
           _fcReserve = ((_fcPlanEarly && _fcPlanEarly.fc_todo_cells) || 0)
-            + ((_fcPlanEarly && _fcPlanEarly.target_items_missing) || 0);
+            + (_tiSel ? 0 : ((_fcPlanEarly && _fcPlanEarly.target_items_missing) || 0));
+          // Chest activities /plan just solved server-side are already done, so
+          // credit them in both done and total (e.g. 11 -> 35 when it solved 24).
+          _chestDone = (_fcPlanEarly && _fcPlanEarly.chests_generated) || 0;
           try { emit(); } catch (_) { /* ignore */ }
         }
       } catch (e) { console.error(tag, 'early fastest_craft /plan failed (count may jump):', e); }
+    }
+    // XP per Recipe: list the missing/stale units now and reserve them in the
+    // denominator, so the bar shows the full total from the first tick.
+    let _xpUnits = [];
+    let _xpShapes = null;
+    if (_hasXP) {
+      try {
+        const _xr = await _postJsonWithRetry('/api/xp-per-recipe/plan', { skills: _xpSkills });
+        const _xj = (_xr && _xr.ok) ? await _xr.json() : null;
+        _xpUnits = (_xj && Array.isArray(_xj.units)) ? _xj.units : [];
+        _xpShapes = (_xj && _xj.shapes) || null;
+        _xpReserve = _xpUnits.length;
+        try { emit(); } catch (_) { /* ignore */ }
+      } catch (e) { console.error(tag, 'xp_per_recipe /plan failed (skipping XP):', e); _xpUnits = []; }
     }
     for (let gi = 0; gi < _groups.length; gi++) {
       const g = _groups[gi];
@@ -1296,11 +1381,19 @@ export function runStatsReportLocal(payload, onProgress) {
       let _plan = _fcPlanEarly;
       if (!_plan) {
         try {
-          const _pr = await _postJsonWithRetry('/api/fastest-craft/plan', { categories: _selIds });
+          const _pr = await _postJsonWithRetry('/api/fastest-craft/plan',
+            Object.assign({ categories: _selIds }, _fcPlanOpts(rp)));
           if (_pr && _pr.ok) _plan = await _pr.json();
         } catch (e) { console.error(tag, 'fastest_craft /plan failed, solving all:', e); }
+        // Early plan failed: this refetch is the one that generated the chests.
+        if (!_chestDone && _plan) { _chestDone = _plan.chests_generated || 0; try { emit(); } catch (_) {} }
       }
-      const _tiMissing = (_plan && _plan.target_items_missing) || 0;
+      // Zero the FC gather count when target_items is a selected category —
+      // the regular passes own (and already counted) those gathers, so adding
+      // them here double-counts the denominator (matches the up-front reserve).
+      const _tiSelPhase = Array.isArray(rp.categories)
+        && rp.categories.indexOf('target_items') !== -1;
+      const _tiMissing = _tiSelPhase ? 0 : ((_plan && _plan.target_items_missing) || 0);
       const _fcTotPlanned = _plan ? (_plan.fc_todo_cells || 0) : null;
       // Thread the goals report's SELECTED pet / consumable options onto
       // fcPayload.ui_config so FC solves exactly what every other panel on the
@@ -1324,6 +1417,17 @@ export function runStatsReportLocal(payload, onProgress) {
         _fcUi.consumable_min_owned_operator = rp.consumable_min_owned_operator;
       if (rp.consumable_use_hidden !== undefined)
         _fcUi.consumable_use_hidden = !!rp.consumable_use_hidden;
+      // Chest-leaf reuse: pull the saved best-chest-farming number per chest so
+      // the worker (which can't read the DB or import the chest optimizer) pins
+      // its chest leaves to the SAME number the chest report shows, instead of
+      // re-solving with throughput gear. Best-effort — on failure the worker
+      // falls back to its own chest solve.
+      try {
+        const _cr = await fetch('/api/fastest-craft/chest-reuse').then((x) => (x.ok ? x.json() : null));
+        if (_cr && _cr.ok && _cr.chest_reuse && Object.keys(_cr.chest_reuse).length) {
+          _fcUi._fc_chest_reuse = _cr.chest_reuse;
+        }
+      } catch (e) { console.error(tag, 'fastest_craft chest-reuse fetch failed (worker will re-solve):', e); }
       const fcPayload = {
         session_uuid: _sessUuid,
         selected_ids: _selIds,
@@ -1337,7 +1441,11 @@ export function runStatsReportLocal(payload, onProgress) {
       // Declared BEFORE the gather phase so its progress drives the bar too.
       let _fcDone = 0, _fcTot = _fcTotPlanned || 0, _tiDone = 0;
       const _emitFc = () => {
-        try { if (onProgress) onProgress(_regDone + _fcDone + _tiDone, _regTotal + _fcTot + _tiMissing); } catch (_) { /* ignore */ }
+        // Include _chestDone on BOTH sides, same as the regular emit(). The
+        // chests were solved server-side and already counted during the early
+        // phase; without this the FC-phase emit drops them and the bar regresses
+        // from 35 to 11 (final "24/35" instead of "35/35").
+        try { _report(_regDone + _fcDone + _tiDone + _chestDone, _regTotal + _fcTot + _tiMissing + _chestDone); } catch (_) { /* ignore */ }
       };
       // Paint the counter IMMEDIATELY (0/58) the instant /plan returns, so the
       // user never sees a silent "Starting…". Before this, the first progress
@@ -1353,7 +1461,29 @@ export function runStatsReportLocal(payload, onProgress) {
       // waiting for a batch of 4). The craft phase then pins the just-solved
       // gathers via /gather-reuse. Best-effort: a key error just leaves that
       // gather for FC's own solve (unchanged fallback).
-      const _candKeys = (_plan && Array.isArray(_plan.candidate_keys)) ? _plan.candidate_keys : [];
+      let _candKeys = (_plan && Array.isArray(_plan.candidate_keys)) ? _plan.candidate_keys : [];
+      // Drop gathers the regular target-items pass ALREADY solved. That pass
+      // runs BEFORE this FC phase, so any gather the user ALSO selected as a
+      // target item is already stored. Without this, the FC gather pass
+      // re-solves them and polls /gather-progress for minutes (the co-selected
+      // dup: "toolboxes alone = 15s, toolboxes + their target items = 5min").
+      // Toolboxes-alone has no prior pass, so nothing is dropped (unchanged).
+      try {
+        const _rr = await fetch('/api/fastest-craft/gather-reuse').then((x) => (x.ok ? x.json() : null));
+        const _have = (_rr && _rr.ok && _rr.gather_reuse) ? _rr.gather_reuse : null;
+        if (_have && _candKeys.length) {
+          const _before = _candKeys.length;
+          _candKeys = _candKeys.filter((k) => {
+            const p = String(k).split('::');
+            const rk = (p[1] || '').toLowerCase() + '::' + (p[2] || '');
+            return !(rk in _have);   // keep only gathers NOT already solved
+          });
+          if (_candKeys.length !== _before) {
+            console.log(tag, 'fastest_craft: skipped ' + (_before - _candKeys.length)
+              + ' gather(s) already solved by the target-items pass');
+          }
+        }
+      } catch (_) { /* keep the full candidate list on any error */ }
       // ===== OVERLAP PIPELINE (preferred) =====
       // Try the dependency-aware gather->craft pipeline first: one pool, no
       // wall — each craft is released the moment ITS gathers finish, so crafts
@@ -1556,6 +1686,65 @@ export function runStatsReportLocal(payload, onProgress) {
       // leaf-memo vs static-candidate differences make the running tally
       // approximate; the plan's target_items_missing is the budget).
       _tiDone = _tiMissing; _emitFc();
+    }
+    // XP PHASE (xp_per_recipe): after Steps per Recipe, fan every planned
+    // (item, variant) unit across the worker pool. Each result is POSTed to
+    // the server, which adds the stale bitmaps and stores the row.
+    if (_hasXP && _xpUnits.length) {
+      const rp = payload.run_params || {};
+      const sess = payload.session || {};
+      const _xpUi = Object.assign({}, sess.ui_config || {}, {
+        optimize_pets: !!rp.include_pets,
+        optimize_consumables: !!rp.include_consumables,
+        use_pet_ability: rp.use_pet_ability !== false,
+      });
+      ['include_fine_consumables', 'consumable_min_owned_enabled', 'consumable_min_owned',
+       'consumable_min_owned_operator', 'consumable_use_hidden'].forEach((k) => {
+        if (rp[k] !== undefined) _xpUi[k] = rp[k];
+      });
+      let _xpGather = null;
+      try {
+        // Target Items rows for every gather these trees use (dedups server-side).
+        await _postJsonWithRetry('/api/xp-per-recipe/generate-gathers', {
+          refs: Array.from(new Set(_xpUnits.map((u) => u.ref))), run_id: runId || '' });
+      } catch (e) { console.error(tag, 'xp_per_recipe generate-gathers failed (workers will self-solve):', e); }
+      try {
+        const _cr = await fetch('/api/fastest-craft/chest-reuse').then((x) => (x.ok ? x.json() : null));
+        if (_cr && _cr.ok && _cr.chest_reuse && Object.keys(_cr.chest_reuse).length) _xpUi._fc_chest_reuse = _cr.chest_reuse;
+        const _gr = await fetch('/api/fastest-craft/gather-reuse').then((x) => (x.ok ? x.json() : null));
+        if (_gr && _gr.ok && _gr.gather_reuse && Object.keys(_gr.gather_reuse).length) _xpGather = _gr.gather_reuse;
+      } catch (e) { console.error(tag, 'xp_per_recipe reuse fetch failed (workers will self-solve):', e); }
+      const pool = _getStatsWorkers(_statsWorkerCount());
+      let _xpOk = 0;
+      if (pool && pool.length) {
+        try {
+          await _prewarmWorker(pool[0], 'x0');
+          if (pool.length > 1) await Promise.all(pool.slice(1).map((w, i) => _prewarmWorker(w, 'x' + (i + 1))));
+        } catch (_) { /* workers boot lazily on first task */ }
+        const _xpJobs = _xpUnits.map((u) => ({ task: 'xp-unit', unit: u, payload: {
+          ref: u.ref, variant: u.variant, run_id: runId || '', session_data: sess.character_config || {},
+          ui_config: _xpUi, gather_reuse: _xpGather, saved_shapes: _xpShapes } }));
+        const _xpPosts = [];
+        const _xpErr = await _fcPoolMap(pool, _xpJobs, (job, res) => {
+          _xpDone += 1; _xpOk += 1;
+          try { _report(_lastD, _lastT); } catch (_) { /* ignore */ }
+          const u = job.unit;
+          _xpPosts.push(_postJsonWithRetry('/api/xp-per-recipe/local-result', {
+            include_pets: !!rp.include_pets, include_consumables: !!rp.include_consumables,
+            use_pet_ability: rp.use_pet_ability !== false,
+            units: [{ ref: u.ref, variant: u.variant, recipe_name: u.recipe_name,
+                      detail: (res && res.detail) || null,
+                      subtree_scope_keys: (res && res.subtree_scope_keys) || [],
+                      shapes: (res && res.shapes) || null }],
+          }).catch((e) => console.error(tag, 'xp-unit POST failed ' + u.ref + ':', e)));
+        });
+        if (_xpErr) console.error(tag, 'xp_per_recipe: some units failed:', _xpErr);
+        await Promise.all(_xpPosts);
+      }
+      // Failed units stay unsolved (still flagged stale); snap the bar to done.
+      _xpDone = _xpReserve;
+      try { _report(_lastD, _lastT); } catch (_) { /* ignore */ }
+      try { relayLines.push('[xp-per-recipe] ' + _xpOk + '/' + _xpUnits.length + ' unit(s) across ' + ((pool && pool.length) || 0) + ' worker(s)'); } catch (_) { /* noop */ }
     }
     // Relay the collected browser-side diagnostics to the server so they land
     // in server_logs / bug reports (one POST for the whole run).

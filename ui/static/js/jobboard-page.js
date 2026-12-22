@@ -33,8 +33,21 @@ const QUALITY_COLOR = {
 };
 function qualColor(tok) { return QUALITY_COLOR[String(tok || '').toLowerCase()] || 'var(--text-primary)'; }
 
+// Pseudo-currency goal items whose "steps for you" come from a Fastest Target
+// Items CURRENCY GROUP (metric = units/1k steps), not a per-item Steps/item row.
+// Map the goal item's normalized slug -> its currency group slug.
+const CURRENCY_ITEM_TO_GROUP = {
+    'sea_shell': 'sea_shells',
+    'adventurers_guild_token': 'adventurers_guild_tokens',
+};
+
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Reusable bouncing-dots loading indicator. The animation lives in the shared
+// `.ws-loading-dots` CSS class (styles.css) — scale it by overriding --dot-size.
+const WS_LOADING_DOTS = '<span class="ws-loading-dots" role="status" aria-label="Loading">'
+    + '<span class="ws-loading-dot"></span><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span></span>';
 
 function qualWord(tok) { return QUALITY_WORD[String(tok || '').toLowerCase()] ?? ''; }
 
@@ -76,7 +89,35 @@ const STATUS_OPTIONS = [
     { key: 'uncompleted', label: 'Uncompleted' },
 ];
 
-const DEFAULT_FILTERS = { q: '', factions: [], locations: [], tiers: [], rewards: [], handIn: [], status: 'all' };
+// ── "Source" filter options ───────────────────────────────────────────────────
+// Where a job's goal items come from. A job matches if ANY goal item has a
+// selected source. Classification mirrors the "Steps for you" logic: craftable
+// first, then skill-chest drop, else a direct activity drop.
+const SOURCE_OPTIONS = [
+    { key: 'chest', label: 'Skill chest', icon: '/assets/icons/keywords/chest.svg' },
+    { key: 'activity', label: 'Activity (Materials and Loot)', icon: '/assets/icons/activities.svg' },
+    { key: 'crafting', label: 'Recipes', icon: '/assets/icons/recipes.svg' },
+];
+
+// ── "Skill" filter options ────────────────────────────────────────────────────
+// All skills in the app's default grouped order (Gathering, Artisan, Utility).
+// A job matches if ANY goal item belongs to a checked skill (backend resolves
+// each item's skills from the dropping activity's MAIN skill, its recipe skill,
+// or its chest's skill). Keys are lowercase skill ids.
+// The Skill filter's options + per-category group buttons are built from the
+// live GET /api/skills list (ui/app.py get_skills -> util/walkscape_constants
+// Skill), so a NEW skill added to the game data shows up automatically, in its
+// category, with its icon — nothing here to edit. The list below is only a
+// fallback used until that fetch lands (or if it fails). Category display
+// order is fixed; any unknown category the API adds is appended after these.
+const SKILL_CATEGORY_ORDER = ['Gathering', 'Artisan', 'Utility'];
+const SKILL_FALLBACK = {
+    Gathering: ['fishing', 'foraging', 'hunting', 'mining', 'woodcutting'],
+    Artisan: ['carpentry', 'cooking', 'crafting', 'smithing', 'tailoring', 'trinketry'],
+    Utility: ['agility'],
+};
+
+const DEFAULT_FILTERS = { q: '', factions: [], locations: [], tiers: [], rewards: [], handIn: [], status: 'all', source: [], skills: [] };
 
 export class JobBoardPage {
     constructor(selector) {
@@ -118,31 +159,50 @@ export class JobBoardPage {
         this.el.style.display = 'block';   // .jobboard-page positions it; display gates visibility
         document.body.classList.add('jobboard-open');
         document.getElementById('jobboard-nav-btn')?.classList.add('active');
-        // Drop the cached report state so returning from a Find/optimize run
-        // re-pulls the latest results (previously it stayed "Find").
-        this._reportStatePromise = null;
-        this._reportStateReady = false;
+        // Steps-for-you: show the CACHED numbers instantly (survives leaving +
+        // returning and a full tab reload), then refresh from the server in the
+        // background without blanking the cells. _ensureReportState builds into
+        // locals and swaps atomically, so nulling the promise while keeping
+        // _reportStateReady true shows cached values until the fresh fetch lands.
+        if (!this._reportStateReady) { try { this._hydrateReportCache(); } catch (_) {} }
+        this._reportStatePromise = null;   // force a background refresh on open
         this._loadFilters();
         // Trading's job-item badge → focus the job board on that item: set the
         // search and clear every other filter so the matching job is visible.
         const _focus = window._jobboardPendingFocus;
         window._jobboardPendingFocus = null;
-        await this._loadData();
-        if (_focus) {
+        const _applyFocus = () => {
+            if (!_focus) return;
             this.filters.q = this._menuName(_focus);
             this.filters.status = 'all';
             this.filters.factions = []; this.filters.locations = []; this.filters.tiers = [];
             this.filters.rewards = []; this.filters.bonus = []; this.filters.handIn = [];
             this._saveFilters();
+        };
+        // Instant open: if the static board is cached (in-memory from a prior
+        // open, or hydrated from sessionStorage after a reload), render it NOW
+        // and refresh owned counts / listings in the background. Only a true
+        // cold start shows "Loading job boards…".
+        if (!(this.data && Array.isArray(this.data.jobs))) {
+            try { this._hydrateBoardCache(); } catch (_) { /* non-fatal */ }
         }
-        this._render();
+        if (this.data && Array.isArray(this.data.jobs)) {
+            _applyFocus();
+            this._render();
+            this._loadData(true);   // background refresh; re-renders when done
+        } else {
+            await this._loadData();
+            _applyFocus();
+            this._render();
+        }
     }
 
     // Re-fetch the goals-report results + stale state and re-render, so
     // "Steps for you" cells reflect runs that completed since last load.
     _refreshReportState() {
+        // Keep _reportStateReady true so the current numbers stay on screen
+        // while the refetch runs (it builds into locals and swaps atomically).
         this._reportStatePromise = null;
-        this._reportStateReady = false;
         this._ensureReportState();   // refetches; re-renders on resolve when open
     }
 
@@ -210,7 +270,29 @@ export class JobBoardPage {
             if (all) {
                 e.preventDefault(); e.stopPropagation();
                 const sp = window._statsReportPage;
-                if (sp && typeof sp.runAllStale === 'function') sp.runAllStale();
+                // Open the goals report and run the SAME parallel pipeline the
+                // report uses: force in target_items + chests + fastest_craft so
+                // every missing/stale item AND craft is solved (stale_only skips
+                // fresh). Crafts run in the worker pool with the progress bar —
+                // not one-at-a-time.
+                if (sp && typeof sp.runAllStale === 'function') {
+                    // Scope the FC solve to the board's OWN goal craft refs, so
+                    // the bulk button doesn't re-solve every craftable (incl.
+                    // items the user cleared from goals — the Tarsilium sword).
+                    // stale_only then narrows these to the missing/stale ones.
+                    // Empty => fall back to all craftables (prior behavior).
+                    let _craftRefs = null;
+                    try {
+                        _craftRefs = Array.from(this.el.querySelectorAll('[data-jb-craft-ref]'))
+                            .map((n) => n.getAttribute('data-jb-craft-ref')).filter(Boolean);
+                        _craftRefs = Array.from(new Set(_craftRefs));
+                    } catch (_) { _craftRefs = null; }
+                    sp.runAllStale({
+                        forceCategories: ['target_items', 'chests', 'fastest_craft'],
+                        allFastestCraft: true,
+                        fastestCraftRefs: (_craftRefs && _craftRefs.length) ? _craftRefs : null,
+                    });
+                }
                 return;
             }
             const cell = e.target.closest && e.target.closest('.jb-steps-link, .jb-steps-find, .jb-steps-rerun');
@@ -220,9 +302,16 @@ export class JobBoardPage {
             const isChest = cell.getAttribute('data-jb-steps-chest') === '1';
             const sp = window._statsReportPage;
             if (!sp || !name) return;
+            // Clear the board search first so the reveal isn't blocked by a
+            // stale filter.
+            this._clearSearch();
+            const _isLink = cell.classList.contains('jb-steps-link');
+            const _action = _isLink ? 'reveal' : (isChest ? 'runForChest' : 'runForTargetItem');
+            console.log('[jobboard] steps-for-you click name=' + name + ' isChest=' + isChest
+                + ' action=' + _action + ' t=' + Date.now());
             // Fresh number -> just navigate/scroll (do NOT reoptimize). Find /
             // Rerun -> run the single-item/chest optimization.
-            if (cell.classList.contains('jb-steps-link') && typeof sp.revealReportItem === 'function') {
+            if (_isLink && typeof sp.revealReportItem === 'function') {
                 sp.revealReportItem(name, isChest);
             } else if (isChest && typeof sp.runForChest === 'function') {
                 sp.runForChest(name);
@@ -251,6 +340,44 @@ export class JobBoardPage {
                     this._openBetterJobTip(warn, warn.getAttribute('data-jb-better'));
                     return;
                 }
+                // Craft "steps for you" number / Alt link -> open the goals
+                // report FC row at this quality. Document-level so it also works
+                // inside the Alt popover (mounted outside this.el).
+                const clink = e.target.closest && e.target.closest('.jb-steps-craft-link[data-jb-craft-ref]');
+                if (clink) {
+                    e.preventDefault(); e.stopPropagation();
+                    const sp = window._statsReportPage;
+                    const ref = clink.getAttribute('data-jb-craft-ref');
+                    const q = clink.getAttribute('data-jb-craft-q') || 'Normal';
+                    this._clearSearch();
+                    console.log('[jobboard] craft steps-for-you click ref=' + ref + ' q=' + q
+                        + ' action=revealFastestCraftItem t=' + Date.now());
+                    if (sp && typeof sp.revealFastestCraftItem === 'function') sp.revealFastestCraftItem(ref, q);
+                    return;
+                }
+                // Craft Find / Rerun -> solve this ONE craft (all qualities),
+                // then reload the map and re-render so the number appears.
+                const cfind = e.target.closest && e.target.closest('.jb-steps-craft-find[data-jb-craft-ref]');
+                if (cfind) {
+                    e.preventDefault(); e.stopPropagation();
+                    const sp = window._statsReportPage;
+                    const ref = cfind.getAttribute('data-jb-craft-ref');
+                    const q = cfind.getAttribute('data-jb-craft-q') || 'Normal';
+                    if (!sp || typeof sp.runForCraft !== 'function' || !ref) return;
+                    if (cfind.getAttribute('data-busy') === '1') return;
+                    this._clearSearch();
+                    console.log('[jobboard] craft find/rerun click ref=' + ref + ' q=' + q
+                        + ' action=runForCraft t=' + Date.now());
+                    cfind.setAttribute('data-busy', '1'); cfind.textContent = '…';
+                    // Open the goals report and solve this one craft THERE, then
+                    // reveal it. Not inline on the board (the inline re-render
+                    // mid-solve caused issues).
+                    if (window.location.hash !== '#goals-report') window.location.hash = '#goals-report';
+                    Promise.resolve(sp.runForCraft(ref)).then(() => {
+                        if (typeof sp.revealFastestCraftItem === 'function') sp.revealFastestCraftItem(ref, q);
+                    });
+                    return;
+                }
                 const link = e.target.closest && e.target.closest('.jb-item-link[data-jb]');
                 if (!link) return;
                 e.preventDefault(); e.stopPropagation();
@@ -265,17 +392,75 @@ export class JobBoardPage {
         }
     }
 
-    // ── Data ──────────────────────────────────────────────────────────────────
-    async _loadData() {
-        const content = this.el.querySelector('[data-content]');
-        content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-secondary);">Loading job boards…</div>';
+    // Clear the board search box so a "Steps for you" click always lands on the
+    // item (a stray search filter otherwise left the reveal looking in a
+    // filtered-away row).
+    _clearSearch() {
         try {
-            const [data, catalog, owned] = await Promise.all([
+            if (!this.filters.q) return;
+            this.filters.q = '';
+            this._saveFilters();
+            const inp = this.el && this.el.querySelector('input[type="search"]');
+            if (inp) inp.value = '';
+            this._renderTable();
+        } catch (_) { /* non-fatal */ }
+    }
+
+    // ── Board cache (sessionStorage) ────────────────────────────────────────
+    // The jobs + catalog maps are STATIC for a session; only owned counts,
+    // plan/complete status, and steps-for-you change. Cache the static board so
+    // re-opening (or a full reload) paints instantly instead of showing
+    // "Loading job boards…" every time, then refresh the dynamic bits in the
+    // background.
+    _boardCacheKey() {
+        let sid = '';
+        try {
+            const m = document.cookie.match(/(?:^|;\s*)session_uuid=([^;]+)/);
+            sid = (m && m[1]) || '';
+        } catch (_) { sid = ''; }
+        return 'jobboard.board.v1.' + (sid || 'anon');
+    }
+
+    _saveBoardCache() {
+        try {
+            sessionStorage.setItem(this._boardCacheKey(), JSON.stringify({
+                data: this.data,
+                iconBySlug: this.iconBySlug,
+                nameBySlug: this.nameBySlug,
+                craftIdBySlug: this.craftIdBySlug,
+            }));
+        } catch (_) { /* quota / unavailable — non-fatal */ }
+    }
+
+    _hydrateBoardCache() {
+        try {
+            const raw = sessionStorage.getItem(this._boardCacheKey());
+            if (!raw) return false;
+            const p = JSON.parse(raw);
+            if (!p || !p.data || !Array.isArray(p.data.jobs)) return false;
+            this.data = p.data;
+            this.iconBySlug = p.iconBySlug || {};
+            this.nameBySlug = p.nameBySlug || {};
+            this.craftIdBySlug = p.craftIdBySlug || {};
+            return true;
+        } catch (_) { return false; }
+    }
+
+    // ── Data ──────────────────────────────────────────────────────────────────
+    async _loadData(background = false) {
+        const content = this.el.querySelector('[data-content]');
+        // Background refresh keeps the cached board on screen (no "Loading"
+        // flash); only a cold first load blanks to the loading message.
+        if (!background) content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-secondary);">Loading job boards…</div>';
+        try {
+            const [data, catalog, owned, skillsMeta] = await Promise.all([
                 fetch('/api/jobboard/data').then((r) => r.json()),
                 fetch('/api/catalog').then((r) => r.json()).catch(() => ({ items: [] })),
                 fetch('/api/owned-by-quality').then((r) => r.ok ? r.json() : null).catch(() => null),
+                fetch('/api/skills').then((r) => r.ok ? r.json() : null).catch(() => null),
             ]);
             this.data = data;
+            if (skillsMeta && skillsMeta.by_category) this.skillsMeta = skillsMeta;
             this.owned = (owned && owned.owned) || {};   // { slug: { token: qty } }
             // /api/owned-by-quality is built from all_items_raw (inventory +
             // bank + gear) only. Chest-collection items (Gold pan, Wintry pan,
@@ -336,6 +521,14 @@ export class JobBoardPage {
             .then((r) => (r.ok ? r.json() : null))
             .then((d) => { this.handin = (d && d.handin) || {}; this.matColors = (d && d.mat_colors) || {}; if (document.body.classList.contains('jobboard-open')) this._renderTable(); })
             .catch(() => { /* leave empty */ });
+        // Persist the static board (jobs + catalog maps) so the next open /
+        // reload paints instantly from cache.
+        this._saveBoardCache();
+        // Background refresh: the cached board is already on screen, so just
+        // re-render with the freshly fetched owned counts / listings.
+        if (background && document.body.classList.contains('jobboard-open')) {
+            try { this._render(); } catch (_) { /* non-fatal */ }
+        }
     }
 
     _icon(slug) { return slug ? (this.iconBySlug[slug] || '') : ''; }
@@ -504,6 +697,24 @@ export class JobBoardPage {
             onChange: (sel) => { this.filters.bonus = sel; this._saveFilters(); this._renderTable(); },
         });
         more.appendChild(this._controls.bonus.el);
+
+        this._controls.source = this._multiSelect({
+            label: 'Source', allLabel: 'All sources',
+            options: SOURCE_OPTIONS.map((s) => ({ key: s.key, label: s.label, icon: s.icon })),
+            selected: this.filters.source,
+            onChange: (sel) => { this.filters.source = sel; this._saveFilters(); this._renderTable(); },
+        });
+        more.appendChild(this._controls.source.el);
+
+        const skillCfg = this._skillFilterConfig();
+        this._controls.skills = this._multiSelect({
+            label: 'Skill', allLabel: 'All skills',
+            options: skillCfg.options,
+            groupButtons: skillCfg.groupButtons,
+            selected: this.filters.skills,
+            onChange: (sel) => { this.filters.skills = sel; this._saveFilters(); this._renderTable(); },
+        });
+        more.appendChild(this._controls.skills.el);
 
         let moreOpen = !!this.filters.moreOpen;
         const applyMore = (animate) => {
@@ -687,10 +898,65 @@ export class JobBoardPage {
         if (f.tiers.length && !f.tiers.includes(job.tier.key)) return false;
         if (f.rewards.length && !this._rewardKeys(job).some((k) => f.rewards.includes(k))) return false;
         if (f.bonus && f.bonus.length) { const bs = job.bonus ? 'bonus' : 'not_bonus'; if (!f.bonus.includes(bs)) return false; }
+        if (f.source && f.source.length) { const src = this._goalSources(job); if (!f.source.some((k) => src.has(k))) return false; }
+        if (f.skills && f.skills.length) { const sk = this._jobSkills(job); if (!f.skills.some((k) => sk.has(k))) return false; }
         if (f.status && f.status !== 'all' && this._jobStatus(job.id) !== f.status) return false;
         if (f.handIn.length && !this._handInMatch(job, f.handIn)) return false;
         if (f.q && f.q.trim()) { if (!this._textMatch(job, f.q.trim().toLowerCase())) return false; }
         return true;
+    }
+
+    // Source(s) of a job's goal items, as a Set of SOURCE_OPTIONS keys. Mirrors
+    // the "Steps for you" priority: craftable -> crafting; else a skill-chest
+    // drop -> chest; else a direct activity drop -> activity. _craftableByName
+    // loads async; until it does, craftable items fall through to activity, and
+    // _ensureCraftable re-renders when ready.
+    _goalSources(job) {
+        const out = new Set();
+        for (const g of (job.goals || [])) {
+            const it = g.item || {};
+            const name = this._menuName(it.slug || '');
+            if (this._craftableByName && this._craftableByName[name.toLowerCase()]) out.add('crafting');
+            else if ((it.chest_sources && it.chest_sources.length) || it.is_chest) out.add('chest');
+            else out.add('activity');
+        }
+        return out;
+    }
+
+    // Union of skills across a job's goal items (backend-resolved `skills`),
+    // as a Set of lowercase skill ids. Drives the Skill filter.
+    _jobSkills(job) {
+        const out = new Set();
+        for (const g of (job.goals || [])) {
+            const it = g.item || {};
+            for (const s of (it.skills || [])) out.add(s);
+        }
+        return out;
+    }
+
+    // Build the Skill filter's options + per-category group buttons from the
+    // live /api/skills categories (falling back to SKILL_FALLBACK until it
+    // loads). Every category gets its own "Check/Uncheck all <category>"
+    // toggle — including single-skill categories like Utility (Agility).
+    _skillFilterConfig() {
+        const byCat = (this.skillsMeta && this.skillsMeta.by_category) || SKILL_FALLBACK;
+        const order = SKILL_CATEGORY_ORDER.slice();
+        for (const c in byCat) if (!order.includes(c)) order.push(c);
+        const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1);
+        const options = [];
+        const groupButtons = [];
+        for (const cat of order) {
+            const entries = (byCat[cat] || []).map((s) => (typeof s === 'string')
+                ? { key: s, label: cap(s) }
+                : { key: s.id, label: s.display_name || cap(String(s.id || '')) });
+            if (!entries.length) continue;
+            const keySet = new Set(entries.map((e) => e.key));
+            entries.forEach((e) => options.push({
+                key: e.key, label: e.label, icon: `/assets/icons/text/skill_icons/${e.key}.svg`,
+            }));
+            groupButtons.push({ name: cat.toLowerCase(), has: (k) => keySet.has(k) });
+        }
+        return { options, groupButtons };
     }
 
     _rewardKeys(job) {
@@ -805,8 +1071,9 @@ export class JobBoardPage {
         this._ineffMap = this._computeIneff(all);
         const jobs = all.filter((j) => this._jobMatches(j));
         const needRun = this._reportStateReady && jobs.some((j) => { const st = this._stepsState(j).state; return st === 'find' || st === 'stale'; });
+        const _findInfo = "This runs the optimized goals report using the settings on that report. It's recommended to run the report fully at least once so all of these get updated. Any later runs are much quicker — they only re-run for things that could have changed.";
         const stepsAllBtn = needRun
-            ? ` <button data-jb-steps-all style="margin-left:8px;padding:1px 8px;border-radius:5px;border:1px solid var(--accent-primary,#4a9eff);background:var(--accent-primary,#4a9eff);color:#fff;cursor:pointer;font-size:11px;">Find &amp; rerun steps for you</button>`
+            ? ` <button data-jb-steps-all style="margin-left:8px;padding:1px 8px;border-radius:5px;border:1px solid var(--accent-primary,#4a9eff);background:var(--accent-primary,#4a9eff);color:#fff;cursor:pointer;font-size:11px;">Find &amp; rerun steps for you</button><span class="travel-info-icon" role="button" tabindex="0" data-info="${esc(_findInfo)}" title="${esc(_findInfo)}" style="font-style:normal;cursor:help;margin-left:4px;">ⓘ</span>`
             : '';
         const countBar = this._showAllOverride
             ? `<div style="color:var(--text-secondary);font-size:.85em;margin:4px 0 8px;">Showing all ${jobs.length} of ${all.length} jobs <button data-jb-restore style="margin-left:8px;padding:1px 8px;border-radius:5px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;font-size:11px;">Use current filter</button>${stepsAllBtn}</div>`
@@ -1369,17 +1636,92 @@ export class JobBoardPage {
     // — it only shows when an item is UNRUN or STALE. Fails open (empty sets →
     // button always shows, i.e. today's behaviour) if the report feature is off
     // or the fetch fails.
+    // Parse /api/fastest-craft/results into the job-board craft-steps lookup:
+    //   this._fcResults[ref] = { normal: {Normal: steps, ...}, fine: {...} }
+    // plus a stale set and a presence set. Shape mirrors group_results_for_ui:
+    // items[ref].variants[variant][QualityWord].total_steps.
+    // Pure parse of the /api/fastest-craft/results payload into
+    // {res, stale, present} — no instance mutation, so _ensureReportState can
+    // build into locals and swap atomically (non-blanking background refresh).
+    _parseFcResults(resp) {
+        const res = {}; const stale = new Set(); const present = new Set();
+        const items = (resp && resp.items) || {};
+        Object.values(items).forEach((it) => {
+            const ref = it && it.item_ref; if (!ref) return;
+            present.add(ref); if (it.stale) stale.add(ref);
+            const vmap = {}; const variants = it.variants || {};
+            Object.keys(variants).forEach((vk) => {
+                const qmap = {}; const qs = variants[vk] || {};
+                Object.keys(qs).forEach((q) => {
+                    const ts = qs[q] && qs[q].total_steps;
+                    if (ts != null && isFinite(Number(ts))) qmap[q] = Number(ts);
+                });
+                vmap[vk] = qmap;
+            });
+            // Headline = per-quality MIN across the normal+fine material variants
+            // (server-computed). This is exactly what the goals report's Steps
+            // per Recipe shows by default, so the board must use it too — a
+            // Perfect craft that's cheaper "using fine materials" shows the lower
+            // number on the report (892k), not the normal-materials one (1.77M).
+            const hl = it.headline || {};
+            const hq = {};
+            Object.keys(hl).forEach((q) => {
+                const ts = hl[q] && hl[q].total_steps;
+                if (ts != null && isFinite(Number(ts))) hq[q] = Number(ts);
+            });
+            vmap.__headline = hq;
+            res[ref] = vmap;
+        });
+        return { res, stale, present };
+    }
+
+    _ingestFcResults(resp) {
+        const { res, stale, present } = this._parseFcResults(resp);
+        this._fcResults = res; this._fcStale = stale; this._fcPresent = present;
+    }
+
+    // Re-fetch the stored Steps-per-Recipe rows into the craft-steps lookup
+    // (called after a single-craft "Find"/"Rerun" so the cell can show the
+    // number). Best-effort; failure leaves the prior map intact.
+    async reloadFcResults() {
+        try {
+            const resp = await fetch('/api/fastest-craft/results').then((r) => (r.ok ? r.json() : null));
+            this._ingestFcResults(resp);
+            try { this._saveReportCache(); } catch (_) { /* non-fatal */ }
+        } catch (_) { /* keep prior map */ }
+    }
+
+    // Best FC steps/craft for a ref at a quality word, preferring the goal's
+    // variant (normal/fine) then falling back. null = no stored row.
+    _fcStepsPer(ref, qWord, variant) {
+        const m = this._fcResults && this._fcResults[ref];
+        if (!m) return null;
+        const tryV = (vk) => (m[vk] && m[vk][qWord] != null ? m[vk][qWord] : null);
+        // Match the report's default display: the per-quality headline (min
+        // across variants). Fall back to the goal's variant only if no headline.
+        let v = tryV('__headline'); if (v != null) return v;
+        v = tryV(variant); if (v != null) return v;
+        v = tryV('normal'); if (v != null) return v;
+        for (const vk of Object.keys(m)) { if (vk === '__headline') continue; const x = tryV(vk); if (x != null) return x; }
+        return null;
+    }
+
     _ensureReportState() {
         if (this._reportStatePromise) return this._reportStatePromise;
-        this._reportPresent = new Set();
-        this._reportStale = new Set();
-        this._reportSteps = {};   // normId -> best (min) steps/item or steps/chest
-        this._reportStateReady = false;
+        this._reportStateLoading = true;   // dots show for 'find' until this resolves
+        // Build into LOCALS and swap them in only when the fetch resolves, so a
+        // background refresh never blanks the "Steps for you" numbers already on
+        // screen (hydrated from the sessionStorage cache). The cells keep the
+        // cached values until fresh data lands.
+        const _steps = {};
+        const _present = new Set();
+        const _stale = new Set();
+        const _cur1k = {};   // currency group slug -> best units/1k (sea_shells, AGT)
         const norm = (s) => this._normItemId(s);
         const addSteps = (id, mv) => {
             const n = Number(mv);
             if (!id || !isFinite(n) || n <= 0) return;
-            if (this._reportSteps[id] == null || n < this._reportSteps[id]) this._reportSteps[id] = n;
+            if (_steps[id] == null || n < _steps[id]) _steps[id] = n;
         };
         const flatten = (v, out) => {
             if (!v) return;
@@ -1389,7 +1731,16 @@ export class JobBoardPage {
         this._reportStatePromise = Promise.all([
             fetch('/api/stats-report/results').then((r) => (r.ok ? r.json() : null)).catch(() => null),
             fetch('/api/stats-report/stale-check').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        ]).then(([res, stale]) => {
+            fetch('/api/fastest-craft/results').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ]).then(([res, stale, fc]) => {
+            // FC results into locals too (fall back to the current maps if parse fails).
+            let _fcRes = {}, _fcStaleL = new Set(), _fcPresentL = new Set();
+            try {
+                const parsed = this._parseFcResults(fc);
+                _fcRes = parsed.res; _fcStaleL = parsed.stale; _fcPresentL = parsed.present;
+            } catch (_) {
+                _fcRes = this._fcResults || {}; _fcStaleL = this._fcStale || new Set(); _fcPresentL = this._fcPresent || new Set();
+            }
             try {
                 const results = (res && res.results) || {};
                 ['target_items', 'chests'].forEach((cat) => {
@@ -1397,12 +1748,24 @@ export class JobBoardPage {
                     flatten(results[cat], rows);
                     rows.forEach((row) => {
                         if (!row) return;
+                        // Currency groups (sea_shells, AGT): per-activity rows
+                        // keyed by skill_name (the group), metric "/1k steps" =
+                        // units earned per 1000 steps (HIGHER is better). Keep
+                        // the best; the currency item's steps/item = 1000/best.
+                        // These have no per-item chest_name row, so handle them
+                        // here instead of the normal item-leaf path below.
+                        if (cat === 'target_items' && row.metric_name === '/1k steps' && row.skill_name) {
+                            const g = norm(row.skill_name);
+                            const v = Number(row.metric_value);
+                            if (g && isFinite(v) && v > 0 && (_cur1k[g] == null || v > _cur1k[g])) _cur1k[g] = v;
+                            return;
+                        }
                         // target_items + chests store the item/chest leaf in the
                         // (overloaded) chest_name column; fall back to older keys.
                         const raw = row.chest_name || row.item_slug || row.slug || row.metric_name || row.name;
                         const id = norm(raw);
                         if (!id) return;
-                        this._reportPresent.add(id);
+                        _present.add(id);
                         addSteps(id, row.metric_value);
                     });
                 });
@@ -1411,14 +1774,73 @@ export class JobBoardPage {
                 ((stale && stale.stale_scopes) || []).forEach((sc) => {
                     if (!sc || (sc.category !== 'target_items' && sc.category !== 'chests')) return;
                     [].concat(sc.added_items || [], sc.removed_items || [], sc.item_name || [])
-                        .forEach((n) => { const id = norm(n); if (id) this._reportStale.add(id); });
+                        .forEach((n) => { const id = norm(n); if (id) _stale.add(id); });
                 });
             } catch (_) { /* fail open */ }
+            // Atomic swap-in — now the table can re-render with full data.
+            this._reportSteps = _steps;
+            this._reportPresent = _present;
+            this._reportStale = _stale;
+            this._fcResults = _fcRes;
+            this._fcStale = _fcStaleL;
+            this._fcPresent = _fcPresentL;
+            this._currencyBest1k = _cur1k;
             this._reportStateReady = true;
+            this._reportStateLoading = false;
+            try { this._saveReportCache(); } catch (_) { /* non-fatal */ }
             // Fill the "Steps for you" column now that data is in.
             if (document.body.classList.contains('jobboard-open')) { try { this._renderTable(); } catch (_) {} }
-        }).catch(() => { this._reportStateReady = true; });
+        }).catch(() => { this._reportStateReady = true; this._reportStateLoading = false; });
         return this._reportStatePromise;
+    }
+
+    // ── "Steps for you" cache (sessionStorage, keyed by session) ──────────────
+    // Survives leaving/returning to the board AND a full tab reload, so the
+    // numbers show INSTANTLY instead of flashing "Find"/pending while the
+    // server refetch runs. A background refresh (open + stale-refresh event)
+    // keeps it fresh.
+    _reportCacheKey() {
+        let sid = '';
+        try {
+            const m = document.cookie.match(/(?:^|;\s*)session_uuid=([^;]+)/);
+            sid = (m && m[1]) || '';
+        } catch (_) { sid = ''; }
+        return 'jobboard.reportState.v1.' + (sid || 'anon');
+    }
+
+    _saveReportCache() {
+        try {
+            const payload = {
+                steps: this._reportSteps || {},
+                present: Array.from(this._reportPresent || []),
+                stale: Array.from(this._reportStale || []),
+                fcResults: this._fcResults || {},
+                fcStale: Array.from(this._fcStale || []),
+                fcPresent: Array.from(this._fcPresent || []),
+                currencyBest1k: this._currencyBest1k || {},
+            };
+            sessionStorage.setItem(this._reportCacheKey(), JSON.stringify(payload));
+        } catch (_) { /* quota / unavailable — non-fatal */ }
+    }
+
+    // Load the cached maps into the instance and mark ready, so the first
+    // render shows numbers immediately. Returns true if a cache was applied.
+    _hydrateReportCache() {
+        try {
+            const raw = sessionStorage.getItem(this._reportCacheKey());
+            if (!raw) return false;
+            const p = JSON.parse(raw);
+            if (!p || typeof p !== 'object') return false;
+            this._reportSteps = (p.steps && typeof p.steps === 'object') ? p.steps : {};
+            this._reportPresent = new Set(Array.isArray(p.present) ? p.present : []);
+            this._reportStale = new Set(Array.isArray(p.stale) ? p.stale : []);
+            this._fcResults = (p.fcResults && typeof p.fcResults === 'object') ? p.fcResults : {};
+            this._fcStale = new Set(Array.isArray(p.fcStale) ? p.fcStale : []);
+            this._fcPresent = new Set(Array.isArray(p.fcPresent) ? p.fcPresent : []);
+            this._currencyBest1k = (p.currencyBest1k && typeof p.currencyBest1k === 'object') ? p.currencyBest1k : {};
+            this._reportStateReady = true;
+            return true;
+        } catch (_) { return false; }
     }
 
     _closeItemMenu() {
@@ -1597,7 +2019,7 @@ export class JobBoardPage {
         if (!this._reportStateReady) return { state: 'pending' };
         const goals = job.goals || [];
         if (!goals.length) return { state: 'none' };
-        let total = 0, anyCraft = false, anyMissing = false, anyStale = false, first = null;
+        let total = 0, anyMissing = false, anyStale = false, first = null;
         for (const g of goals) {
             const it = g.item || {};
             const slug = it.slug || '';
@@ -1605,13 +2027,46 @@ export class JobBoardPage {
             const isFine = this._isFine(it);
             const displayName = isFine ? `${name} (Fine)` : name;
             const qty = g.quantity || 0;
-            if (this._craftableByName && this._craftableByName[name.toLowerCase()]) {
-                if (!first) first = { name: displayName, isChest: !!it.is_chest };
-                anyCraft = true; break;
+            // Craftable goal (option B — exact single craft): steps/craft come
+            // from the stored Steps-per-Recipe row at the goal's EXACT quality +
+            // variant. Present -> clickable number; absent -> Find (solves this
+            // one craft, all qualities); stale -> Rerun.
+            const craftRef = (this._craftableByName && this._craftableByName[name.toLowerCase()]) || null;
+            if (craftRef) {
+                const qWord = QUALITY_WORD[String(it.quality || '').toLowerCase()] || 'Normal';
+                const variant = isFine ? 'fine' : 'normal';
+                const per = this._fcStepsPer(craftRef, qWord, variant);
+                const craftAlts = this._craftAltsFor(g);
+                if (per != null) {
+                    if (!first) first = { name: displayName, isChest: false, craftRef, craftQuality: qWord, craftAlts };
+                    if (this._fcStale && this._fcStale.has(craftRef)) anyStale = true;
+                    total += Math.ceil(per) * qty;
+                    continue;
+                }
+                if (!first) first = { name: displayName, isChest: false, craftRef, craftQuality: qWord, craftAlts };
+                anyMissing = true;
+                continue;
             }
             // Direct row: material/finding/currency farmed from an activity.
             // Fine goals resolve to the "<item> (Fine)" row (base slug + "_(fine)").
-            let id = this._normItemId(slug);
+            const baseId = this._normItemId(slug);
+            // Pseudo-currency goal (sea shells, AGT): steps/item = 1000 / best
+            // units-per-1k of its currency group. The group has no per-item
+            // Steps/item row, so resolve it here; absent -> Find (clicking runs
+            // the fastest-target-items solve for the group).
+            const curGroup = CURRENCY_ITEM_TO_GROUP[baseId];
+            if (curGroup) {
+                const best = this._currencyBest1k && this._currencyBest1k[curGroup];
+                if (best && best > 0) {
+                    if (!first) first = { name: displayName, isChest: false };
+                    total += Math.ceil(1000 / best) * qty;
+                    continue;
+                }
+                if (!first) first = { name: displayName, isChest: false };
+                anyMissing = true;
+                continue;
+            }
+            let id = baseId;
             if (isFine) id += '_(fine)';
             const direct = (this._reportPresent && this._reportPresent.has(id)) ? this._reportSteps[id] : undefined;
             if (direct != null) {
@@ -1637,6 +2092,9 @@ export class JobBoardPage {
                 total += Math.ceil(bestChest) * qty;
                 continue;
             }
+            // Gear/tool/egg drops are now findable target items (Activity Drops
+            // groups in Fastest Target Item Activities), so they fall through to
+            // the missing -> Find path like any other target item.
             // Missing. Chest-sourced items need the CHEST activities report run,
             // so Find targets the chest (isChest → runForChest).
             if (!first) first = sources.length
@@ -1644,24 +2102,70 @@ export class JobBoardPage {
                 : { name: displayName, isChest: !!it.is_chest };
             anyMissing = true;
         }
-        if (anyCraft) return { state: 'crafted', first };
         if (anyMissing) return { state: 'find', first };
         if (anyStale) return { state: 'stale', total, first };
-        return { state: 'fresh', total, first };
+        return first ? { state: 'fresh', total, first } : { state: 'none' };
+    }
+
+    // Craftable alts of a goal, each with its stored FC steps/craft (null = not
+    // yet solved). Only alts that are themselves craftable are listed.
+    _craftAltsFor(g) {
+        const out = [];
+        (g.alternatives || []).forEach((a) => {
+            if (!a) return;
+            const altName = this._menuName(a.slug || '');
+            const altRef = this._craftableByName && this._craftableByName[String(altName).toLowerCase()];
+            if (!altRef) return;
+            const qTok = this._isFine(a) ? 'fine' : String(a.quality || 'common').toLowerCase();
+            const altQ = QUALITY_WORD[qTok] || 'Normal';
+            const altVariant = this._isFine(a) ? 'fine' : 'normal';
+            const per = this._fcStepsPer(altRef, altQ, altVariant);
+            const qty = a.quantity || 0;
+            out.push({ ref: altRef, q: altQ, qTok, qty, steps: per != null ? Math.ceil(per) * qty : null });
+        });
+        return out;
+    }
+
+    // Blue "Alt" chip for the steps column. Same chip style as the goal-column
+    // _altButton. Popover lines are color-coded by quality ("x2 <Great> : <steps
+    // link>"), sorted low->high quality, no "Find" fallback (the chip only shows
+    // once the craft is solved, so every quality already has a number).
+    _craftAltButton(alts) {
+        const ORDER = { fine: 0, common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5, ethereal: 6 };
+        const sorted = alts.slice().sort((a, b) => (ORDER[a.qTok] ?? 99) - (ORDER[b.qTok] ?? 99));
+        const lines = sorted.map((a) => {
+            const stepHtml = a.steps != null
+                ? `<span class="jb-steps-craft-link" role="button" tabindex="0" data-jb-craft-ref="${esc(a.ref)}" data-jb-craft-q="${esc(a.q)}" style="text-decoration:underline;cursor:pointer;color:var(--accent-primary,#4a9eff);font-weight:600;">${a.steps.toLocaleString()} steps</span>`
+                : `<span style="color:var(--text-secondary);">—</span>`;
+            return `<div style="white-space:nowrap;">x${a.qty} <span style="color:${qualColor(a.qTok)};font-weight:600;">${esc(qualWord(a.qTok))}</span>: ${stepHtml}</div>`;
+        }).join('');
+        const html = `<div style="display:flex;flex-direction:column;gap:2px;">${lines}</div>`;
+        return ` <span class="travel-info-icon jb-steps-alt" role="button" tabindex="0" aria-label="Alternative craft steps" data-info-title="Steps per alt hand-in" data-info-html="${esc(html)}" style="font-style:normal;font-size:.8em;border:1px solid var(--accent-primary,#4a9eff);border-radius:4px;padding:0 5px;min-width:0;min-height:0;">Alt</span>`;
     }
 
     _stepsCell(job) {
         const s = this._stepsState(job);
         const f = s.first || { name: '', isChest: false };
+        const isCraft = !!f.craftRef;
         const dataAttr = `data-jb-steps="${esc(f.name)}" data-jb-steps-chest="${f.isChest ? '1' : '0'}"`;
-        const numHtml = (n) => `<span class="jb-steps-link" role="button" tabindex="0" ${dataAttr} title="Open the #1 activity for this in the goals report" style="text-decoration:underline;cursor:pointer;color:var(--accent-primary,#4a9eff);font-weight:600;">${Math.round(n).toLocaleString()}</span>`;
-        const btn = (cls, label) => `<button class="${cls}" ${dataAttr} style="padding:3px 8px;border-radius:5px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;font-size:11px;">${label}</button>`;
+        const craftAttr = `data-jb-craft-ref="${esc(f.craftRef || '')}" data-jb-craft-q="${esc(f.craftQuality || 'Normal')}"`;
+        const altBtn = (isCraft && f.craftAlts && f.craftAlts.length) ? this._craftAltButton(f.craftAlts) : '';
+        const numHtml = (n) => isCraft
+            ? `<span class="jb-steps-craft-link" role="button" tabindex="0" ${craftAttr} title="Open this craft in the goals report at this quality" style="text-decoration:underline;cursor:pointer;color:var(--accent-primary,#4a9eff);font-weight:600;">${Math.round(n).toLocaleString()}</span>`
+            : `<span class="jb-steps-link" role="button" tabindex="0" ${dataAttr} title="Open the #1 activity for this in the goals report" style="text-decoration:underline;cursor:pointer;color:var(--accent-primary,#4a9eff);font-weight:600;">${Math.round(n).toLocaleString()}</span>`;
+        const btn = (cls, label) => isCraft
+            ? `<button class="jb-steps-craft-find" ${craftAttr} style="padding:3px 8px;border-radius:5px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;font-size:11px;">${label}</button>`
+            : `<button class="${cls}" ${dataAttr} style="padding:3px 8px;border-radius:5px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;font-size:11px;">${label}</button>`;
+        // Alt chip (when present) goes on its own CENTERED line below the number
+        // so the step numbers line up and the column stays narrow.
+        const stack = (main) => altBtn
+            ? `<div><div style="white-space:nowrap;">${main}</div><div style="text-align:center;margin-top:3px;">${altBtn}</div></div>`
+            : main;
         switch (s.state) {
-            case 'pending': return '<span style="color:var(--text-secondary);">…</span>';
-            case 'crafted': return '<span title="Crafted item — coming soon" style="color:var(--text-secondary);cursor:help;">—</span>';
-            case 'find': return btn('jb-steps-find', 'Find');
-            case 'stale': return `${numHtml(s.total)} <span class="travel-info-icon" data-info="This figure is stale — your character changed since it was computed. Rerun to refresh." style="font-style:normal;">ⓘ</span> ${btn('jb-steps-rerun', 'Rerun')}`;
-            case 'fresh': return numHtml(s.total);
+            case 'pending': return WS_LOADING_DOTS;   // report still loading — not "Find"
+            case 'find': return this._reportStateLoading ? WS_LOADING_DOTS : btn('jb-steps-find', 'Find');
+            case 'stale': return stack(`${numHtml(s.total)} <span class="travel-info-icon" data-info="This figure is stale — your character changed since it was computed. Rerun to refresh." style="font-style:normal;">ⓘ</span> ${btn('jb-steps-rerun', 'Rerun')}`);
+            case 'fresh': return stack(numHtml(s.total));
             default: return '<span style="color:var(--text-secondary);">—</span>';
         }
     }

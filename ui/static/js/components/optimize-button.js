@@ -29,6 +29,8 @@ import { resolveTravelLocations } from '../utils/travel-comparison.js';
 import { mountXyPriorityList, defaultRecipeEntries, ensureXyStyles } from './xy-recipe-priority-list.js';
 import { mountXyActivityPriorityList, defaultActivityEntries } from './xy-activity-priority-list.js';
 import { mountTravelPriorityList, defaultTravelEntries } from './travel-priority-list.js';
+import { launchGearsetIfEnabled } from '../utils/gearset-link.js';
+import { renderParetoPanelHtml } from '../utils/pareto-chart.js';
 
 class OptimizeButton extends Component {
     /**
@@ -513,6 +515,21 @@ class OptimizeButton extends Component {
         } catch (err) {
             console.error('Cancel optimization failed:', err);
             api.showError('Failed to cancel optimization.');
+        }
+
+        // Travel optimizations are tracked separately (_travel_optimization_tasks),
+        // which /api/optimization-cancel does NOT touch. Clear any running travel
+        // task server-side too so a stuck travel run can't block the next optimize
+        // with "already running". Fire-and-forget; harmless when none is running.
+        try {
+            await $.ajax({
+                url: '/api/travel/optimize-cancel',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({})
+            });
+        } catch (travelErr) {
+            console.warn('Travel optimize cancel failed (non-fatal):', travelErr);
         }
 
         // Reset local state so the UI returns to the idle view.
@@ -1639,6 +1656,13 @@ class OptimizeButton extends Component {
             line2.push(new Toggle('/assets/icons/keywords/services.svg', span, '#DBA463', ST, 'optimizeServices',
                 { onToggle: () => this._toggleSimpleChip('services') }));
         }
+        if (this.selectedRecipe && this._paretoEnabled()) {
+            const span = `Trade-off curve <span class="travel-info-icon opt-simple-chip-info" role="button" tabindex="0" aria-label="About trade-off curve" data-info-html="Also find the best sets between your first two goals (for example steps per craft vs materials per craft). After the optimize you get a chart of the trade-offs and can equip any point. Takes several times longer than a normal optimize.">ⓘ</span>`;
+            line2.push(new Toggle('', span, '#8E7CC3', ST, null, {
+                readOn: () => this._getParetoSweep(),
+                onToggle: (on) => this._setParetoSweep(on),
+            }));
+        }
         if (runLocal) line2.push(runLocal);
         if (line2.length) { panel.addNewLine(); panel.addToggle(...line2); }
 
@@ -1653,7 +1677,8 @@ class OptimizeButton extends Component {
     _panelSignature() {
         const s = this.selectedRecipe ? 'S' : '';
         const l = (window._featureFlags && window._featureFlags.local_optimization) ? 'L' : '';
-        return s + l;
+        const p = this._paretoEnabled() ? 'P' : '';
+        return s + l + p;
     }
 
     /**
@@ -1693,6 +1718,61 @@ class OptimizeButton extends Component {
             const uuid = store && store.state && store.state.session && store.state.session.uuid;
             if (uuid && api && typeof api.updateConfig === 'function') api.updateConfig(uuid, 'ui.petsOptionsCollapsed', collapsed);
         } catch (_) { /* non-fatal */ }
+    }
+
+    /** Trade-off curve is FAC-gated (pareto_sweep). */
+    _paretoEnabled() {
+        return !!(window._featureFlags && window._featureFlags.pareto_sweep);
+    }
+
+    /** Trade-off curve toggle (recipe only). Kept per device. */
+    _getParetoSweep() {
+        try { return localStorage.getItem('ws.paretoSweep') === '1'; } catch (_) { return false; }
+    }
+
+    _setParetoSweep(on) {
+        try { localStorage.setItem('ws.paretoSweep', on ? '1' : '0'); } catch (_) { /* non-fatal */ }
+    }
+
+    /**
+     * Chart + list of trade-off points from the last recipe optimize.
+     * Better is always up (goal 2) and right (goal 1).
+     */
+    _renderParetoPanel() {
+        const r = this._paretoResult;
+        const data = r && r.data;
+        const points = (data && Array.isArray(data.points)) ? data.points : [];
+        if (!points.length) return '';
+        return renderParetoPanelHtml(data, this._paretoSelected);
+    }
+
+    async _saveParetoPoint(index) {
+        const r = this._paretoResult;
+        const uuid = store.state.session?.uuid;
+        if (!r || !uuid) return;
+        this._paretoSelected = index;
+        this.render();
+        try {
+            const gs = await $.ajax({
+                url: `/api/session/${uuid}/gearsets/${encodeURIComponent(r.gearsetId)}/pareto/${index}/save`,
+                method: 'POST',
+            });
+            const fresh = await $.get('/api/session/' + uuid + '/gearsets');
+            store.state.gearsets.saved = {};
+            fresh.forEach(g => {
+                store.state.gearsets.saved[g.id] = {
+                    name: g.name, slots: g.slots_json,
+                    export_string: g.export_string, is_optimized: g.is_optimized,
+                };
+            });
+            store._notifySubscribers('gearsets.saved');
+            if (r.slot === 2) await store.loadGearSetToSlot2(gs.id);
+            else await store.loadGearSet(gs.id);
+            api.showSuccess(`Equipped trade-off point ${index + 1}`, { duration: 3000 });
+        } catch (e) {
+            console.error('[pareto] equip failed', e);
+            api.showError('Could not equip that trade-off point');
+        }
     }
 
     /**
@@ -3904,6 +3984,11 @@ class OptimizeButton extends Component {
             // for the recipe and keep the best-scoring service+gearset. Shared
             // toggle lives on the settings modal (all mounts write to it).
             requestData.optimize_services = !!(window.settingsModal && window.settingsModal.optimizeServices);
+            // Trade-off curve between the first two recipe goals.
+            requestData.pareto_sweep = optType === 'recipe' && this._paretoEnabled() && this._getParetoSweep();
+            this._paretoRequested = requestData.pareto_sweep;
+            this._paretoResult = null;
+            this._paretoSelected = null;
 
             // Non-owned alternatives are always enabled for everyone
             requestData.show_non_owned_alternatives = true;
@@ -4686,6 +4771,14 @@ class OptimizeButton extends Component {
         const hasReqWarning = gearset.slots_json?._requirements_warning;
         const autoEquip = window.settingsModal?.autoEquipOptimized;
         const targetSlot = capturedSlot || this._optimizingSlot;
+        const pareto = gearset.slots_json?._pareto;
+        if (pareto && Array.isArray(pareto.points) && pareto.points.length) {
+            this._paretoResult = { gearsetId: gearset.id, data: pareto, slot: targetSlot };
+            this._paretoSelected = null;
+        } else if (this._paretoRequested && !this._suppressResultUI) {
+            api.showInfo('Trade-off curve needs at least two goals in your optimization settings.', { duration: 6000 });
+        }
+        this._paretoRequested = false;
         const suppressUI = this._suppressResultUI;
         this._suppressResultUI = false; // Reset for next optimization
         this._findAlternativesOnly = false;
@@ -4832,6 +4925,7 @@ class OptimizeButton extends Component {
                 console.error('Failed to auto-copy export string:', e);
             }
         }
+        launchGearsetIfEnabled(gearset.export_string, { auto: true });
 
         // Notify any listeners that optimization is complete (e.g. item-selection-popup)
         window.dispatchEvent(new CustomEvent('optimization-complete', { detail: { gearset } }));
@@ -6196,6 +6290,8 @@ class OptimizeButton extends Component {
                 
                 <!-- Equip Button (shown after optimization completes) -->
                 ${this.showEquipButton ? this._renderEquipButtons() : ''}
+
+                ${this.isOptimizing ? '' : this._renderParetoPanel()}
             </div>
         `;
 
@@ -6754,6 +6850,14 @@ class OptimizeButton extends Component {
             if (window.settingsModal) {
                 window.settingsModal.show('optimization');
             }
+        });
+
+        // Trade-off curve: tap a point or row to equip it.
+        this.$element.on('click', '.pareto-dot, .pareto-row', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const idx = parseInt($(e.currentTarget).attr('data-pareto-idx'), 10);
+            if (Number.isInteger(idx)) this._saveParetoPoint(idx);
         });
 
         // Optimize button click

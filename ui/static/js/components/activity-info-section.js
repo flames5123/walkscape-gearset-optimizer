@@ -18,12 +18,13 @@
 import Component from './base.js';
 import store from '../state.js';
 import api from '../api.js';
+import { effectiveKeywords } from '../utils/counts-as.js';
 import TravelInfoSection from './travel-info-section.js';
 import { getInstantActionsPet, SMELTING_RECIPE_NAMES } from '../utils/pet-utils.js';
 import { getPetIconPath } from '../utils/pet-utils.js';
 
 import { formatFixed } from '../utils/number-format.js';
-import { wikiDarkModeSuffix } from '../utils/wiki-link.js';
+import { wikiDarkModeSuffix, walkpediaLinkHtml } from '../utils/wiki-link.js';
 
 const SKILL_ICON_FALLBACK = {
     'traveling': '🧭',
@@ -711,6 +712,7 @@ class ActivityInfoSection extends Component {
                 // Ability-name fallback for catalogs/exports that don't serialize provides_keyword.
                 const ABILITY_NAME_TO_KEYWORD = {
                     'clever climber': 'climbing gear',
+                    'lightbringer': 'light source',
                 };
                 for (const ability of abilities) {
                     if (!ability) continue;
@@ -737,7 +739,7 @@ class ActivityInfoSection extends Component {
                     if (!slotItem) continue;
                     // Effective keywords include any the item COUNTS AS (e.g.
                     // Bubble berries counts as diving gear underwater).
-                    const effKws = (slotItem.keywords || []).concat(slotItem.counts_as_keywords || []);
+                    const effKws = effectiveKeywords(slotItem, api._catalogCache);
                     if (effKws.length === 0) continue;
 
                     // Check if any keyword matches (case-insensitive, EXACT match).
@@ -1603,7 +1605,7 @@ class ActivityInfoSection extends Component {
                     ${arrowIcon}
                 </div>
                 <div class="activity-info-content" style="display: ${this.isExpanded ? 'block' : 'none'};">
-                    <div class="info-wiki-link-wrapper"><a href="https://wiki.walkscape.app/wiki/${encodeURIComponent(this.activity.name.replace(/ /g, '_'))}${wikiDarkModeSuffix()}" target="_blank" rel="noopener noreferrer" class="wiki-link info-wiki-link">Wiki</a></div>
+                    <div class="info-wiki-link-wrapper"><a href="https://wiki.walkscape.app/wiki/${encodeURIComponent(this.activity.name.replace(/ /g, '_'))}${wikiDarkModeSuffix()}" target="_blank" rel="noopener noreferrer" class="wiki-link info-wiki-link">Wiki</a>${/^emergency .*escape/i.test(this.activity.name) ? '' : walkpediaLinkHtml(this.activity.name, { type: 'activity' })}</div>
                     ${contentHtml}
                 </div>
             </div>

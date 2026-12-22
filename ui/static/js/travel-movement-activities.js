@@ -2,6 +2,7 @@ import { wireInfoIcons } from './info-popover.js';
 import { showGearsetPicker } from './travel-gearset-picker.js';
 
 import { formatFixed } from './utils/number-format.js';
+import { copyAndLaunchGearset } from './utils/gearset-link.js';
 
 /**
  * MovementActivitiesSection - Renders movement activity shortcuts for the Travel Config page.
@@ -361,7 +362,7 @@ export default class MovementActivitiesSection {
                 const exportStr = actConfig.gearset?.export_string;
                 if (!exportStr) return;
                 try {
-                    await navigator.clipboard.writeText(exportStr);
+                    await copyAndLaunchGearset(exportStr);
                     if (window.api) window.api.showSuccess('Export string copied to clipboard.');
                 } catch (err) {
                     if (window.api) window.api.showError('Failed to copy to clipboard.');

@@ -1133,6 +1133,60 @@ KEYWORDS = {
         'types': [],
         'icon': 'assets/icons/keywords/screwdriver.png'
     },
+    'search_beverage': {
+        'id': 'search_beverage',
+        'name': 'Beverage',
+        'bannedKeywords': [],
+        'requirementText': 'Requires a <object id="beverage" />.',
+        'types': [
+            'search'
+        ]
+    },
+    'search_desert': {
+        'id': 'search_desert',
+        'name': 'Desert',
+        'bannedKeywords': [],
+        'requirementText': '<PLACEHOLDER>',
+        'types': [
+            'search'
+        ]
+    },
+    'search_fishing': {
+        'id': 'search_fishing',
+        'name': 'Fishing',
+        'bannedKeywords': [],
+        'requirementText': '<PLACEHOLDER>',
+        'types': [
+            'search'
+        ]
+    },
+    'search_food': {
+        'id': 'search_food',
+        'name': 'Food',
+        'bannedKeywords': [],
+        'requirementText': 'Requires a <object id="food" />.',
+        'types': [
+            'search'
+        ]
+    },
+    'search_memosphere': {
+        'id': 'search_memosphere',
+        'name': 'Memosphere',
+        'bannedKeywords': [],
+        'requirementText': 'Requires a <object id="memosphere" />.',
+        'types': [
+            'search'
+        ]
+    },
+    'search_snowy': {
+        'id': 'search_snowy',
+        'name': 'Snowy',
+        'bannedKeywords': [],
+        'requirementText': '<PLACEHOLDER>',
+        'types': [
+            'search'
+        ]
+    },
     'shield': {
         'id': 'shield',
         'name': 'Shield',
@@ -1263,6 +1317,16 @@ KEYWORDS = {
         'types': [
             'search'
         ]
+    },
+    'swampy': {
+        'id': 'swampy',
+        'name': 'Swampy',
+        'bannedKeywords': [],
+        'requirementText': '<PLACEHOLDER>',
+        'types': [
+            'location'
+        ],
+        'icon': 'assets/icons/keywords/swampy.png'
     },
     'syrenthia': {
         'id': 'syrenthia',

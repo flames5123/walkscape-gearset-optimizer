@@ -5,6 +5,7 @@
  * and toast notifications.
  */
 
+import { registerWalkpediaCatalog } from './utils/wiki-link.js';
 import { runLocalCompute, isLocalComputeEnabled, runStatsReportLocal, runCraftingTreeOptimizeLocal, runCraftingTreeOptimizeLocalParallel } from './local-compute.js';
 
 class ApiClient {
@@ -207,6 +208,7 @@ class ApiClient {
             .done((data) => {
                 this._catalogCache = data;
                 this._catalogPromise = null;
+                registerWalkpediaCatalog(data && data.items);
             })
             .fail((xhr, status, error) => {
                 this._catalogPromise = null;
@@ -1072,6 +1074,10 @@ class ApiClient {
             // Fastest Craft: crafted pill categories to solve (empty = all).
             fastest_craft_categories: (opts && Array.isArray(opts.fastest_craft_categories))
                 ? opts.fastest_craft_categories : [],
+            // Fastest Craft: explicit goal craft refs to scope the solve to
+            // (job-board "Find & rerun steps for you"). null = every craftable.
+            fastest_craft_refs: (opts && Array.isArray(opts.fastest_craft_refs) && opts.fastest_craft_refs.length)
+                ? opts.fastest_craft_refs : null,
             // 2026-06-02 (jwbail): WTO chest filter. List of chest names
             // selected in the chests / chests_recipes WTO panels. Worker
             // filters build_chest_jobs and build_chests_recipes_jobs

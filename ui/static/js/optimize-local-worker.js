@@ -34,7 +34,7 @@ let readyPromise = null;
 function post(m) { self.postMessage(m); }
 // Build stamp so bug-report debug logs prove WHICH worker script actually ran
 // (stale-worker diagnosis). Keep in sync with WORKER_BUILD in local-compute.js.
-const WORKER_BUILD = 'fc-overlap-2';
+const WORKER_BUILD = 'xp-unit-3';
 
 // POST JSON with retry/backoff across transient server outages. Local
 // optimization compute is fully client-side, so a brief server blip (a deploy
@@ -942,6 +942,32 @@ def _run_fc_quality(payload_json):
         import traceback
         return json.dumps({"error": str(e), "traceback": traceback.format_exc()})
     return json.dumps(_finite_safe({"result": r}))
+
+
+def _run_xp_unit(payload_json):
+    # XP per Recipe: solve ONE (item, variant) DB-free. The coordinator POSTs
+    # the detail to /api/xp-per-recipe/local-result for the server to persist.
+    p = json.loads(payload_json)
+    import ui.xp_per_recipe as _xpr
+    # Run cache: keep the XP contexts (node gear sets found so far) across the
+    # units of one run on this worker, so shared nodes start warm.
+    global _XP_RUN
+    rk = p.get("run_id") or ""
+    if not rk or globals().get("_XP_RUN", {}).get("key") != rk:
+        _XP_RUN = {"key": rk, "ctxs": {}, "sent": set()}
+    try:
+        det, keys = _xpr.solve_xp_unit(
+            p["ref"], p.get("variant", "normal"), p.get("session_data") or {},
+            p.get("ui_config") or {}, db=None, ctxs=_XP_RUN["ctxs"],
+            gather_reuse=p.get("gather_reuse") or None,
+            chest_reuse=(p.get("ui_config") or {}).get("_fc_chest_reuse") or None,
+            saved_shapes=p.get("saved_shapes") or {})
+        shapes = _xpr.shapes_delta(_XP_RUN["ctxs"], _XP_RUN["sent"])
+    except BaseException as e:
+        import traceback
+        return json.dumps({"error": str(e), "traceback": traceback.format_exc()})
+    return json.dumps(_finite_safe({"result": {"detail": det, "subtree_scope_keys": keys,
+                                               "shapes": shapes}}))
 `;
 
 self.onmessage = async (ev) => {
@@ -1028,12 +1054,14 @@ self.onmessage = async (ev) => {
       }
       return;
     }
-    if (task === "fc-enum" || task === "fc-base" || task === "fc-quality") {
+    if (task === "fc-enum" || task === "fc-base" || task === "fc-quality" || task === "xp-unit") {
       // Quality-split scheduler: fc-enum lists units; fc-base solves one
       // (item,variant) base once (returns nodes+cum); fc-quality re-solves one
-      // tail quality from that base. The coordinator fans these across the pool.
+      // tail quality from that base. xp-unit solves one XP per Recipe unit.
+      // The coordinator fans these across the pool.
       const _fnName = task === "fc-enum" ? "_run_fc_enum"
-        : (task === "fc-base" ? "_run_fc_base" : "_run_fc_quality");
+        : (task === "fc-base" ? "_run_fc_base"
+          : (task === "xp-unit" ? "_run_xp_unit" : "_run_fc_quality"));
       const fn = pyodide.globals.get(_fnName);
       let out;
       try {

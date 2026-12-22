@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open in WalkScape</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #14161a; color: #e6e6e6; font-family: system-ui, -apple-system, sans-serif; }
+  main { width: min(420px, 92vw); text-align: center; }
+  h1 { font-size: 20px; margin: 0 0 18px; }
+  button { display: block; width: 100%; padding: 22px 12px; border: none; border-radius: 12px;
+           background: #3b82f6; color: #fff; font-size: 22px; font-weight: 700; cursor: pointer; }
+  button:active { filter: brightness(0.9); }
+  .note { color: #9aa0a6; font-size: 14px; margin: 14px 0 0; line-height: 1.4; }
+  .code { word-break: break-all; font-family: ui-monospace, monospace; font-size: 11px; color: #9aa0a6;
+          background: #1d2026; border-radius: 6px; padding: 8px; margin-top: 14px; }
+  .bad { color: #f85149; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gear set for WalkScape</h1>
+  <button id="go">Copy and open app</button>
+  <p class="note" id="note">Copies the gear set code, then opens WalkScape. In the game, import the gear set from your clipboard.</p>
+  <div class="code" id="code"></div>
+</main>
+<script>
+(() => {
+  const code = new URLSearchParams(location.search).get('code') || '';
+  const valid = /^[A-Za-z0-9_-]{4,2000}$/.test(code);
+  const $ = (id) => document.getElementById(id);
+  const track = (ev) => { try { navigator.sendBeacon('/api/click/' + ev); } catch (_) { /* ignore */ } };
+  $('code').textContent = code;
+  if (!valid) {
+    $('go').disabled = true;
+    $('note').textContent = 'This link has no valid gear set code.';
+    $('note').className = 'note bad';
+    return;
+  }
+  track('openapp_view');
+  $('go').addEventListener('click', async () => {
+    track('openapp_copy_open');
+    try { await navigator.clipboard.writeText(code); } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = code; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (_) { /* ignore */ }
+      ta.remove();
+    }
+    $('go').textContent = 'Copied! Opening…';
+    location.href = 'https://walkscape.app/game';
+  });
+})();
+</script>
+</body>
+</html>

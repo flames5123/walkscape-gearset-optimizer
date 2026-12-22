@@ -63,9 +63,10 @@ function _rarityColor(rarity) {
     if (r === 'common') return 'var(--text-primary, #fff)';
     return `var(--rarity-${r}-border, inherit)`;
 }
-function _itemIcon(slug, name) {
-    if (!slug) return '';
-    return resolveItemIcon({ itemRef: 'Item.' + String(slug).toUpperCase(), itemName: name, fallback: '' });
+function _itemIcon(slug, name, itemRef) {
+    if (!slug && !itemRef) return '';
+    const ref = itemRef || ('Item.' + String(slug).toUpperCase());
+    return resolveItemIcon({ itemRef: ref, itemName: name, fallback: '' });
 }
 function _cssEsc(s) {
     return (window.CSS && CSS.escape) ? CSS.escape(String(s)) : String(s);
@@ -190,7 +191,7 @@ export class SellForChipsPage {
             inner = `<div style="padding:40px;text-align:center;opacity:.7">Loading…</div>`;
         } else if (plan && plan.error) {
             inner = `<div style="padding:40px;text-align:center;color:var(--error-color,#e57373)">
-                        Could not load Sell for Chips.<br><span style="opacity:.7">${_esc(plan.error)}</span>
+                        Could not load Sell for Chips/Tokens.<br><span style="opacity:.7">${_esc(plan.error)}</span>
                      </div>`;
         } else if (!plan || plan.needs_import || !plan.sections || plan.sections.length === 0) {
             inner = this._renderEmpty(plan);
@@ -203,7 +204,7 @@ export class SellForChipsPage {
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px">
                     <div style="display:flex;align-items:center;gap:10px">
                         <img src="/assets/icons/items/chest_chips.svg" width="28" height="28" alt="">
-                        <h2 style="margin:0">Sell for Chips</h2>
+                        <h2 style="margin:0">Sell for Chips/Tokens</h2>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px">
                         <button class="button button-secondary" data-sfc-action="reset" title="Reset Keep/Sell overrides and buy cart">Reset</button>
@@ -211,8 +212,9 @@ export class SellForChipsPage {
                     </div>
                 </div>
                 <div style="opacity:.7;font-size: max(var(--min-text, 5px), calc(13px * var(--text-scale, 1)));margin-bottom:16px">
-                    Projects chips earned by selling loot to the Mysterious Merchant, and what you could buy back.
-                    Held back by default: your last copy (2 for rings) and anything Upgradeable.
+                    Projects chips earned by selling loot to the Mysterious Merchant, tokens earned by selling
+                    items to the Adventurers' Guild, and what you could buy back with them.
+                    Chips hold back your last copy (2 for rings) and anything Upgradeable by default. Tokens hold back nothing.
                 </div>
                 ${inner}
             </div>`;
@@ -239,7 +241,7 @@ export class SellForChipsPage {
         const needsImport = !plan || plan.needs_import;
         const msg = needsImport
             ? 'Import your character to see what you could sell to the Mysterious Merchant.'
-            : 'You have no loot items the Mysterious Merchant will buy.';
+            : 'You have no items the Mysterious Merchant or Adventurers\' Guild will buy.';
         const cta = needsImport
             ? `<button class="button button-primary" data-sfc-action="import" style="margin-top:12px">Import character</button>`
             : '';
@@ -264,11 +266,18 @@ export class SellForChipsPage {
                         item_id: r.item_id, name: r.name, rarity: r.rarity,
                         buy_price: r.buy_price, chip_type: card.chip_type,
                         chip_name: card.display_name, chip_icon: card.icon_path,
+                        locked: this._isRowLocked(card, r),
                     };
                 }
             }
         }
         return idx;
+    }
+
+    _isRowLocked(card, r) {
+        if (!r.group || !card.buy_groups) return false;
+        const g = card.buy_groups.find(x => x.id === r.group);
+        return !!(g && !g.unlocked);
     }
 
     _cardAvailable(card) {
@@ -288,6 +297,9 @@ export class SellForChipsPage {
     _renderSection(section) {
         const collapsed = this._collapsed.has(section.id);
         const sectionTotal = section.chip_types.reduce((a, c) => a + (c.pool_total || 0), 0);
+        const unit = section.unit || 'chips';
+        const typeWord = unit === 'tokens' ? 'token' : 'chip';
+        const typesLabel = `${section.chip_types.length} ${typeWord} types · `;
         const cards = section.chip_types.map(c => this._renderCard(c)).join('');
         return `
             <div class="sfc-section${collapsed ? ' collapsed' : ''}" data-section="${_esc(section.id)}"
@@ -297,7 +309,7 @@ export class SellForChipsPage {
                             border-bottom:1px solid var(--border-color,#444);padding-bottom:6px">
                     <span class="sfc-caret">▶</span>
                     <h3 style="margin:0;flex:1">${_esc(section.display_name)}</h3>
-                    <span style="opacity:.7;font-size: max(var(--min-text, 5px), calc(13px * var(--text-scale, 1)))">${section.chip_types.length} chip types · ${_num(sectionTotal)} chips</span>
+                    <span style="opacity:.7;font-size: max(var(--min-text, 5px), calc(13px * var(--text-scale, 1)))">${typesLabel}${_num(sectionTotal)} ${unit}</span>
                 </div>
                 <div class="sfc-section-body"${collapsed ? ' style="display:none"' : ''}>
                     <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px">${cards}</div>
@@ -334,7 +346,7 @@ export class SellForChipsPage {
         const buyBlock = buy.length
             ? this._disclosure(`${card.chip_type}-buy`,
                 `With ${_num(left)} ${_esc(card.display_name)}s you can buy:`,
-                buy.map(r => this._renderBuyRow(r, left)).join(''))
+                this._renderBuyList(card, buy, left))
             : '';
 
         // Per-card "Buying" cart: items added via the + button, each with a
@@ -358,7 +370,7 @@ export class SellForChipsPage {
                     <img src="${icon}" width="24" height="24" alt=""
                          onerror="this.src='/assets/icons/chips/_unknown_chip.svg'">
                     <strong style="flex:1">${_esc(card.display_name)}</strong>
-                    <span style="white-space:nowrap" title="Current balance · chips earned by selling">
+                    <span style="white-space:nowrap" title="Current balance · earned by selling">
                         ${have}+${_num(card.pool_total)}</span>
                 </div>
                 ${sellingBlock}
@@ -366,6 +378,26 @@ export class SellForChipsPage {
                 ${buyBlock}
                 ${buyingBlock}
             </div>`;
+    }
+
+    _renderBuyList(card, buy, left) {
+        // Flat list for chips; grouped by outpost (Global first) for tokens.
+        if (!card.buy_groups || !card.buy_groups.length) {
+            return buy.map(r => this._renderBuyRow(r, left)).join('');
+        }
+        const shown = card.buy_groups.filter(g => buy.some(r => r.group === g.id));
+        return shown.map((g, i) => {
+            const rows = buy.filter(r => r.group === g.id);
+            const locked = !g.unlocked;
+            const needs = locked && g.requirement
+                ? `<span style="opacity:.7;font-weight:400"> · Needs ${_esc(g.requirement)}</span>` : '';
+            return `<div class="sfc-buy-group" data-group="${_esc(g.id)}" style="margin:${i === 0 ? 0 : 6}px 0 2px">
+                        <div style="font-weight:600;opacity:.8;font-size: max(var(--min-text, 5px), calc(12px * var(--text-scale, 1)));
+                                    border-bottom:1px solid var(--border-color,#444);padding-bottom:2px;margin-bottom:2px">
+                            ${locked ? '🔒 ' : ''}${_esc(g.display_name)}${needs}</div>
+                        <div${locked ? ' style="opacity:.5"' : ''}>${rows.map(r => this._renderBuyRow(r, left, locked)).join('')}</div>
+                    </div>`;
+        }).join('');
     }
 
     _renderCartRow(r) {
@@ -376,20 +408,25 @@ export class SellForChipsPage {
                        color:var(--error-color,#e57373);background:transparent;border-radius:4px;flex-shrink:0;cursor:pointer">−</button>`;
         return `<div class="sfc-cart-row" data-slug="${_esc(r.item_id)}" style="display:flex;align-items:center;gap:8px;padding:2px 4px;font-size: max(var(--min-text, 5px), calc(13px * var(--text-scale, 1)))">
                     <span style="flex:1">${count}× ${this._nameHtml(r)}</span>
-                    <span style="opacity:.8" title="Chips spent">-${_num(count * r.buy_price)}</span>
+                    <span style="opacity:.8" title="Spent">-${_num(count * r.buy_price)}</span>
                     ${minusBtn}
                 </div>`;
     }
 
     _nameHtml(r) {
-        const icon = _itemIcon(r.item_id, r.name);
+        // Fine items reuse the base icon with a fine-colored outline.
+        const isFine = / \(Fine\)$/.test(r.name || '');
+        const baseName = isFine ? r.name.replace(/ \(Fine\)$/, '') : r.name;
+        const baseRef = isFine && r.item_ref ? r.item_ref.replace(/_FINE$/, '') : r.item_ref;
+        const icon = _itemIcon(r.item_id, baseName, baseRef);
         let img = '';
         if (icon) {
             // Rarity-colored 4-direction drop-shadow outline (matches the
             // canonical quality/fine glow pattern elsewhere in the app).
             let style = 'vertical-align:middle;margin-right:5px';
-            if (r.rarity) {
-                const c = `var(--rarity-${String(r.rarity).toLowerCase()}-border)`;
+            const c = isFine ? 'var(--fine-color)'
+                : (r.rarity ? `var(--rarity-${String(r.rarity).toLowerCase()}-border)` : '');
+            if (c) {
                 style += `;filter:drop-shadow(1px 0 0 ${c}) drop-shadow(-1px 0 0 ${c})`
                     + ` drop-shadow(0 1px 0 ${c}) drop-shadow(0 -1px 0 ${c})`;
             }
@@ -433,16 +470,16 @@ export class SellForChipsPage {
                 </div>`;
     }
 
-    _renderBuyRow(r, left) {
+    _renderBuyRow(r, left, locked = false) {
         const owned = r.owned || 0;
         // Dim the items you already have covered (owned enough -- 2 for rings,
         // 1 otherwise -- or upgradeable), so the ones you DON'T have stand out.
         const reserve = r.is_ring ? 2 : 1;
         const covered = r.upgradable || owned >= reserve;
         const inCart = this._cart[r.item_id] || 0;
-        const canAfford = left >= r.buy_price;
+        const canAfford = !locked && left >= r.buy_price;
         const plusBtn = `<button class="button sfc-action-btn sfc-btn-buy" data-sfc-action="buy" data-slug="${_esc(r.item_id)}"
-                ${canAfford ? '' : 'disabled'} title="Buy one (${_num(r.buy_price)} chips)"
+                ${canAfford ? '' : 'disabled'} title="${locked ? 'Locked' : `Buy one (${_num(r.buy_price)})`}"
                 style="padding:1px 9px;font-weight:700;border:1px solid var(--success-color,#81c784);
                        color:var(--success-color,#81c784);background:transparent;border-radius:4px;flex-shrink:0;
                        ${canAfford ? 'cursor:pointer' : 'opacity:.35;cursor:not-allowed'}">+</button>`;
@@ -468,7 +505,9 @@ export class SellForChipsPage {
             const earned = card.pool_total || 0;
             const held = card.current_owned || 0;
             const spent = this._cardSpent(card);
-            if (!earned && !spent) return '';
+            // Tokens always show (the section only exists at 20+ AP).
+            const isToken = card.chip_type === 'adventurers_guild_token';
+            if (!earned && !spent && !isToken) return '';
             const net = held + earned - spent;
             const icon = _chipIcon(card.icon_path);
             const spentHtml = spent
@@ -557,7 +596,7 @@ export class SellForChipsPage {
 
     _buy(slug) {
         const ctx = this._buyIndex[slug];
-        if (!ctx) return;
+        if (!ctx || ctx.locked) return;
         const card = this._findCard(ctx.chip_type);
         if (!card || this._cardLeft(card) < ctx.buy_price) return;
         const alreadyInCart = (this._cart[slug] || 0) > 0;

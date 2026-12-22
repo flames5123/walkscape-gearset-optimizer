@@ -1425,6 +1425,27 @@ LOOT_TABLES = {
         ],
         'subTables': []
     },
+    'bird_watching_lightning_bug_egg': {
+        'id': 'bird_watching_lightning_bug_egg',
+        'name': 'bird watching lightning bug egg',
+        'category': 'petEgg',
+        'noDropChance': 0.99826,
+        'tableRows': [
+            {
+                'rowItemID': 'lightning_bug_egg',
+                'name': 'Lightning bug egg',
+                'icon': 'assets/icons/pets/lighting_bug/lighting_bug_egg_static.png',
+                'isMoney': False,
+                'linearWeightScaling': True,
+                'rowWeight': 10,
+                'rowMinimumAmount': 1,
+                'rowMaximumAmount': 1,
+                'minWeightScale': 0.05,
+                'requirementsBonuses': []
+            }
+        ],
+        'subTables': []
+    },
     'blue_lotus_butterfly': {
         'id': 'blue_lotus_butterfly',
         'name': 'blue lotus butterfly',
@@ -13453,9 +13474,9 @@ LOOT_TABLES = {
             }
         ]
     },
-    'thatchet_clearing': {
-        'id': 'thatchet_clearing',
-        'name': 'thatchet clearing',
+    'thicket_clearing': {
+        'id': 'thicket_clearing',
+        'name': 'thicket clearing',
         'category': 'normal',
         'noDropChance': 0.90625,
         'tableRows': [
@@ -13466,6 +13487,27 @@ LOOT_TABLES = {
                 'isMoney': False,
                 'linearWeightScaling': True,
                 'rowWeight': 12,
+                'rowMinimumAmount': 1,
+                'rowMaximumAmount': 1,
+                'minWeightScale': 0.05,
+                'requirementsBonuses': []
+            }
+        ],
+        'subTables': []
+    },
+    'thicket_clearing_lightning_bug_egg': {
+        'id': 'thicket_clearing_lightning_bug_egg',
+        'name': 'thicket clearing lightning bug egg',
+        'category': 'petEgg',
+        'noDropChance': 0.99869,
+        'tableRows': [
+            {
+                'rowItemID': 'lightning_bug_egg',
+                'name': 'Lightning bug egg',
+                'icon': 'assets/icons/pets/lighting_bug/lighting_bug_egg_static.png',
+                'isMoney': False,
+                'linearWeightScaling': True,
+                'rowWeight': 10,
                 'rowMinimumAmount': 1,
                 'rowMaximumAmount': 1,
                 'minWeightScale': 0.05,

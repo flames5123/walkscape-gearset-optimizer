@@ -57,6 +57,16 @@ const INFO_SKIP_CHESTS = "When on, the auto optimizer won't farm chest drops for
 const INFO_FAST_CHESTS = "Only shown when Skip Chests is off. Optimizes chest-source nodes with a fast greedy pass (max 1 gear swap) instead of the full deep search. Much faster on trees with many chest routes, but the chest gearset may not be optimal.";
 const INFO_FINE_MATERIALS = "Uses the Fine variant of crafted/gathered materials throughout the tree (whole-tree fine), not just the hunting input slot. Different from the consumables 'Include Fine' option.";
 const INFO_EXACT = "Solves each tree node's gear exactly with a bottom-up branch-and-bound solver (and re-resolves Best(auto) routes by exact cost) instead of the heuristic per-node + route-trial pass. Much faster on heavy trees (Eternal + fine + pets/consumables) that otherwise time out, and it accounts for downstream material cost. BETA — if you see wrong gear, or results worse than the default optimizer, please file a bug with the 'Report a Bug' button.";
+const INFO_OPTIMIZE_FOR = "What the gear solve maximizes. Fastest craft (default) minimizes total steps for the whole tree. Total XP, Artisan XP and Final skill XP re-gear the tree for the most XP per step of that kind: Total counts every skill, Artisan counts artisan skills only, Final skill counts the target item's skill across the whole tree. Nodes that give no counted XP keep their fastest-craft gear. XP metrics always use the exact optimizer.";
+// XP per Recipe tree metrics (FAC xp_per_recipe_goals). 'steps' = default.
+const OPTIMIZE_METRICS = [
+    { value: 'steps', label: 'Fastest craft' },
+    { value: 'xp_total', label: 'Total XP' },
+    { value: 'xp_artisan', label: 'Artisan XP' },
+    { value: 'xp_final', label: 'Final skill XP' },
+];
+const _optimizeMetricLabel = (v) => (OPTIMIZE_METRICS.find(m => m.value === v) || OPTIMIZE_METRICS[0]).label;
+const _xpTreeFacOn = () => !!(window._featureFlags && window._featureFlags.xp_per_recipe_goals);
 const INFO_SPOILER = "Hides item names and icons deeper in the tree so you can plan a craft without seeing exactly what everything is. Turn off to reveal every node.";
 
 // Chip icons / colors for the crafting-tree-only toggles.
@@ -133,6 +143,8 @@ class GlobalSettingsPanel extends Component {
             use_pet_ability: usePetAbility,
             optimize_consumables: !!settings.optimize_consumables,
             exact_tree: !!settings.exact_tree,
+            optimize_metric: (_xpTreeFacOn() && OPTIMIZE_METRICS.some(m => m.value === settings.optimize_metric))
+                ? settings.optimize_metric : 'steps',
             // Consumable sub-options (new to the crafting tree).
             include_fine_consumables: settings.include_fine_consumables !== false,
             consumable_min_owned_enabled: !!settings.consumable_min_owned_enabled,
@@ -163,6 +175,26 @@ class GlobalSettingsPanel extends Component {
             </div>`;
         }).join('');
 
+        // "Optimize for" (XP per Recipe FAC): same custom dropdown as quality.
+        const metric = this._cfg.optimize_metric || 'steps';
+        const optimizeForHtml = _xpTreeFacOn() ? `
+                    <div class="crafting-tree-settings-label">
+                        <span>Optimize for <span class="travel-info-icon" data-info="${INFO_OPTIMIZE_FOR}" role="button" tabindex="0" aria-label="About optimize for" style="font-style:normal;">ⓘ</span></span>
+                        <div class="target-selector ct-metric-selector" data-value="${metric}">
+                            <div class="target-dropdown-button">
+                                <div class="target-dropdown-value">
+                                    <span>${_optimizeMetricLabel(metric)}</span>
+                                </div>
+                                <button class="target-dropdown-toggle" type="button">
+                                    <span class="expand-arrow">▼</span>
+                                </button>
+                            </div>
+                            <div class="target-dropdown ct-metric-panel" style="display: none;">
+                                ${OPTIMIZE_METRICS.map(m => `<div class="target-item ct-metric-item${m.value === metric ? ' selected' : ''}" data-value="${m.value}"><span>${m.label}</span></div>`).join('')}
+                            </div>
+                        </div>
+                    </div>` : '';
+
         const inputRowHtml = `
                     <label class="crafting-tree-settings-label">
                         Quantity
@@ -192,6 +224,7 @@ class GlobalSettingsPanel extends Component {
                         </div>
                     </div>
                     ` : ''}
+                    ${optimizeForHtml}
                     <label class="crafting-tree-settings-label">
                         <span>Buffer % <span class="travel-info-icon" data-info="${BUFFER_INFO}" role="button" tabindex="0" aria-label="Buffer percentage info" style="font-style:normal;">ⓘ</span></span>
                         <input type="number" class="crafting-tree-input ct-buffer"
@@ -493,13 +526,37 @@ class GlobalSettingsPanel extends Component {
             self._emitChange();
         });
 
-        // Close quality dropdown on outside click
+        // Close quality / optimize-for dropdowns on outside click
         $(document).on('click.ct-quality', function (e) {
             if (self.qualityDropdownOpen && !$(e.target).closest('.ct-quality-selector').length) {
                 self.qualityDropdownOpen = false;
                 self.$element.find('.ct-quality-panel').slideUp(150);
                 self.$element.find('.ct-quality-selector .expand-arrow').removeClass('expanded');
             }
+            if (self.metricDropdownOpen && !$(e.target).closest('.ct-metric-selector').length) {
+                self._closeMetricDropdown();
+            }
+        });
+
+        // Optimize-for dropdown (XP per Recipe FAC): toggle + pick.
+        this.$element.on('click', '.ct-metric-selector .target-dropdown-button', function (e) {
+            e.stopPropagation();
+            if (self.metricDropdownOpen) { self._closeMetricDropdown(); return; }
+            self.metricDropdownOpen = true;
+            $(this).find('.expand-arrow').addClass('expanded');
+            self.$element.find('.ct-metric-panel').slideDown(200);
+        });
+        this.$element.on('click', '.ct-metric-panel .ct-metric-item', function (e) {
+            e.stopPropagation();
+            const val = String($(this).data('value') || 'steps');
+            if (self._cfg) self._cfg.optimize_metric = val;
+            const $sel = self.$element.find('.ct-metric-selector');
+            $sel.attr('data-value', val);
+            $sel.find('.target-dropdown-value span').text(_optimizeMetricLabel(val));
+            $sel.find('.ct-metric-item').removeClass('selected');
+            $(this).addClass('selected');
+            self._closeMetricDropdown();
+            self._emitChange();
         });
 
         // Numeric inputs fire a settings emit on change.
@@ -535,6 +592,12 @@ class GlobalSettingsPanel extends Component {
                 window.dispatchEvent(new CustomEvent('runLocalOptimizationChanged', { detail: { enabled: checked } }));
             } catch (_) { /* non-fatal */ }
         });
+    }
+
+    _closeMetricDropdown() {
+        this.metricDropdownOpen = false;
+        this.$element.find('.ct-metric-panel').slideUp(150);
+        this.$element.find('.ct-metric-selector .expand-arrow').removeClass('expanded');
     }
 
     _emitChange() {
@@ -594,6 +657,12 @@ class GlobalSettingsPanel extends Component {
             line_colors: existingSettings.line_colors || DEFAULT_PALETTE,
             custom_colors: existingSettings.custom_colors || LINE_COLOR_PALETTES['Custom'],
         }, toggles);
+        // Optimize-for metric (XP per Recipe FAC). Without the FAC the key is
+        // left off entirely so the server runs the default fastest-craft solve.
+        if (_xpTreeFacOn()) {
+            const m = (this._cfg && this._cfg.optimize_metric) || 'steps';
+            settings.optimize_metric = OPTIMIZE_METRICS.some(o => o.value === m) ? m : 'steps';
+        }
 
         store.update('ui.crafting_tree.global_settings', settings);
         if (this.props.onChange) {

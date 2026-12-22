@@ -208,3 +208,91 @@ def test_selling_and_held_ordered_by_rarity_then_name():
     commons = [r["name"] for r in block["selling"] if r["rarity"] == "common"]
     assert commons == sorted(commons)
 
+
+
+# --- Guild Tokens section ---------------------------------------------------
+
+_SELL = {
+    "strange_fur": {"name": "Strange fur", "item_ref": "Material.STRANGE_FUR", "unit_value": 1},
+    "strange_fur_fine": {"name": "Strange fur (Fine)", "item_ref": "Material.STRANGE_FUR_FINE", "unit_value": 5},
+}
+_GROUPS = [
+    {"id": "global", "display_name": "Global", "requires": {"ap": 20},
+     "items": [{"item_ref": "Item.SIMPLE_ROPE", "name": "Simple rope", "item_type": "Loot", "buy_price": 2}]},
+    {"id": "outpost", "display_name": "Adventurers' Guild Outpost", "requires": {"ap": 20},
+     "items": [{"item_ref": "Collectible.MYSTERIOUS_NORTHERN_MAP", "name": "Mysterious northern map",
+                "item_type": "Collectible", "buy_price": 100}]},
+    {"id": "swampost", "display_name": "Adventurers' Guild Swampost",
+     "requires": {"reputation": {"halfling_rebels": 10, "trellin": 10, "erdwise": 10}},
+     "items": [{"item_ref": "Item.SETHS_SWAMP_COMPASS", "name": "Seth's swamp compass",
+                "item_type": "Loot", "buy_price": 750}]},
+    {"id": "miragepost", "display_name": "Adventurers' Guild Miragepost", "requires": {"ap": 220},
+     "items": [{"item_ref": "Item.ZORRES_DESERT_GOURDPACK", "name": "Zorre's desert gourdpack",
+                "item_type": "Loot", "buy_price": 750}]},
+]
+
+
+def _guild(owned, ap=30, rep=None, collectibles=None, overrides=None, tokens=0):
+    return sfc.compute_guild_token_section(owned, overrides or {}, tokens, ap, rep or {},
+                                           collectibles or [], sell_items=_SELL, buy_groups=_GROUPS)
+
+
+def test_guild_hidden_under_20_ap():
+    assert _guild({"strange_fur": 5}, ap=19) is None
+
+
+def test_guild_sells_fine_and_normal_separately_no_holdback():
+    card = _guild({"strange_fur": 3, "strange_fur_fine": 2})["chip_types"][0]
+    rows = {r["item_id"]: r for r in card["selling"]}
+    assert rows["strange_fur"]["qty"] == 3 and rows["strange_fur"]["subtotal"] == 3
+    assert rows["strange_fur_fine"]["qty"] == 2 and rows["strange_fur_fine"]["subtotal"] == 10
+    assert card["held_back"] == [] and card["pool_total"] == 13
+
+
+def test_guild_force_keep_holds_back():
+    card = _guild({"strange_fur": 3}, overrides={"strange_fur": "force_keep"})["chip_types"][0]
+    assert card["selling"] == [] and card["held_back"][0]["qty"] == 3
+
+
+def test_guild_balance_counts_toward_buy():
+    card = _guild({"strange_fur": 1}, tokens=99)["chip_types"][0]
+    assert card["current_owned"] == 99
+    rope = next(r for r in card["buy_preview"] if r["item_id"] == "simple_rope")
+    assert rope["max_affordable"] == 50
+
+
+def test_guild_hides_owned_collectible():
+    card = _guild({}, collectibles=["mysterious_northern_map"])["chip_types"][0]
+    assert all(r["item_id"] != "mysterious_northern_map" for r in card["buy_preview"])
+    assert [g["id"] for g in card["buy_groups"]] == ["global", "swampost", "miragepost"]
+
+
+def test_guild_outpost_locks():
+    groups = {g["id"]: g for g in _guild({}, ap=30, rep={"halfling_rebels": 10, "trellin": 10})["chip_types"][0]["buy_groups"]}
+    assert groups["global"]["unlocked"] and groups["outpost"]["unlocked"]
+    assert not groups["swampost"]["unlocked"] and "Erdwise" in groups["swampost"]["requirement"]
+    assert not groups["miragepost"]["unlocked"] and groups["miragepost"]["requirement"] == "220 AP"
+    groups = {g["id"]: g for g in _guild({}, ap=220, rep={"halfling_rebels": 10, "trellin": 10, "erdwise": 10})["chip_types"][0]["buy_groups"]}
+    assert all(g["unlocked"] for g in groups.values())
+
+
+def test_guild_real_data_groups():
+    groups = sfc.build_guild_buy_groups()
+    by_id = {g["id"]: [i["name"] for i in g["items"]] for g in groups}
+    assert [g["id"] for g in groups] == ["global", "outpost", "swampost", "miragepost"]
+    assert "Fishing line (Fine)" in by_id["global"] and "Cape of the trailblazer" in by_id["global"]
+    assert "Bert's super-skis" in by_id["outpost"]
+    assert by_id["swampost"] == ["Seth's swamp compass"]
+    assert by_id["miragepost"] == ["Zorre's desert gourdpack"]
+
+
+def test_agt_sell_items_from_special_sell():
+    items = sfc.build_agt_sell_items()
+    assert items["mysterious_chitin_fine"]["unit_value"] == 50
+    assert items["adventurers_enamel_pin"]["unit_value"] == 2
+
+
+def test_current_tokens_reads_slug_and_display_keys():
+    assert sfc.build_current_tokens({"adventurers_guild_token": 188, "erdwise_chip": 4}) == 188
+    assert sfc.build_current_tokens({"Adventurers' Guild token": 3}) == 3
+    assert sfc.build_current_tokens({}) == 0

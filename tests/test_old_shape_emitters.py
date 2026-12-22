@@ -590,10 +590,10 @@ class TestPetsOldShape:
         # name 'mellow_flame' (bug 38d91dc0: its rare variant, Mellow Flame,
         # could not be resolved, so a rare Living Flame owner kept seeing
         # "Living flame egg" as a new item). With that gap closed, every pet
-        # now carries a rare_export_name, so PETS_BY_RARE_EXPORT_NAME == 14.
-        assert len(self.m.PETS_BY_NAME) == 14
-        assert len(self.m.EGGS_BY_NAME) == 14
-        assert len(self.m.PETS_BY_RARE_EXPORT_NAME) == 14
+        # now carries a rare_export_name, so PETS_BY_RARE_EXPORT_NAME == 16.
+        assert len(self.m.PETS_BY_NAME) == 16
+        assert len(self.m.EGGS_BY_NAME) == 16
+        assert len(self.m.PETS_BY_RARE_EXPORT_NAME) == 16
         assert self.m.PETS_BY_RARE_EXPORT_NAME['mellow_flame'] is self.m.PETS_BY_NAME['Living Flame']
 
     def test_known_pets_present(self):

@@ -1397,7 +1397,9 @@ def character_level_from_steps(steps: int) -> int:
     """Calculate character level from total steps"""
     char_level = 1
     while char_level < 999:
-        required_xp = xp_to_level_character(char_level + 1)
+        # Steps required to REACH char_level is xp_to_level_character(char_level).
+        # Comparing against (char_level + 1) returned the true level minus one.
+        required_xp = xp_to_level_character(char_level)
         if steps < required_xp:
             break
         char_level += 1
@@ -1406,11 +1408,12 @@ def character_level_from_steps(steps: int) -> int:
 
 def tool_slots_for_level(char_level: int) -> int:
     """Get number of tool slots available at a given character level"""
-    if char_level >= 80:
+    # Slots 4, 5, 6 unlock at levels 30, 50, 70.
+    if char_level >= 70:
         return 6
     elif char_level >= 50:
         return 5
-    elif char_level >= 20:
+    elif char_level >= 30:
         return 4
     else:
         return 3

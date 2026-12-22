@@ -72,15 +72,20 @@ class _StubDB:
             return [r for r in self._rows if r['item_ref'] in item_refs]
         return list(self._rows)
 
-    def cursor(self):  # detect_stale_scopes calls db.cursor(); unused in this test path
+    def _get_connection(self):  # live_stale_items passes this to the detector
+        return self
+
+    def cursor(self):  # detect_stale_scopes calls db.cursor(); raises -> detector fails
         raise RuntimeError("detector not available in stub")
 
 
 class TestLiveStaleItemsBestEffort(unittest.TestCase):
     def test_detector_failure_yields_empty(self):
-        # live_stale_items swallows detector failures (stub raises) -> empty set,
-        # never raises.
-        db = _StubDB([{'item_ref': 'Item.X', 'subtree_scope_keys': ['k']}])
+        # live_stale_items swallows detector failures (stub's cursor raises) ->
+        # no detector-derived FC refs, never raises. The row carries a valid
+        # total so the always-on corrupt-total self-heal stays clean too.
+        db = _StubDB([{'item_ref': 'Item.X', 'subtree_scope_keys': ['k'],
+                       'total_steps_per_craft': 100.0, 'root_self_steps': 10.0}])
         out = fc.live_stale_items(db, 'sess', curr_snapshot=object())
         self.assertEqual(out, set())
 

@@ -168,6 +168,12 @@ img[src*="/assets/icons/"] {
     --rarity-ethereal-border: #fe6061;
     --rarity-fine-border: #4fd8c4;
 
+    /* Chest + collectible icon outline colors (same slot as the rarity
+       border tokens above). Drive the #outline-chest-1 / #outline-collectible-1
+       SVG filters used on side-drop and drop-card icons. */
+    --chest-outline-color: #D8B25C;
+    --collectible-outline-color: #FFB951;
+
     /* Keyboard Navigation */
     --keyboard-highlight-color: #4a90e2;
     --keyboard-highlight-bg: rgba(74, 144, 226, 0.2);
@@ -2639,6 +2645,8 @@ button.collapse-toggle {
 #outline-legendary-1 feFlood { flood-color: var(--rarity-legendary-border); }
 #outline-ethereal-1 feFlood  { flood-color: var(--rarity-ethereal-border); }
 #outline-fine-1 feFlood      { flood-color: var(--fine-color); }
+#outline-chest-1 feFlood       { flood-color: var(--chest-outline-color); }
+#outline-collectible-1 feFlood { flood-color: var(--collectible-outline-color); }
 
 /* 2px variants (gear-slot .slot-icon @ 2x scale) share the same colors. */
 #outline-common-2 feFlood    { flood-color: var(--rarity-common-border); }
@@ -3147,9 +3155,128 @@ button.collapse-toggle {
     color: var(--text-primary);
 }
 
+.walkpedia-link-icon {
+    flex-shrink: 0;
+}
+
+/* WalkPedia links open the phone app, so hide them on mouse devices. */
+@media (hover: hover) and (pointer: fine) {
+    .walkpedia-link {
+        display: none !important;
+    }
+}
+
+html.force-walkpedia .walkpedia-link,
+html.walkpedia-qr .walkpedia-link {
+    display: inline-flex !important;
+}
+
+/* WalkScape gear set link: QR / open popup */
+.gearset-link-modal {
+    position: relative;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 20px 24px;
+    width: min(340px, 92vw);
+    text-align: center;
+}
+.gearset-link-modal h3 {
+    margin: 0 0 12px;
+}
+.gearset-link-close {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 16px;
+    cursor: pointer;
+}
+.gearset-link-qr {
+    background: #fff;
+    border-radius: 6px;
+    padding: 8px;
+    width: 240px;
+    max-width: 100%;
+    margin: 0 auto;
+    color: #000;
+}
+.gearset-link-qr svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+.gearset-link-note {
+    color: var(--text-muted);
+    font-size: 0.85em;
+    margin: 10px 0;
+}
+.gearset-link-open-big {
+    display: block;
+    width: 100%;
+    margin: 8px 0 4px;
+    padding: 16px 12px;
+    border-radius: 10px;
+    background: var(--accent-primary, #3b82f6);
+    color: #fff;
+    font-size: 1.3em;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+}
+.gearset-link-open-big:active {
+    filter: brightness(0.9);
+}
+.gearset-link-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* One-time "New" notice above the column 2 Import/Export row.
+   Reuses the crafting-tree beta banner look, with a centered header row. */
+.crafting-tree-beta-banner.gearset-link-notice {
+    position: relative;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-bottom: var(--spacing-sm, 8px);
+}
+.gearset-link-notice-head {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0 22px;
+}
+.crafting-tree-beta-banner.gearset-link-notice .gearset-link-notice-close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    margin-left: 0;
+}
+.gearset-link-notice-text {
+    text-align: center;
+}
+.gearset-link-notice-text a {
+    color: var(--accent-primary, #3b82f6);
+    font-weight: 600;
+    margin-left: 4px;
+    white-space: nowrap;
+}
+.setting-row-flash {
+    outline: 2px solid var(--accent-primary, #5aa9ff);
+    outline-offset: 4px;
+    border-radius: 4px;
+}
+
 /* Item action links row (wiki + sources + edit) */
 .item-action-links {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 6px;
@@ -3242,6 +3369,37 @@ button.collapse-toggle {
 
 .source-item-no-click {
     cursor: default;
+}
+
+/* ── "Steps for you" section (top of every Sources dropdown) ─────────────── */
+.steps-for-you-header {
+    color: var(--text-primary);
+}
+/* Rows look like any other source row; only the steps chip is quality-colored
+   (the quality color is set inline, like the Activity/Input badges). */
+.steps-for-you-badge {
+    background: rgba(0, 0, 0, 0.3);
+    color: #fff;
+}
+/* No-value case: a single centered Find button spans the row (not split by
+   quality) — one run computes Normal + Fine. */
+.steps-for-you-find-row {
+    display: flex;
+    justify-content: center;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-color);
+}
+.steps-for-you-find {
+    padding: 4px 18px;
+    border-radius: 5px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: max(var(--min-text, 5px), calc(11px * var(--text-scale, 1)));
+}
+.steps-for-you-find:hover {
+    background: var(--bg-hover);
 }
 
 .source-item-main {
@@ -3377,6 +3535,7 @@ button.collapse-toggle {
 .info-wiki-link-wrapper {
     text-align: center;
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     align-items: center;
     gap: 6px;
@@ -4287,6 +4446,11 @@ label {
     padding: 0 var(--spacing-md);
 }
 
+/* Character pill — left of the AP pill */
+.skill-category-content-centered .skill-row[data-field="character_level"] {
+    grid-column: 1 / 2;
+}
+
 /* AP pill — same size as a skill pill, centered in middle column */
 .skill-category-content-centered .skill-row[data-field="achievement_points"] {
     grid-column: 2 / 3;
@@ -4423,6 +4587,50 @@ label {
 
 .skill-category[data-category="special"]:has(.skill-row[data-field="achievement_points"]) .category-name {
     color: var(--achievement-points-color);
+}
+
+/* Character level pill — draggable progress ring (filled #FE8E06 / empty #15191C) */
+.skill-row[data-field="character_level"] {
+    --character-color: #FE8E06;
+    --character-secondary-color: #15191C;
+    cursor: ew-resize;
+}
+
+.skill-row[data-field="character_level"]::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 25px;
+    padding: 3px;
+    background: conic-gradient(from 0deg at 50% 50%,
+            var(--character-color) 0%,
+            var(--character-color) var(--progress),
+            var(--character-secondary-color) var(--progress),
+            var(--character-secondary-color) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+}
+
+.skill-row[data-field="character_level"] .skill-level-input {
+    color: var(--character-color);
+}
+
+/* The combined pill lives under the "Character" header, so tint it to match */
+.skill-category[data-category="special"]:has(.skill-row[data-field="character_level"]) .category-name {
+    color: #FE8E06;
+}
+
+/* Center the Character level + AP pills as a pair, sized like the skill pills
+   (each fills a full-width column, so the icon has space on its left). */
+.skill-category[data-category="special"]:has(.skill-row[data-field="character_level"]) .skill-category-content-centered {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--spacing-sm);
+    width: 66%;
+    max-width: 400px;
+    margin: 0 auto;
 }
 
 /* Coins styling - match skill styling */
@@ -6444,6 +6652,14 @@ label {
     align-self: center;
 }
 
+.popup-wiki-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+
 .popup-wiki-keywords .keywords {
     display: flex;
     flex-wrap: wrap;
@@ -6629,6 +6845,13 @@ label {
     font-weight: 500;
     margin-right: auto;
     font-size: var(--font-size-base);
+}
+
+.combined-stats-container .stat-cap-note {
+    margin-left: 6px;
+    font-size: calc(var(--font-size-base) * 0.85);
+    color: var(--text-muted);
+    font-weight: 400;
 }
 
 .combined-stats-container .stat-total {
@@ -10412,6 +10635,19 @@ label {
     align-self: center;
 }
 
+/* Per-category outline filters on drop-card icons (drops section, column 2).
+   Loot (equipment) → its rarity color; materials → normal (common); chests
+   → chest color; collectibles → collectible color. Same SVG-filter system as
+   the item rarity borders. */
+.drop-card-icon.rarity-common    { filter: url("#outline-common-1"); }
+.drop-card-icon.rarity-uncommon  { filter: url("#outline-uncommon-1"); }
+.drop-card-icon.rarity-rare      { filter: url("#outline-rare-1"); }
+.drop-card-icon.rarity-epic      { filter: url("#outline-epic-1"); }
+.drop-card-icon.rarity-legendary { filter: url("#outline-legendary-1"); }
+.drop-card-icon.rarity-ethereal  { filter: url("#outline-ethereal-1"); }
+.drop-card-icon.chest-outline       { filter: url("#outline-chest-1"); }
+.drop-card-icon.collectible-outline { filter: url("#outline-collectible-1"); }
+
 /* Icon wrapper for positioning type badge relative to item icon */
 .drop-card-icon-wrapper {
     position: relative;
@@ -11330,6 +11566,13 @@ label {
         max-width: 600px;
         margin: 0 auto;
         gap: var(--spacing-xs);
+    }
+
+    /* On mobile, Character pill in the left column, AP in the middle */
+    .skill-category-content-centered .skill-row[data-field="character_level"] {
+        grid-column: 1 / 2;
+        justify-self: unset;
+        max-width: unset;
     }
 
     /* On mobile, AP in middle column same as skills */
@@ -14351,6 +14594,7 @@ select.opt-consumable-minowned-op {
 
 .drop-popover-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
     margin-bottom: 8px;
@@ -19707,6 +19951,10 @@ details[open] .ct-section-summary::before {
 .tree-summary-row-icon.rarity-ethereal {
     filter: url("#outline-ethereal-1");
 }
+/* Chest side-drops get the chest-colored outline (--chest-outline-color). */
+.tree-summary-row-icon.chest-outline {
+    filter: url("#outline-chest-1");
+}
 
 /* Collapsible section title — clickable, shows the standard expand
    arrow that rotates on .expanded. User spec 2026-05-16: "click the
@@ -21798,17 +22046,20 @@ body.af-quaking {
 }
 
 /* Crafting tree quality selector — reuses target-selector from Column 3 */
-.ct-quality-selector {
+.ct-quality-selector,
+.ct-metric-selector {
     margin-bottom: 0;
 }
 
-.ct-quality-selector .target-dropdown-button {
+.ct-quality-selector .target-dropdown-button,
+.ct-metric-selector .target-dropdown-button {
     padding: 4px 8px;
     border-radius: 6px;
     min-width: 120px;
 }
 
-.ct-quality-selector .target-dropdown {
+.ct-quality-selector .target-dropdown,
+.ct-metric-selector .target-dropdown {
     min-width: 140px;
 }
 
@@ -23879,4 +24130,62 @@ body.jobboard-open #pin-mode-btn { display: none; }
     .ti-radios { gap: 6px; }
     .ti-radio { min-width: 38px; font-size: 10px; }
     .ti-table { font-size: 0.78em; }
+}
+
+/* ── Reusable bouncing loading dots (.ws-loading-dots) ─────────────────────
+   Three gray dots, each a 0.5s–0.8s hop then a rest; all three loop at 1.5s.
+   Dot 1 bounce 0.50s, dot 2 0.65s, dot 3 0.80s; dots 2 and 3 start 0.1s and
+   0.2s late. Gray at the bottom, lighter gray at the peak; rise ease-out,
+   fall ease-in; rise = 1.4× the dot. Reusable + scalable: drop the span markup
+   anywhere, override --dot-size to scale, --dot-c1/--dot-c2 to recolor,
+   --dot-period to change speed. */
+.ws-loading-dots {
+    --dot-size: 7px;                       /* scale knob */
+    --dot-gap: 5px;
+    --dot-rise: calc(var(--dot-size) * 1.4);  /* peak height */
+    --dot-c1: #9a9a9a;                      /* gray (bottom) */
+    --dot-c2: #d4d4d4;                      /* lighter gray (peak) */
+    --dot-period: 1.5s;                     /* loop length */
+    display: inline-flex;
+    align-items: flex-end;
+    gap: var(--dot-gap);
+    height: calc(var(--dot-size) + var(--dot-rise));  /* headroom for the hop */
+    line-height: 0;
+    vertical-align: middle;
+}
+.ws-loading-dots .ws-loading-dot {
+    width: var(--dot-size);
+    height: var(--dot-size);
+    border-radius: 50%;
+    background: var(--dot-c1);
+    transform: translateY(0);
+    will-change: transform, background-color;
+}
+.ws-loading-dots .ws-loading-dot:nth-child(1) { animation: ws-loading-dot-1 var(--dot-period) infinite; animation-delay: 0s; }
+.ws-loading-dots .ws-loading-dot:nth-child(2) { animation: ws-loading-dot-2 var(--dot-period) infinite; animation-delay: 0.1s; }
+.ws-loading-dots .ws-loading-dot:nth-child(3) { animation: ws-loading-dot-3 var(--dot-period) infinite; animation-delay: 0.2s; }
+
+/* Dot 1: hop 0.50s of a 1.5s loop (up @0.25s, down @0.50s). */
+@keyframes ws-loading-dot-1 {
+    0%     { transform: translateY(0);                          background: var(--dot-c1); animation-timing-function: ease-out; }
+    16.67% { transform: translateY(calc(-1 * var(--dot-rise))); background: var(--dot-c2); animation-timing-function: ease-in; }
+    33.33% { transform: translateY(0);                          background: var(--dot-c1); }
+    100%   { transform: translateY(0);                          background: var(--dot-c1); }
+}
+/* Dot 2: hop 0.65s (up @0.325s, down @0.65s). */
+@keyframes ws-loading-dot-2 {
+    0%     { transform: translateY(0);                          background: var(--dot-c1); animation-timing-function: ease-out; }
+    21.67% { transform: translateY(calc(-1 * var(--dot-rise))); background: var(--dot-c2); animation-timing-function: ease-in; }
+    43.33% { transform: translateY(0);                          background: var(--dot-c1); }
+    100%   { transform: translateY(0);                          background: var(--dot-c1); }
+}
+/* Dot 3: hop 0.80s (up @0.40s, down @0.80s). */
+@keyframes ws-loading-dot-3 {
+    0%     { transform: translateY(0);                          background: var(--dot-c1); animation-timing-function: ease-out; }
+    26.67% { transform: translateY(calc(-1 * var(--dot-rise))); background: var(--dot-c2); animation-timing-function: ease-in; }
+    53.33% { transform: translateY(0);                          background: var(--dot-c1); }
+    100%   { transform: translateY(0);                          background: var(--dot-c1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ws-loading-dots .ws-loading-dot { animation: none; }
 }

@@ -54,6 +54,40 @@ def _coin_num(x):
     return int(v) if v == int(v) else v
 
 
+def _ct_root_item_id(nodes):
+    """Target item of a crafting tree: the root node (no parent_id)."""
+    if not isinstance(nodes, list):
+        return None
+    for n in nodes:
+        if isinstance(n, dict) and not n.get('parent_id'):
+            return n.get('item_id')
+    return None
+
+
+def _ct_has_gear(nodes):
+    """True if any node carries an optimized gearset."""
+    if not isinstance(nodes, list):
+        return False
+    for n in nodes:
+        if isinstance(n, dict) and (n.get('gear_config') or {}).get('optimized_export'):
+            return True
+    return False
+
+
+def _ct_is_downgrade(existing_nodes, incoming_nodes):
+    """Block a gear-less crafting tree from overwriting a saved one that HAS
+    gear for the SAME target (cross-device clobber, bug b7b9e387). A rebuild/
+    load on one device persists gear-less nodes to the shared session and wipes
+    the optimized gear for every device. Keyed on the root item so switching
+    recipe (different target) or clearing to a new goal (empty) still saves.
+    """
+    if not incoming_nodes:  # empty / None -> deliberate clear or new goal
+        return False
+    if _ct_root_item_id(incoming_nodes) != _ct_root_item_id(existing_nodes):
+        return False  # different target -> not a downgrade
+    return _ct_has_gear(existing_nodes) and not _ct_has_gear(incoming_nodes)
+
+
 class DatabaseManager:
     """Manages SQLite database for session persistence."""
     
@@ -88,6 +122,58 @@ class DatabaseManager:
     # statements over the pool (pure overhead + pool churn).
     _pg_schema_applied = False
 
+    # Idempotent ADD COLUMN IF NOT EXISTS for existing PG tables (see
+    # _init_db_postgres). Part of the schema fingerprint.
+    _PG_COLUMN_ALTERS = (
+        'ALTER TABLE "fastest_craft_results" '
+        'ADD COLUMN IF NOT EXISTS "node_services_json" text',
+        'ALTER TABLE "fastest_craft_results" '
+        'ADD COLUMN IF NOT EXISTS "slot_alternatives_json" text',
+        # FC stale detection via the shared funnel: per-row optimizer
+        # version so an FC code bump flags stored rows version_bump stale.
+        'ALTER TABLE "fastest_craft_results" '
+        'ADD COLUMN IF NOT EXISTS "optimization_version" integer DEFAULT 1',
+        # Interned optimize-time extra scopes (character_level) for the
+        # tool-slot-count staleness check.
+        'ALTER TABLE "fastest_craft_results" '
+        'ADD COLUMN IF NOT EXISTS "extra_scopes_id" smallint',
+        'ALTER TABLE "stats_report_results" '
+        'ADD COLUMN IF NOT EXISTS "extra_scopes_id" smallint',
+        # XP per Recipe shares the FC tables, split by a `type` column
+        # ('steps' = Steps per Recipe, 'xp' = XP per Recipe). XP rows use
+        # quality 'Any', so they never collide with steps rows on the PK.
+        'ALTER TABLE "fastest_craft_results" '
+        'ADD COLUMN IF NOT EXISTS "type" text NOT NULL DEFAULT \'steps\'',
+        'ALTER TABLE "fastest_craft_results" '
+        'ADD COLUMN IF NOT EXISTS "metrics_json" text',
+        'ALTER TABLE "fastest_craft_routes" '
+        'ADD COLUMN IF NOT EXISTS "type" text NOT NULL DEFAULT \'steps\'',
+    )
+
+    _PG_FINGERPRINT_TABLE = "_schema_fingerprint"
+
+    @classmethod
+    def _pg_schema_fingerprint_matches(cls, cur, fingerprint):
+        """True when this exact schema was already applied. Catalog read plus
+        one SELECT; takes no lock that conflicts with normal reads/writes."""
+        cur.execute("SELECT to_regclass(?)", (f"public.{cls._PG_FINGERPRINT_TABLE}",))
+        row = cur.fetchone()
+        if not row or row[0] is None:
+            return False
+        cur.execute(
+            f'SELECT 1 FROM "{cls._PG_FINGERPRINT_TABLE}" WHERE fingerprint = ?',
+            (fingerprint,))
+        return cur.fetchone() is not None
+
+    @classmethod
+    def _pg_record_schema_fingerprint(cls, cur, fingerprint):
+        cur.execute(
+            f'CREATE TABLE IF NOT EXISTS "{cls._PG_FINGERPRINT_TABLE}" '
+            '(fingerprint text PRIMARY KEY, applied_at timestamptz DEFAULT now())')
+        cur.execute(
+            f'INSERT INTO "{cls._PG_FINGERPRINT_TABLE}" (fingerprint) VALUES (?) '
+            'ON CONFLICT (fingerprint) DO NOTHING', (fingerprint,))
+
     def _init_db_postgres(self):
         """Apply the generated Postgres schema (idempotent; CREATE ... IF NOT
         EXISTS) ONCE per process. Only invoked when WALKSCAPE_DB_BACKEND=postgres."""
@@ -101,9 +187,20 @@ class DatabaseManager:
         # Drop comment-only lines, then split into statements on ';'.
         body = "\n".join(ln for ln in raw.splitlines() if not ln.strip().startswith("--"))
         stmts = [s.strip() for s in body.split(";") if s.strip()]
+        alters = self._PG_COLUMN_ALTERS
+        import hashlib
+        fingerprint = hashlib.sha256(
+            (raw + "\n".join(alters)).encode("utf-8")).hexdigest()
         conn = db_backend.connect(self.db_path)
         try:
             cur = conn.cursor()
+            # Skip all DDL when this exact schema is already applied. Even a
+            # no-op CREATE INDEX IF NOT EXISTS takes a table lock, which queues
+            # behind busy workers and blocks plain reads (lock timeout).
+            if self._pg_schema_fingerprint_matches(cur, fingerprint):
+                conn.commit()
+                DatabaseManager._pg_schema_applied = True
+                return
             for stmt in stmts:
                 cur.execute(stmt)
             conn.commit()
@@ -113,12 +210,8 @@ class DatabaseManager:
             # a live DB from the CREATE alone. Run idempotent ADD COLUMN IF NOT
             # EXISTS here (survives pg_schema regeneration, unlike an appended
             # ALTER in the .sql). Each is a no-op once the column exists.
-            for _alter in (
-                'ALTER TABLE "fastest_craft_results" '
-                'ADD COLUMN IF NOT EXISTS "node_services_json" text',
-                'ALTER TABLE "fastest_craft_results" '
-                'ADD COLUMN IF NOT EXISTS "slot_alternatives_json" text',
-            ):
+            alters_ok = True
+            for _alter in alters:
                 try:
                     cur.execute(_alter)
                 except Exception as _ae:  # noqa: BLE001 — never block init
@@ -134,6 +227,20 @@ class DatabaseManager:
             # every process init.
             self._reseed_identity_sequences(cur)
             conn.commit()
+            if alters_ok:
+                self._pg_record_schema_fingerprint(cur, fingerprint)
+                conn.commit()
+        except Exception as e:
+            if type(e).__name__ != "LockNotAvailable":
+                raise
+            # Schema already exists on a live DB; a busy table must not
+            # crash the caller. The next process retries the DDL.
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            print(f"⚠ PG schema apply skipped (lock timeout): {e}")
+            return
         finally:
             conn.close()
         DatabaseManager._pg_schema_applied = True
@@ -249,8 +356,69 @@ class DatabaseManager:
                 base_scope_json TEXT,
                 node_services_json TEXT,
                 slot_alternatives_json TEXT,
+                extra_scopes_id INTEGER,
+                base_service_bitmap TEXT,
+                type TEXT NOT NULL DEFAULT 'steps',
+                metrics_json TEXT,
                 last_computed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (session_uuid, item_ref, variant, quality)
+                PRIMARY KEY (session_uuid, item_ref, variant, quality, type)
+            )
+        """)
+
+        # Fastest Craft per-ROUTE results. One row per distinct way to make an
+        # item (each producing recipe AND each gather route), so a material with
+        # several skills (e.g. Ectoplasm via Cook/Smelt/Cut/Weave) stores every
+        # route's own solved subtree + steps/craft, not just the winner. The
+        # report shows the is_selected route; the rest fill the route dropdown.
+        # Each route carries its own scope/bitmap so a gear change for one
+        # route's skill marks only that route is_stale. Mirrors the per-item
+        # payload columns of fastest_craft_results so any route renders/opens
+        # exactly like the winner cell. See the migration
+        # ui/migrations/*_create_fastest_craft_routes.sql for the authoritative
+        # DDL; created inline too so in-memory/test DBs always have it.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS fastest_craft_routes (
+                session_uuid TEXT NOT NULL,
+                item_ref TEXT NOT NULL,
+                variant TEXT NOT NULL,
+                quality TEXT NOT NULL,
+                route_key TEXT NOT NULL,
+                route_type TEXT,
+                source_id TEXT,
+                skill TEXT,
+                label TEXT,
+                steps_per_craft REAL,
+                is_selected INTEGER NOT NULL DEFAULT 0,
+                is_stale INTEGER NOT NULL DEFAULT 0,
+                base_gearset_export TEXT,
+                with_banked_steps REAL,
+                root_self_steps REAL,
+                child_quantities_json TEXT,
+                material_offsets_json TEXT,
+                needed_owned_counts_json TEXT,
+                subtree_scope_keys_json TEXT,
+                base_dominance_bitmap TEXT,
+                base_scope_json TEXT,
+                node_services_json TEXT,
+                slot_alternatives_json TEXT,
+                extra_scopes_id INTEGER,
+                base_service_bitmap TEXT,
+                optimization_version INTEGER DEFAULT 1,
+                type TEXT NOT NULL DEFAULT 'steps',
+                last_computed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (session_uuid, item_ref, variant, quality, route_key, type)
+            )
+        """)
+
+        # Extra-scope interning: one row per distinct optimize-time extra-scope
+        # tuple (currently just character_level). stats_report_results and
+        # fastest_craft_results carry only a small extra_scopes_id pointing here,
+        # so the hot 4M-row tables store a 2-byte id, not the level itself.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS stats_report_extra_scopes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                character_level INTEGER NOT NULL,
+                UNIQUE (character_level)
             )
         """)
 
@@ -771,6 +939,22 @@ class DatabaseManager:
             # from the item's cell (reused in ANY tree) instead of recomputing
             # "finding upgrades" on every reload.
             "ALTER TABLE fastest_craft_results ADD COLUMN slot_alternatives_json TEXT",
+            # Reachable-service bitmap for the base/final-craft recipe (hex), so
+            # a service unlock (reputation / level / gear-keyword) flags the FC
+            # row stale -- same engine as the chests_recipes service check.
+            "ALTER TABLE fastest_craft_results ADD COLUMN base_service_bitmap TEXT",
+            # FC stale detection via the shared funnel: per-row optimizer version
+            # so an FC code bump flags stored rows version_bump stale.
+            "ALTER TABLE fastest_craft_results ADD COLUMN optimization_version INTEGER DEFAULT 1",
+            # Interned optimize-time extra scopes (character_level) for the
+            # tool-slot-count staleness check.
+            "ALTER TABLE fastest_craft_results ADD COLUMN extra_scopes_id INTEGER",
+            "ALTER TABLE stats_report_results ADD COLUMN extra_scopes_id INTEGER",
+            # XP per Recipe shares the FC tables via a `type` column. XP rows
+            # use quality 'Any', so the old PK never collides with steps rows.
+            "ALTER TABLE fastest_craft_results ADD COLUMN type TEXT NOT NULL DEFAULT 'steps'",
+            "ALTER TABLE fastest_craft_results ADD COLUMN metrics_json TEXT",
+            "ALTER TABLE fastest_craft_routes ADD COLUMN type TEXT NOT NULL DEFAULT 'steps'",
         ):
             try:
                 cursor.execute(_alter)
@@ -965,8 +1149,10 @@ class DatabaseManager:
         """Calculate character level from total steps."""
         char_level = 1
         while char_level < 999:
+            # Sum to char_level = steps to REACH it; summing to char_level+1
+            # returned the true level minus one.
             xp = 0.0
-            for i in range(1, char_level + 2):
+            for i in range(1, char_level + 1):
                 xp += DatabaseManager._xp_equate(float(i))
             required_xp = int(xp / 4) * 4.6
             if steps < required_xp:
@@ -1194,6 +1380,18 @@ class DatabaseManager:
                 config = {}
             config_type = 'character'
         
+        # Guard: never let a gear-less crafting tree overwrite a saved one that
+        # has gear for the same target (cross-device clobber, bug b7b9e387).
+        if config_type == 'ui' and parts and parts[0] == 'crafting_tree':
+            existing_nodes = ((config.get('crafting_tree') or {}).get('nodes')) or []
+            if parts[-1] == 'nodes':
+                if _ct_is_downgrade(existing_nodes, value):
+                    return  # keep stored gear-ful nodes
+            elif len(parts) == 1 and isinstance(value, dict):
+                if _ct_is_downgrade(existing_nodes, value.get('nodes')):
+                    value = dict(value)
+                    value['nodes'] = existing_nodes
+
         # Navigate to the parent of the target path
         current = config
         for i, part in enumerate(parts[:-1]):
@@ -1243,6 +1441,17 @@ class DatabaseManager:
                 target = char; seg = parts; char_dirty = True
             if not seg:
                 continue
+            # Same crafting-tree downgrade guard as update_config_path
+            # (cross-device clobber, bug b7b9e387).
+            if target is ui and seg[0] == 'crafting_tree':
+                existing_nodes = ((ui.get('crafting_tree') or {}).get('nodes')) or []
+                if seg[-1] == 'nodes':
+                    if _ct_is_downgrade(existing_nodes, value):
+                        continue  # keep stored gear-ful nodes
+                elif len(seg) == 1 and isinstance(value, dict):
+                    if _ct_is_downgrade(existing_nodes, value.get('nodes')):
+                        value = dict(value)
+                        value['nodes'] = existing_nodes
             current = target
             for part in seg[:-1]:
                 if part not in current or not isinstance(current.get(part), dict):
@@ -4004,6 +4213,9 @@ class DatabaseManager:
     # .kiro/specs/fastest-craft/.
     _FASTEST_CRAFT_GOALS_ALWAYS_ENABLED = {'00000000-0000-0000-0000-000000000000'}
 
+    # XP per Recipe goals-report category (FAC-gated while in development).
+    _XP_PER_RECIPE_GOALS_ALWAYS_ENABLED = {'00000000-0000-0000-0000-000000000000'}
+
     # ──────────────────────────────────────────────────────────────────────
     # Trading feature (FAC-gated: trading). Shared multi-user marketplace.
     # Ownership keyed on PRIVATE session_uuid (never emitted); outward identity
@@ -6342,9 +6554,16 @@ class DatabaseManager:
                                     child_quantities=None, material_offsets=None,
                                     needed_owned_counts=None, subtree_scope_keys=None,
                                     base_dominance_bitmap=None, base_scope=None,
-                                    node_services=None, slot_alternatives=None):
+                                    node_services=None, slot_alternatives=None,
+                                    optimization_version=1, extra_scopes_id=None,
+                                    base_service_bitmap=None, result_type='steps',
+                                    metrics=None):
         """Insert/replace one (session, item, variant, quality) Fastest Craft row.
-        JSON fields are serialized here; callers pass plain dicts/lists."""
+        result_type: 'steps' (Steps per Recipe) or 'xp' (XP per Recipe).
+        JSON fields are serialized here; callers pass plain dicts/lists.
+
+        extra_scopes_id interns the row's optimize-time character_level via
+        stats_report_extra_scopes (NULL = unknown / pre-feature)."""
         import json as _json
         conn = self._get_connection(); cur = conn.cursor()
         cur.execute("""
@@ -6354,21 +6573,76 @@ class DatabaseManager:
                  child_quantities_json, material_offsets_json,
                  needed_owned_counts_json, subtree_scope_keys_json,
                  base_dominance_bitmap, base_scope_json, node_services_json,
-                 slot_alternatives_json, last_computed_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, CURRENT_TIMESTAMP)
+                 slot_alternatives_json, optimization_version, extra_scopes_id,
+                 base_service_bitmap, type, metrics_json, last_computed_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, CURRENT_TIMESTAMP)
         """, (session_uuid, item_ref, variant, quality, base_gearset_export,
               total_steps, with_banked_steps, root_self_steps,
               _json.dumps(child_quantities or {}), _json.dumps(material_offsets or {}),
               _json.dumps(needed_owned_counts or {}), _json.dumps(subtree_scope_keys or []),
               base_dominance_bitmap, _json.dumps(base_scope) if base_scope is not None else None,
               _json.dumps(node_services or {}),
-              _json.dumps(slot_alternatives) if slot_alternatives is not None else None))
+              _json.dumps(slot_alternatives) if slot_alternatives is not None else None,
+              int(optimization_version or 1), extra_scopes_id, base_service_bitmap,
+              result_type or 'steps',
+              _json.dumps(metrics) if metrics is not None else None))
         conn.commit()
         if not self._persistent_conn:
             conn.close()
         return True
 
-    def get_fastest_craft_results(self, session_uuid, item_refs=None):
+    # ── Extra-scope interning (stats_report_extra_scopes) ───────────────────
+    def get_or_create_extra_scopes_id(self, character_level):
+        """Return the smallint id for this (character_level,) extra-scope tuple,
+        creating the row on first use. Interns the optimize-time level once per
+        distinct value so result rows carry only a 2-byte id, not the level.
+
+        Per-process cache keyed by level avoids a round-trip per written row
+        (a run writes many rows at one level). Returns None on bad input or any
+        failure (the row then stores NULL and is skipped by the slot check)."""
+        if character_level is None:
+            return None
+        try:
+            lvl = int(character_level)
+        except (TypeError, ValueError):
+            return None
+        cache = getattr(self, "_extra_scopes_cache", None)
+        if cache is None:
+            cache = {}
+            self._extra_scopes_cache = cache
+        if lvl in cache:
+            return cache[lvl]
+        try:
+            conn = self._get_connection()
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT id FROM stats_report_extra_scopes WHERE character_level = ?",
+                (lvl,))
+            row = cur.fetchone()
+            if row is None:
+                # UNIQUE(character_level) makes a concurrent duplicate raise;
+                # swallow and re-select so both callers converge on one id.
+                try:
+                    cur.execute(
+                        "INSERT INTO stats_report_extra_scopes (character_level) VALUES (?)",
+                        (lvl,))
+                    conn.commit()
+                except Exception:
+                    pass
+                cur.execute(
+                    "SELECT id FROM stats_report_extra_scopes WHERE character_level = ?",
+                    (lvl,))
+                row = cur.fetchone()
+            sid = int(row[0]) if row and row[0] is not None else None
+            if not self._persistent_conn:
+                conn.close()
+        except Exception:
+            sid = None
+        if sid is not None:
+            cache[lvl] = sid
+        return sid
+
+    def get_fastest_craft_results(self, session_uuid, item_refs=None, result_type='steps'):
         """Return Fastest Craft rows for a session (optionally restricted to
         item_refs). JSON fields are parsed back into dicts/lists."""
         import json as _json
@@ -6380,22 +6654,23 @@ class DatabaseManager:
                 "total_steps_per_craft,with_banked_steps,root_self_steps,"
                 "child_quantities_json,material_offsets_json,needed_owned_counts_json,"
                 "subtree_scope_keys_json,base_dominance_bitmap,base_scope_json,"
-                "node_services_json,slot_alternatives_json,last_computed_at FROM fastest_craft_results "
-                f"WHERE session_uuid=? AND item_ref IN ({qs})",
-                (session_uuid, *item_refs))
+                "node_services_json,slot_alternatives_json,optimization_version,base_service_bitmap,last_computed_at,metrics_json FROM fastest_craft_results "
+                f"WHERE session_uuid=? AND type=? AND item_ref IN ({qs})",
+                (session_uuid, result_type, *item_refs))
         else:
             cur.execute(
                 "SELECT session_uuid,item_ref,variant,quality,base_gearset_export,"
                 "total_steps_per_craft,with_banked_steps,root_self_steps,"
                 "child_quantities_json,material_offsets_json,needed_owned_counts_json,"
                 "subtree_scope_keys_json,base_dominance_bitmap,base_scope_json,"
-                "node_services_json,slot_alternatives_json,last_computed_at FROM fastest_craft_results "
-                "WHERE session_uuid=?", (session_uuid,))
+                "node_services_json,slot_alternatives_json,optimization_version,base_service_bitmap,last_computed_at,metrics_json FROM fastest_craft_results "
+                "WHERE session_uuid=? AND type=?", (session_uuid, result_type))
         cols = ("session_uuid", "item_ref", "variant", "quality", "base_gearset_export",
                 "total_steps_per_craft", "with_banked_steps", "root_self_steps",
                 "child_quantities", "material_offsets", "needed_owned_counts",
                 "subtree_scope_keys", "base_dominance_bitmap", "base_scope",
-                "node_services", "slot_alternatives", "last_computed_at")
+                "node_services", "slot_alternatives", "optimization_version",
+                "base_service_bitmap", "last_computed_at", "metrics")
 
         def _loads(v, default):
             try:
@@ -6412,19 +6687,26 @@ class DatabaseManager:
             d["base_scope"] = _loads(d["base_scope"], None)
             d["node_services"] = _loads(d["node_services"], {})
             d["slot_alternatives"] = _loads(d["slot_alternatives"], None)
+            d["metrics"] = _loads(d["metrics"], None)
+            d["type"] = result_type
+            try:
+                d["optimization_version"] = int(d["optimization_version"]) if d["optimization_version"] is not None else 1
+            except (TypeError, ValueError):
+                d["optimization_version"] = 1
             rows.append(d)
         if not self._persistent_conn:
             conn.close()
         return rows
 
-    def delete_fastest_craft_results(self, session_uuid, item_refs=None, quality=None):
+    def delete_fastest_craft_results(self, session_uuid, item_refs=None, quality=None,
+                                     result_type='steps'):
         """Delete stored Fastest Craft rows for a session so they recompute on
         the next run. item_refs=None deletes ALL rows for the session; otherwise
         only the given items. quality (optional) narrows the delete to a single
         quality tier. Returns the number of rows deleted."""
         conn = self._get_connection(); cur = conn.cursor()
-        where = ["session_uuid=?"]
-        params = [session_uuid]
+        where = ["session_uuid=?", "type=?"]
+        params = [session_uuid, result_type]
         if item_refs:
             where.append("item_ref IN (%s)" % ",".join("?" * len(item_refs)))
             params.extend(item_refs)
@@ -6439,17 +6721,184 @@ class DatabaseManager:
             conn.close()
         return n
 
+    # ── Fastest Craft per-ROUTE storage (fastest_craft_routes) ──────────────
+    # One row per distinct way to make an item. The solver writes every route;
+    # the report reads them to fill the route dropdown and render the selected
+    # one. Same JSON-field convention as the fastest_craft_results methods.
+    _FC_ROUTE_COLS = (
+        "session_uuid", "item_ref", "variant", "quality", "route_key",
+        "route_type", "source_id", "skill", "label", "steps_per_craft",
+        "is_selected", "is_stale", "base_gearset_export", "with_banked_steps",
+        "root_self_steps", "child_quantities_json", "material_offsets_json",
+        "needed_owned_counts_json", "subtree_scope_keys_json",
+        "base_dominance_bitmap", "base_scope_json", "node_services_json",
+        "slot_alternatives_json", "extra_scopes_id", "base_service_bitmap",
+        "optimization_version",
+    )
+
+    def upsert_fastest_craft_route(self, session_uuid, item_ref, variant, quality,
+                                   route_key, *, route_type=None, source_id=None,
+                                   skill=None, label=None, steps_per_craft=None,
+                                   is_selected=False, is_stale=False,
+                                   base_gearset_export=None, with_banked_steps=None,
+                                   root_self_steps=None, child_quantities=None,
+                                   material_offsets=None, needed_owned_counts=None,
+                                   subtree_scope_keys=None, base_dominance_bitmap=None,
+                                   base_scope=None, node_services=None,
+                                   slot_alternatives=None, extra_scopes_id=None,
+                                   base_service_bitmap=None, optimization_version=1,
+                                   result_type='steps'):
+        """Insert/replace one (session, item, variant, quality, route) row. JSON
+        fields are serialized here; callers pass plain dicts/lists."""
+        import json as _json
+        conn = self._get_connection(); cur = conn.cursor()
+        cur.execute("""
+            INSERT OR REPLACE INTO fastest_craft_routes
+                (session_uuid, item_ref, variant, quality, route_key,
+                 route_type, source_id, skill, label, steps_per_craft,
+                 is_selected, is_stale, base_gearset_export, with_banked_steps,
+                 root_self_steps, child_quantities_json, material_offsets_json,
+                 needed_owned_counts_json, subtree_scope_keys_json,
+                 base_dominance_bitmap, base_scope_json, node_services_json,
+                 slot_alternatives_json, extra_scopes_id, base_service_bitmap,
+                 optimization_version, type, last_computed_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, CURRENT_TIMESTAMP)
+        """, (session_uuid, item_ref, variant, quality, route_key,
+              route_type, source_id, skill, label, steps_per_craft,
+              1 if is_selected else 0, 1 if is_stale else 0,
+              base_gearset_export, with_banked_steps, root_self_steps,
+              _json.dumps(child_quantities or {}), _json.dumps(material_offsets or {}),
+              _json.dumps(needed_owned_counts or {}), _json.dumps(subtree_scope_keys or []),
+              base_dominance_bitmap,
+              _json.dumps(base_scope) if base_scope is not None else None,
+              _json.dumps(node_services or {}),
+              _json.dumps(slot_alternatives) if slot_alternatives is not None else None,
+              extra_scopes_id, base_service_bitmap, optimization_version,
+              result_type or 'steps'))
+        conn.commit()
+        if not self._persistent_conn:
+            conn.close()
+        return True
+
+    def get_fastest_craft_routes(self, session_uuid, item_refs=None,
+                                 variant=None, quality=None, result_type='steps'):
+        """Return per-route Fastest Craft rows for a session (optionally narrowed
+        to item_refs / variant / quality). JSON fields parsed back to dicts/lists.
+        Sorted by item then steps_per_craft ascending (cheapest route first)."""
+        import json as _json
+        conn = self._get_connection(); cur = conn.cursor()
+        where = ["session_uuid=?", "type=?"]
+        params = [session_uuid, result_type]
+        if item_refs:
+            where.append("item_ref IN (%s)" % ",".join("?" * len(item_refs)))
+            params.extend(item_refs)
+        if variant is not None:
+            where.append("variant=?"); params.append(variant)
+        if quality is not None:
+            where.append("quality=?"); params.append(quality)
+        cur.execute(
+            "SELECT " + ",".join(self._FC_ROUTE_COLS) + ", last_computed_at "
+            "FROM fastest_craft_routes WHERE " + " AND ".join(where) +
+            " ORDER BY item_ref ASC, steps_per_craft ASC",
+            tuple(params))
+        cols = self._FC_ROUTE_COLS + ("last_computed_at",)
+
+        def _loads(v, default):
+            try:
+                return _json.loads(v) if v is not None else default
+            except (TypeError, ValueError):
+                return default
+        rows = []
+        for r in cur.fetchall():
+            d = dict(zip(cols, r))
+            d["is_selected"] = bool(d.get("is_selected"))
+            d["is_stale"] = bool(d.get("is_stale"))
+            d["child_quantities"] = _loads(d.pop("child_quantities_json", None), {})
+            d["material_offsets"] = _loads(d.pop("material_offsets_json", None), {})
+            d["needed_owned_counts"] = _loads(d.pop("needed_owned_counts_json", None), {})
+            d["subtree_scope_keys"] = _loads(d.pop("subtree_scope_keys_json", None), [])
+            d["base_scope"] = _loads(d.pop("base_scope_json", None), None)
+            d["node_services"] = _loads(d.pop("node_services_json", None), {})
+            d["slot_alternatives"] = _loads(d.pop("slot_alternatives_json", None), None)
+            rows.append(d)
+        if not self._persistent_conn:
+            conn.close()
+        return rows
+
+    def delete_fastest_craft_routes(self, session_uuid, item_refs=None, quality=None,
+                                    result_type='steps'):
+        """Delete per-route rows for a session so they recompute. item_refs=None
+        deletes ALL route rows for the session. Returns rows deleted."""
+        conn = self._get_connection(); cur = conn.cursor()
+        where = ["session_uuid=?", "type=?"]
+        params = [session_uuid, result_type]
+        if item_refs:
+            where.append("item_ref IN (%s)" % ",".join("?" * len(item_refs)))
+            params.extend(item_refs)
+        if quality:
+            where.append("quality=?"); params.append(quality)
+        cur.execute("DELETE FROM fastest_craft_routes WHERE " + " AND ".join(where),
+                    tuple(params))
+        n = cur.rowcount
+        conn.commit()
+        if not self._persistent_conn:
+            conn.close()
+        return n
+
+    def set_selected_fastest_craft_route(self, session_uuid, item_ref, variant,
+                                         quality, route_key, result_type='steps'):
+        """Mark one route selected for (item, variant, quality) and clear the
+        others. Used when the user picks a route in the dropdown (persisted) and
+        when a reoptimize jumps the selection to the new best. Returns True if
+        the chosen route row exists."""
+        conn = self._get_connection(); cur = conn.cursor()
+        cur.execute(
+            "UPDATE fastest_craft_routes SET is_selected=CASE WHEN route_key=? "
+            "THEN 1 ELSE 0 END WHERE session_uuid=? AND item_ref=? AND variant=? "
+            "AND quality=? AND type=?",
+            (route_key, session_uuid, item_ref, variant, quality, result_type))
+        cur.execute(
+            "SELECT 1 FROM fastest_craft_routes WHERE session_uuid=? AND item_ref=? "
+            "AND variant=? AND quality=? AND route_key=? AND type=?",
+            (session_uuid, item_ref, variant, quality, route_key, result_type))
+        ok = cur.fetchone() is not None
+        conn.commit()
+        if not self._persistent_conn:
+            conn.close()
+        return ok
+
+    def mark_fastest_craft_routes_stale(self, session_uuid, item_ref, variant,
+                                        quality, route_keys, result_type='steps'):
+        """Flag the given routes stale (a gear change touched their skill) so the
+        card shows a reoptimize badge. route_keys: iterable of route_key strings.
+        Returns rows updated."""
+        route_keys = list(route_keys or [])
+        if not route_keys:
+            return 0
+        conn = self._get_connection(); cur = conn.cursor()
+        qs = ",".join("?" * len(route_keys))
+        cur.execute(
+            "UPDATE fastest_craft_routes SET is_stale=1 WHERE session_uuid=? AND "
+            "item_ref=? AND variant=? AND quality=? AND type=? AND route_key IN (%s)" % qs,
+            (session_uuid, item_ref, variant, quality, result_type, *route_keys))
+        n = cur.rowcount
+        conn.commit()
+        if not self._persistent_conn:
+            conn.close()
+        return n
+
     def update_fastest_craft_banked(self, session_uuid, item_ref, variant, quality,
-                                    with_banked_steps, needed_owned_counts):
+                                    with_banked_steps, needed_owned_counts,
+                                    result_type='steps'):
         """Update ONLY the banked step count + owned-count snapshot for one row
         (the cheap page-load recompute; no re-solve)."""
         import json as _json
         conn = self._get_connection(); cur = conn.cursor()
         cur.execute(
             "UPDATE fastest_craft_results SET with_banked_steps=?, needed_owned_counts_json=? "
-            "WHERE session_uuid=? AND item_ref=? AND variant=? AND quality=?",
+            "WHERE session_uuid=? AND item_ref=? AND variant=? AND quality=? AND type=?",
             (with_banked_steps, _json.dumps(needed_owned_counts or {}),
-             session_uuid, item_ref, variant, quality))
+             session_uuid, item_ref, variant, quality, result_type))
         updated = cur.rowcount > 0
         conn.commit()
         if not self._persistent_conn:
@@ -6457,7 +6906,8 @@ class DatabaseManager:
         return updated
 
     def update_fastest_craft_slot_alternatives(self, session_uuid, item_ref,
-                                                variant, quality, slot_alternatives):
+                                                variant, quality, slot_alternatives,
+                                                result_type='steps'):
         """Lazy-cache ONE row's slot alternatives (gear upgrades) after a popup
         computed them on demand, so later opens (and reloads) read them straight
         from the item's cell instead of recomputing. Mirrors the stats-report
@@ -6466,9 +6916,9 @@ class DatabaseManager:
         conn = self._get_connection(); cur = conn.cursor()
         cur.execute(
             "UPDATE fastest_craft_results SET slot_alternatives_json=? "
-            "WHERE session_uuid=? AND item_ref=? AND variant=? AND quality=?",
+            "WHERE session_uuid=? AND item_ref=? AND variant=? AND quality=? AND type=?",
             (_json.dumps(slot_alternatives) if slot_alternatives is not None else None,
-             session_uuid, item_ref, variant, quality))
+             session_uuid, item_ref, variant, quality, result_type))
         updated = cur.rowcount > 0
         conn.commit()
         if not self._persistent_conn:
@@ -6511,6 +6961,13 @@ class DatabaseManager:
             return True
         if feature == 'local_optimization':
             return True
+        # Fastest Craft / Steps per Recipe released to ALL sessions (FAC removed,
+        # same pattern as stats_report above). The _FASTEST_CRAFT_GOALS_ALWAYS_
+        # ENABLED allowlist below is kept for the FAC admin UI but no longer
+        # gates access. Flips both the server endpoints (_require_fastest_craft_
+        # goals) and the client /api/feature-flags payload at once.
+        if feature == 'fastest_craft_goals':
+            return True
         if feature == 'non_owned_alternatives' and session_uuid in self._NON_OWNED_ALTERNATIVES_ENABLED:
             return True
         if feature == 'april_fools' and session_uuid in self._APRIL_FOOLS_ALWAYS_ENABLED:
@@ -6532,6 +6989,8 @@ class DatabaseManager:
         if feature == 'upgrades_tracker' and session_uuid in self._UPGRADES_TRACKER_ALWAYS_ENABLED:
             return True
         if feature == 'fastest_craft_goals' and session_uuid in self._FASTEST_CRAFT_GOALS_ALWAYS_ENABLED:
+            return True
+        if feature == 'xp_per_recipe_goals' and session_uuid in self._XP_PER_RECIPE_GOALS_ALWAYS_ENABLED:
             return True
         conn = self._get_connection()
         cursor = conn.cursor()
@@ -6590,6 +7049,8 @@ class DatabaseManager:
             'new_optimizer': self._NEW_OPTIMIZER_ALWAYS_ENABLED,
             'achievements': self._ACHIEVEMENTS_ALWAYS_ENABLED,
             'upgrades_tracker': self._UPGRADES_TRACKER_ALWAYS_ENABLED,
+            'fastest_craft_goals': self._FASTEST_CRAFT_GOALS_ALWAYS_ENABLED,
+            'xp_per_recipe_goals': self._XP_PER_RECIPE_GOALS_ALWAYS_ENABLED,
         }
         hardcoded_uuids = hardcoded_map.get(feature, set())
         for hc_uuid in hardcoded_uuids:
@@ -7072,12 +7533,18 @@ class DatabaseManager:
         metric_inputs_hash: str,
         optimization_version: int,
         extras_json: str = None,
+        extra_scopes_id: int = None,
+        service_bitmap: bytes = None,
     ) -> bool:
         """Insert-or-replace a stats_report_results row.
 
         extras_json is optional auxiliary data per row. Initial use:
         chip-row data for new_items rows (T17). Rows that don't need extras
         leave it NULL.
+
+        extra_scopes_id interns the row's optimize-time extra scopes (currently
+        just character_level) via stats_report_extra_scopes; NULL for rows
+        written before this feature or without a known level.
         """
         import time
         now = int(time.time())
@@ -7087,11 +7554,13 @@ class DatabaseManager:
             INSERT OR REPLACE INTO stats_report_results
                 (session_uuid, category, subcategory, source_name, location, service,
                  rank, metric_value, metric_name, export_string,
-                 dominance_bitmap, metric_inputs_hash, optimization_version, extras_json, computed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 dominance_bitmap, metric_inputs_hash, optimization_version, extras_json,
+                 extra_scopes_id, service_bitmap, computed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (session_uuid, category, subcategory, source_name, location, service,
               rank, metric_value, metric_name, export_string,
-              dominance_bitmap, metric_inputs_hash, optimization_version, extras_json, now))
+              dominance_bitmap, metric_inputs_hash, optimization_version, extras_json,
+              extra_scopes_id, service_bitmap, now))
         conn.commit()
         if not self._persistent_conn:
             conn.close()

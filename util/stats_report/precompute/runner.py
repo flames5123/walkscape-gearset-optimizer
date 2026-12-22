@@ -41,7 +41,13 @@ from typing import Optional, Set
 # "fresh" and applicability was stranded at the pre-new-items count). The
 # freshness signal is now a catalog-signature completion stamp written only
 # after applicability finishes (see _catalog_signature / precompute_is_stale).
-PRECOMPUTE_LOGIC_VERSION = 6
+PRECOMPUTE_LOGIC_VERSION = 8
+# 2026-12-10 (jwbail) v8: adds services_requiring_runtime_eval +
+# service_static_dominators so a strictly-worse duplicate service unlocking no
+# longer throws a false service_change. Forces one clean rebuild.
+# 2026-12-10 (jwbail) v7: adds service_ids + service_applicability for
+# service-unlock stale detection. Forces one clean rebuild so the new service
+# tables populate on the next testing/prod boot.
 # 2026-08-11 (jwbail [fix:stale-detection]) v4: gated EQUIPMENT (explore_realm /
 # item_ownership / total_collectibles) is now included in applicability +
 # runtime-eval so stale detection tracks it. Bumped to force one clean rebuild
@@ -221,7 +227,13 @@ def precompute_all(db, migration_id: Optional[str] = None) -> dict:
     t4 = time.time()
     print(f"  build_applicability: {n_act} activity rows, {n_rec} recipe rows ({t4 - t3:.2f}s)")
 
-    print(f"[stats_report precompute] Full rebuild done ({t4 - t0:.2f}s total)")
+    from .build_services import build_services
+    n_svc_ids, n_svc_app, n_svc_eval, n_svc_dom = build_services(db)
+    t5 = time.time()
+    print(f"  build_services: {n_svc_ids} ids, {n_svc_app} applicability, "
+          f"{n_svc_eval} runtime-eval, {n_svc_dom} dominators ({t5 - t4:.2f}s)")
+
+    print(f"[stats_report precompute] Full rebuild done ({t5 - t0:.2f}s total)")
     _write_precompute_logic_version(db)
     # Completion stamp LAST — only a fully-built precompute (item_ids +
     # dominators + applicability) marks the catalog fresh. See precompute_is_stale.
@@ -274,6 +286,10 @@ def precompute_changed(
     n_eval = scan_runtime_eval(db, changed_slugs=changed_slugs)
     n_dom = build_static_dominators(db, changed_slugs=changed_slugs, full_rebuild=False)
     n_act, n_rec = build_applicability(db, changed_slugs=changed_slugs, full_rebuild=False)
+    # Services rarely change, but the tables are tiny — rebuild unconditionally
+    # so a new game-patch service registers without a changed-slug signal.
+    from .build_services import build_services
+    build_services(db)
 
     t1 = time.time()
     print(

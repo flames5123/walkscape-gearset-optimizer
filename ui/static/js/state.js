@@ -116,6 +116,7 @@ class StateStore {
                     reputation: {},
                     achievement_points: undefined,
                     coins: undefined,
+                    steps: undefined,
                     items: {}
                 },
                 column2: {
@@ -694,6 +695,14 @@ class StateStore {
                     // Restore column1 state
                     if (!this.state.column1) this.state.column1 = {};
                     this.state.column1.showGenericItemCommunity = data.ui_config.column1?.showGenericItemCommunity ?? false;
+
+                    // Character-level pill override: a manually set total-steps
+                    // value (ui.user_overrides.steps) is authoritative over the
+                    // imported steps for the displayed character level.
+                    const _stepsOverride = this.state.ui?.user_overrides?.steps;
+                    if (_stepsOverride !== undefined && _stepsOverride !== null && this.state.character) {
+                        this.state.character.steps = _stepsOverride;
+                    }
 
                     // Merge ui_config items (hide states, quality overrides) with character items
                     if (data.ui_config.items) {
@@ -2075,9 +2084,10 @@ class StateStore {
                 ? window.calculateCharacterLevel(this.state.character)
                 : 1;
             const _getUnlockedToolSlots = (level) => {
-                if (level < 20) return 3;
+                // Slots 4, 5, 6 unlock at level 30, 50, 70 (was 20/50/80).
+                if (level < 30) return 3;
                 if (level < 50) return 4;
-                if (level < 80) return 5;
+                if (level < 70) return 5;
                 return 6;
             };
             const _unlockedToolSlots = (window.isUnlockAllEnabled && window.isUnlockAllEnabled())
@@ -2320,9 +2330,10 @@ class StateStore {
                     ? window.calculateCharacterLevel(this.state.character)
                     : 1;
                 const getUnlocked = (level) => {
-                    if (level < 20) return 3;
+                    // Slots 4, 5, 6 unlock at level 30, 50, 70 (was 20/50/80).
+                    if (level < 30) return 3;
                     if (level < 50) return 4;
-                    if (level < 80) return 5;
+                    if (level < 70) return 5;
                     return 6;
                 };
                 const unlocked = getUnlocked(charLevel);

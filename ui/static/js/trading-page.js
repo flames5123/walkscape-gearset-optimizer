@@ -51,6 +51,12 @@ const QUALITY_WORD_TO_TOKEN = {
     perfect: 'legendary', eternal: 'ethereal', fine: 'fine', rare: 'rare',
     common: 'common', uncommon: 'uncommon', epic: 'epic', legendary: 'legendary', ethereal: 'ethereal',
 };
+// Rarity token -> fastest-craft QualityWord (the key FC results are stored by).
+// Fine is a VARIANT (variant='fine'), so its quality word is Normal.
+const TOKEN_TO_QUALITY_WORD = {
+    '': 'Normal', common: 'Normal', uncommon: 'Good', rare: 'Great',
+    epic: 'Excellent', legendary: 'Perfect', ethereal: 'Eternal', fine: 'Normal',
+};
 
 // other sites title-case. Falls back to "Partner" when the site is unknown.
 const SITE_LABELS = {};
@@ -1906,6 +1912,8 @@ export class TradingPage {
             const pr = await api('GET', '/api/trading/prices');
             (pr.prices || []).forEach((p) => { priceByQ[`${p.slug}|${p.quality || ''}`] = { estimate: p.estimate, lowest_ask: p.lowest_ask }; });
         } catch (e) { /* no prices */ }
+        this._wireStepsClicks();
+        try { await this._ensureStepsData(); } catch (_) { /* steps optional */ }
 
         // Match PER-QUALITY catalog entries: require every search word in the
         // NAME (AND). When a quality was typed, keep only that tier (by variant
@@ -1935,6 +1943,8 @@ export class TradingPage {
         hdr.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:0.75em;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.03em;';
         hdr.innerHTML = '<span style="width:32px;flex-shrink:0;"></span><span style="flex:1;">Item</span>'
             + '<span style="width:64px;text-align:right;">Owned</span>'
+            + '<span style="width:84px;text-align:right;">Steps</span>'
+            + '<span style="width:84px;text-align:right;">c/step</span>'
             + '<span style="width:90px;text-align:right;">Estimate</span>'
             + '<span style="width:90px;text-align:right;">Lowest ask</span>';
         list.appendChild(hdr);
@@ -1949,6 +1959,8 @@ export class TradingPage {
             row.innerHTML = `<img src="${esc(en.icon || '')}" width="32" height="32" class="trade-item-icon" data-icon-slug="${esc(slug)}" data-icon-token="${esc(tok)}" style="image-rendering:pixelated;flex-shrink:0;cursor:pointer;filter:${iconOutline(rar)};" onerror="this.style.visibility='hidden'">`
                 + `<span style="flex:1;min-width:0;"><strong>${esc(prettyName(slug))}</strong>${qd ? ` <span style="color:var(--rarity-${rar}-border,var(--text-secondary));font-size:.85em;">(${esc(qd)})</span>` : ''}</span>`
                 + `<span style="width:64px;text-align:right;">${en.owned ? Number(en.owned).toLocaleString() : '<span style="color:var(--text-secondary);">0</span>'}</span>`
+                + `<span style="width:84px;text-align:right;">${this._stepsCellHtml({ slug, quality: tok, type: en.type, tag: String(tok || '').toLowerCase() === 'fine' ? 'fine' : '' }, 1)}</span>`
+                + `<span style="width:84px;text-align:right;">${this._coinsCellHtml({ slug, quality: tok, type: en.type, tag: String(tok || '').toLowerCase() === 'fine' ? 'fine' : '' }, price)}</span>`
                 + `<span style="width:90px;text-align:right;">${price.estimate != null ? this._coinInline(price.estimate, 16) : '<span style="color:var(--text-secondary);">—</span>'}</span>`
                 + `<span style="width:90px;text-align:right;">${price.lowest_ask != null ? this._coinInline(price.lowest_ask, 16) : '<span style="color:var(--text-secondary);">—</span>'}</span>`;
             // Clicking the row opens item detail (for that quality); clicking the
@@ -1966,6 +1978,7 @@ export class TradingPage {
             list.appendChild(more);
         }
         body.appendChild(list);
+        try { wireInfoIcons(list); } catch (_) { /* info-popover optional */ }
         // Icon hover → the shared item stats popover (same as the tables).
         list.querySelectorAll('.trade-item-icon').forEach((ic) => {
             const s = ic.getAttribute('data-icon-slug'); if (!s) return;
@@ -2083,7 +2096,10 @@ export class TradingPage {
         const _dash = document.createElement('span'); _dash.textContent = '–'; _dash.style.color = 'var(--text-secondary)';
         priceWrap.append(this._searchMinPrice, _dash, this._searchMaxPrice);
         const fPrice = field('Price (coins)', priceWrap); fPrice.style.flex = '0 0 auto';
-        const controls = rowOf(fType, fSource, fSide, fOwned, fTrader, fPrice, this._searchExcludeMine, this._searchHideNegotiable, this._searchExpired, go);
+        const _applySearch = () => this._runSearch();
+        const fMySteps = this._stepsRangeField('search', 'steps', 'My Steps', _applySearch, true);
+        const fCoins = this._stepsRangeField('search', 'coins', 'Est. Coins/Step', _applySearch, false);
+        const controls = rowOf(fType, fSource, fSide, fOwned, fTrader, fPrice, fMySteps, fCoins, this._searchExcludeMine, this._searchHideNegotiable, this._searchExpired, go);
         if (this._searchUpgrades) controls.insertBefore(this._searchUpgrades, go);
         // Keep rowOf's flex-wrap layout; only set the margin (do NOT overwrite
         // cssText — that wiped display:flex and stacked the filters vertically).
@@ -2228,6 +2244,9 @@ export class TradingPage {
                     return true;
                 });
             }
+            this._saveStepsFilterStore('search');
+            rows = rows.filter((r) => this._stepsFilterPass('search', r.item || {}, this._priceInfoFor(r.item || {})));
+            this._updateFindStepsBtn('search', rows.map((r) => r.item || {}));
             if (!rows.length) { tbl.el.style.display = 'none'; if (this._browseEmpty) this._browseEmpty.textContent = 'No matches.'; return; }
             if (this._browseEmpty) this._browseEmpty.textContent = '';
             tbl.el.style.display = '';
@@ -2559,6 +2578,7 @@ export class TradingPage {
 
     // ── Prices tab: market aggregates per item ─────────────────────────────
     async _renderPrices(c) {
+        this._ensureStepsData(); this._wireStepsClicks();
         c.innerHTML = '<div style="color:var(--text-secondary);">Loading prices…</div>';
         let data = { prices: [] };
         try { data = await api('GET', '/api/trading/prices'); } catch (e) { /* empty state */ }
@@ -2615,7 +2635,11 @@ export class TradingPage {
         const _dash = document.createElement('span'); _dash.textContent = '–'; _dash.style.color = 'var(--text-secondary)';
         priceWrap.append(this._pfMinPrice, _dash, this._pfMaxPrice);
         const fPrice = field('Est. price', priceWrap); fPrice.style.flex = '0 0 auto';
-        const controls = rowOf(fType, fSource, fOwned, fPrice);
+        // My Steps + Est. Coins/Step range filters (+ the bulk "Find steps" button
+        // on the My Steps title). Shared helper keeps every tab identical.
+        const fMySteps = this._stepsRangeField('pf', 'steps', 'My Steps', apply, true);
+        const fCoins = this._stepsRangeField('pf', 'coins', 'Est. Coins/Step', apply, false);
+        const controls = rowOf(fType, fSource, fOwned, fPrice, fMySteps, fCoins);
         controls.style.margin = 'var(--spacing-sm,8px) 0';
         c.appendChild(pfPicker.el);
         c.appendChild(controls);
@@ -2646,6 +2670,7 @@ export class TradingPage {
                 minPrice: (this._pfMinPrice && this._pfMinPrice.value) || '',
                 maxPrice: (this._pfMaxPrice && this._pfMaxPrice.value) || '',
             });
+            this._saveStepsFilterStore('pf');
         } catch (e) { /* ignore */ }
         const rows = (this._pricesAll || []).filter((r) => {
             const slug = r.slug;
@@ -2671,8 +2696,10 @@ export class TradingPage {
                 if (!isNaN(minP) && p < minP) return false;
                 if (!isNaN(maxP) && p > maxP) return false;
             }
+            if (!this._stepsFilterPass('pf', r, r)) return false;
             return true;
         });
+        this._updateFindStepsBtn('pf', rows);
         this._pricesHost.innerHTML = '';
         if (!rows.length) { this._pricesEmpty.textContent = 'No items match these filters.'; return; }
         this._pricesEmpty.textContent = '';
@@ -2712,6 +2739,8 @@ export class TradingPage {
             { key: 'estimate', label: 'Estimate', align: 'right', val: (r) => (r.estimate == null ? NEG : r.estimate), cell: estCell },
             { key: 'range', label: 'Range', align: 'right', val: (r) => (r.range_min == null ? NEG : r.range_min), cell: rangeCell },
             { key: 'lowest_ask', label: 'Lowest ask', align: 'right', val: (r) => (r.lowest_ask == null ? NEG : r.lowest_ask), cell: (r) => this._coinInline(r.lowest_ask) },
+            { key: 'steps', label: 'Steps for you', align: 'right', val: (r) => this._stepsSortVal(r), cell: (r) => this._stepsCellHtml(r, 1) },
+            { key: 'coins_step', label: 'Est. coins/step', align: 'right', val: (r) => this._coinsSortVal(r, r), cell: (r) => this._coinsCellHtml(r, r) },
             { key: 'highest_bid', label: 'Highest bid', align: 'right', val: (r) => (r.highest_bid == null ? NEG : r.highest_bid), cell: (r) => this._coinInline(r.highest_bid) },
             { key: 'listings', label: 'Listings', align: 'right', val: (r) => (r.listings || 0), cell: (r) => String(r.listings || 0) },
             { key: 'last_traded', label: 'Last traded', align: 'right', val: (r) => (r.last_traded_at == null ? NEG : r.last_traded_at), cell: lastCell },
@@ -2775,6 +2804,7 @@ export class TradingPage {
                 }).join('') + `<td data-col="gear" style="padding:6px 10px;background:${bg};border-top-right-radius:6px;border-bottom-right-radius:6px;"></td></tr>`;
             }).join('');
             this._applyColHiding(wrap, hidden);
+            try { wireInfoIcons(wrap); } catch (_) { /* info-popover optional */ }
             // Wire the item-icon stats popover exactly like the Browse table.
             tbody.querySelectorAll('.trade-item-icon').forEach((ic) => {
                 const slug = ic.getAttribute('data-icon-slug');
@@ -2905,6 +2935,373 @@ export class TradingPage {
     }
 
     // Column definitions: label + sort value getter. 'actions' has no sort.
+    // ── "Steps for you" + "Est. coins/step" (shared with the Job Board) ─────
+    // Reuses the goals-report stats + fastest-craft results to tell the user how
+    // many steps it takes THEM to obtain an item, and the coins-per-step value.
+
+    // JS mirror of util/stats_report/normalize.normalize_item_id.
+    _normStepId(name) {
+        if (!name) return '';
+        let s = String(name).toLowerCase().replace(/['\u2019]/g, '').replace(/[ \-/]/g, '_');
+        while (s.indexOf('__') !== -1) s = s.split('__').join('_');
+        return s.replace(/^_+|_+$/g, '');
+    }
+
+    // Parse /api/fastest-craft/results into ref -> {variant -> {QualityWord -> steps}}.
+    _ingestFcResults(resp) {
+        const res = {}; const stale = new Set();
+        const items = (resp && resp.items) || {};
+        Object.values(items).forEach((it) => {
+            const ref = it && it.item_ref; if (!ref) return;
+            if (it.stale) stale.add(ref);
+            const vmap = {}; const variants = it.variants || {};
+            Object.keys(variants).forEach((vk) => {
+                const qmap = {}; const qs = variants[vk] || {};
+                Object.keys(qs).forEach((q) => { const ts = qs[q] && qs[q].total_steps; if (ts != null && isFinite(Number(ts))) qmap[q] = Number(ts); });
+                vmap[vk] = qmap;
+            });
+            // Per-quality headline = min steps across the normal+fine material
+            // variants (the report's default display). A NORMAL-quality output
+            // can use whichever material variant is cheaper, so it reads this.
+            const hl = it.headline || {}; const hq = {};
+            Object.keys(hl).forEach((q) => { const ts = hl[q] && hl[q].total_steps; if (ts != null && isFinite(Number(ts))) hq[q] = Number(ts); });
+            vmap.__headline = hq;
+            res[ref] = vmap;
+        });
+        this._fcResults = res; this._fcStale = stale;
+    }
+
+    _fcStepsPer(ref, qWord, variant) {
+        const m = this._fcResults && this._fcResults[ref];
+        if (!m) return null;
+        const tryV = (vk) => (m[vk] && m[vk][qWord] != null ? m[vk][qWord] : null);
+        if (variant === 'fine') {
+            // A fine OUTPUT must be made from fine inputs — use the fine
+            // variant's steps for this quality, not the cross-variant min.
+            const vf = tryV('fine'); if (vf != null) return vf;
+        } else {
+            // Normal output: cheapest material variant for this quality =
+            // the report's per-quality headline (min across normal+fine).
+            const vh = tryV('__headline'); if (vh != null) return vh;
+        }
+        let v = tryV(variant); if (v != null) return v;
+        v = tryV('normal'); if (v != null) return v;
+        for (const vk of Object.keys(m)) { if (vk === '__headline') continue; const x = tryV(vk); if (x != null) return x; }
+        return null;
+    }
+
+    // PLUGGABLE: per-item activity-drop steps (gear / tool / egg drops). Returns
+    // null until jwbail's writeup is wired in; shared by the Job Board + Trading.
+    _activityDropSteps(/* item, qWord, variant */) { return null; }
+
+    // Load the goals-report + fastest-craft maps once, then re-render the tab.
+    _ensureStepsData() {
+        if (this._stepsDataPromise) return this._stepsDataPromise;
+        this._reportPresent = new Set();
+        this._reportStale = new Set();
+        this._reportSteps = {};
+        this._fcResults = {};
+        this._fcStale = new Set();
+        this._craftableByName = {};
+        this._priceByKey = {};   // "slug|token" -> {estimate, lowest_ask} (coins/step)
+        this._chestSourcesByItem = {};   // normId(item) -> [{chest, expected_chests}]
+        this._stepsDataReady = false;
+        const norm = (s) => this._normStepId(s);
+        const addSteps = (idv, mv) => { const n = Number(mv); if (!idv || !isFinite(n) || n <= 0) return; if (this._reportSteps[idv] == null || n < this._reportSteps[idv]) this._reportSteps[idv] = n; };
+        const flatten = (v, out) => { if (!v) return; if (Array.isArray(v)) out.push(...v); else if (typeof v === 'object') Object.values(v).forEach((x) => flatten(x, out)); };
+        this._stepsDataPromise = Promise.all([
+            fetch('/api/stats-report/results').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch('/api/stats-report/stale-check').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch('/api/fastest-craft/results').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch('/api/crafting-tree/items').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch('/api/trading/prices').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch('/api/jobboard/chest-sources').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ]).then(([res, stale, fc, craft, prices, chestSrc]) => {
+            try {
+                const results = (res && res.results) || {};
+                ['target_items', 'chests'].forEach((cat) => {
+                    const arr = []; flatten(results[cat], arr);
+                    arr.forEach((row) => { if (!row) return; const raw = row.chest_name || row.item_slug || row.slug || row.metric_name || row.name; const idv = norm(raw); if (!idv) return; this._reportPresent.add(idv); addSteps(idv, row.metric_value); });
+                });
+            } catch (_) { /* fail open */ }
+            try { ((stale && stale.stale_scopes) || []).forEach((sc) => { if (!sc || (sc.category !== 'target_items' && sc.category !== 'chests')) return; [].concat(sc.added_items || [], sc.removed_items || [], sc.item_name || []).forEach((n) => { const idv = norm(n); if (idv) this._reportStale.add(idv); }); }); } catch (_) { /* fail open */ }
+            try { this._ingestFcResults(fc); } catch (_) { /* fail open */ }
+            try { ((craft && craft.items) || []).forEach((it) => { if (it && it.name && it.item_id) this._craftableByName[String(it.name).toLowerCase()] = it.item_id; }); } catch (_) { /* fail open */ }
+            try { ((prices && prices.prices) || []).forEach((p) => { if (!p || !p.slug) return; this._priceByKey[`${p.slug}|${String(p.quality || '').toLowerCase()}`] = { estimate: p.estimate, lowest_ask: p.lowest_ask }; }); } catch (_) { /* fail open */ }
+            try { this._chestSourcesByItem = (chestSrc && chestSrc.sources) || {}; } catch (_) { this._chestSourcesByItem = {}; }
+            this._stepsDataReady = true;
+            // Preserve scroll across this re-render. _ensureStepsData resolves
+            // a few seconds after the tab opens and re-renders the whole tab
+            // (c.innerHTML='') to fill the "…" steps/coins cells — which snapped
+            // the page back to the top ("trading board jumps around after some
+            // seconds"). Capture + restore the window scroll around the rebuild.
+            try {
+                if (this._currentViewThunk) {
+                    const _sc = document.scrollingElement || document.documentElement;
+                    const _y = _sc ? _sc.scrollTop : 0;
+                    this._currentViewThunk();
+                    requestAnimationFrame(() => { try { if (_sc) _sc.scrollTop = _y; } catch (_) { /* non-fatal */ } });
+                }
+            } catch (_) { /* non-fatal */ }
+        }).catch(() => { this._stepsDataReady = true; });
+        return this._stepsDataPromise;
+    }
+
+    // Fastest "steps for you" for a trading item. MIN across resolvable paths
+    // (craft, target-item gather, + pluggable activity-drop). Returns:
+    //   { perItem, state, qWord, variant, craftRef, targetName }
+    // state: fresh | stale | find (solvable, not computed) | none (no path, "—").
+    _stepsForItem(item) {
+        if (!item || !item.slug) return { state: 'none' };
+        const token = String(item.tag === 'fine' ? 'fine' : (item.quality || '')).toLowerCase();
+        const variant = (token === 'fine') ? 'fine' : 'normal';
+        const qWord = TOKEN_TO_QUALITY_WORD[token] || 'Normal';
+        const name = prettyName(item.slug);
+        const type = String(item.type || '').toLowerCase();
+        let best = Infinity, bestState = null, chosen = {};
+        const craftRef = this._craftableByName && this._craftableByName[String(name).toLowerCase()];
+        if (craftRef) {
+            const per = this._fcStepsPer(craftRef, qWord, variant);
+            if (per != null && per < best) { best = per; bestState = (this._fcStale && this._fcStale.has(craftRef)) ? 'stale' : 'fresh'; chosen = { craftRef }; }
+        }
+        let id = this._normStepId(item.slug);
+        if (variant === 'fine') id += '_(fine)';
+        if (this._reportPresent && this._reportPresent.has(id) && this._reportSteps[id] != null) {
+            const per = this._reportSteps[id];
+            if (per < best) { best = per; bestState = (this._reportStale && this._reportStale.has(id)) ? 'stale' : 'fresh'; chosen = { targetName: name }; }
+        }
+        const drop = this._activityDropSteps(item, qWord, variant);
+        if (drop != null && drop < best) { best = drop; bestState = 'fresh'; chosen = {}; }
+        // Chest-loot path: chest-exclusive items are farmed from a chest. Steps =
+        // best-chest-farming steps x expected chests to get one (same as the job
+        // board). chest_sources come from /api/jobboard/chest-sources.
+        // Exclude the Adventurers' Guild chest — it's token-bought, not farmed
+        // from an activity, so it has no Best-Chest-Farming steps (those items
+        // stay "—" with no Find until handled separately, per jwbail).
+        const chestSources = ((this._chestSourcesByItem && this._chestSourcesByItem[id]) || [])
+            .filter((cs) => {
+                // Drop token/reputation-sourced chests: their drops can't be
+                // farmed from raw steps, so they must not offer a "Find".
+                // Adventurers' Guild chest (token-bought) + the faction chests
+                // ("Chest of <faction>", from faction reputation).
+                const nm = String(cs.chest || '');
+                return !/adventurers?.? guild chest/i.test(nm) && !/^chest of\b/i.test(nm);
+            });
+        let hasChestSource = chestSources.length > 0;
+        for (const cs of chestSources) {
+            const cid = this._normStepId(cs.chest);
+            if (this._reportPresent && this._reportPresent.has(cid) && this._reportSteps[cid] != null) {
+                const v = this._reportSteps[cid] * (cs.expected_chests || 0);
+                if (v > 0 && v < best) {
+                    best = v;
+                    bestState = (this._reportStale && this._reportStale.has(cid)) ? 'stale' : 'fresh';
+                    chosen = { chestName: cs.chest };
+                }
+            }
+        }
+        if (isFinite(best)) {
+            return { perItem: best, state: bestState, qWord, variant, craftRef: chosen.craftRef || null, targetName: chosen.targetName || null, chestName: chosen.chestName || null };
+        }
+        if (craftRef) return { state: 'find', qWord, variant, craftRef };
+        if (hasChestSource) return { state: 'find', qWord, variant, chestName: chestSources[0].chest };
+        if (type === 'material' || type === 'consumable') return { state: 'find', qWord, variant, targetName: name };
+        return { state: 'none' };   // shop-only / guild chest -> "—", no Find
+    }
+
+    // COALESCE(estimate, lowest_ask) / steps. null when either is missing.
+    _coinsPerStep(perItem, estimate, lowestAsk) {
+        if (perItem == null || !(perItem > 0)) return null;
+        const price = (estimate != null) ? estimate : lowestAsk;
+        if (price == null) return null;
+        return price / perItem;
+    }
+
+    // Sort value for the Steps column: computed per-item steps, else +Infinity so
+    // uncomputed rows sort as "max" (first on high->low, last on low->high).
+    // Market price {estimate, lowest_ask} for an item, from the prices map. On
+    // the Prices tab the row already carries these; elsewhere we look them up.
+    _priceInfoFor(item) {
+        if (!item || !this._priceByKey) return {};
+        const token = String(item.tag === 'fine' ? 'fine' : (item.quality || '')).toLowerCase();
+        return this._priceByKey[`${item.slug}|${token}`] || this._priceByKey[`${item.slug}|`] || {};
+    }
+
+    _stepsSortVal(item) { const s = this._stepsForItem(item); return (s.perItem != null) ? s.perItem : Infinity; }
+    _coinsSortVal(item, priceInfo) { const s = this._stepsForItem(item); if (s.perItem == null) return Infinity; const p = priceInfo || item || {}; const c = this._coinsPerStep(s.perItem, p.estimate, p.lowest_ask); return (c != null) ? c : Infinity; }
+
+    // Cell HTML. qty>1 adds an (i) showing the full-quantity total.
+    _stepsCellHtml(item, qty) {
+        if (!this._stepsDataReady) return '<span style="color:var(--text-secondary);">…</span>';
+        const dash = '<span style="color:var(--text-secondary);">—</span>';
+        const s = this._stepsForItem(item);
+        if (s.state === 'none') return dash;
+        const cref = s.craftRef || '';
+        const chest = s.chestName || '';
+        const tname = (!cref && !chest) ? (s.targetName || prettyName(item.slug)) : '';
+        const dataAttr = `data-steps-craft-ref="${esc(cref)}" data-steps-q="${esc(s.qWord || 'Normal')}" data-steps-target="${esc(tname)}" data-steps-chest="${esc(chest)}"`;
+        if (s.state === 'find') {
+            return `<button class="trade-steps-find" ${dataAttr} style="padding:2px 7px;border-radius:5px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;font-size:11px;">Find</button>`;
+        }
+        const per = Math.ceil(s.perItem);
+        const link = `<span class="trade-steps-link" role="button" tabindex="0" ${dataAttr} title="Open this item in the goals report" style="text-decoration:underline;cursor:pointer;color:var(--accent-primary,#4a9eff);font-weight:600;">${per.toLocaleString()}</span>`;
+        const staleMark = (s.state === 'stale') ? ' <span class="travel-info-icon" role="button" tabindex="0" data-info="Stale — your character changed; rerun to refresh." style="font-style:normal;cursor:pointer;">ⓘ</span>' : '';
+        let info = '';
+        if (qty && qty > 1) {
+            const total = per * qty;
+            info = ` <span class="travel-info-icon" role="button" tabindex="0" data-info="×${qty} total: ${total.toLocaleString()} steps" style="font-style:normal;cursor:pointer;">ⓘ</span>`;
+        }
+        return link + staleMark + info;
+    }
+
+    _coinsCellHtml(item, priceInfo) {
+        if (!this._stepsDataReady) return '<span style="color:var(--text-secondary);">…</span>';
+        const dash = '<span style="color:var(--text-secondary);">—</span>';
+        const s = this._stepsForItem(item);
+        if (s.perItem == null) return dash;
+        const p = priceInfo || item || {};
+        const c = this._coinsPerStep(s.perItem, p.estimate, p.lowest_ask);
+        if (c == null) return dash;
+        return `<span>${Number(c).toLocaleString(undefined, { maximumFractionDigits: c < 100 ? 2 : 0 })}</span>`;
+    }
+
+    // One document-level handler for every Steps number / Find across all tables
+    // and popovers: open the goals report, solve if needed, then reveal.
+    _wireStepsClicks() {
+        if (this._stepsClickWired) return;
+        this._stepsClickWired = true;
+        document.addEventListener('click', (e) => {
+            const link = e.target.closest && e.target.closest('.trade-steps-link, .trade-steps-find');
+            if (!link) return;
+            e.preventDefault(); e.stopPropagation();
+            const sp = window._statsReportPage;
+            if (!sp) return;
+            const cref = link.getAttribute('data-steps-craft-ref') || '';
+            const q = link.getAttribute('data-steps-q') || 'Normal';
+            const tname = link.getAttribute('data-steps-target') || '';
+            const chest = link.getAttribute('data-steps-chest') || '';
+            const isFind = link.classList.contains('trade-steps-find');
+            if (window.location.hash !== '#goals-report') window.location.hash = '#goals-report';
+            if (cref) {
+                if (isFind && typeof sp.runForCraft === 'function') {
+                    Promise.resolve(sp.runForCraft(cref)).then(() => { if (sp.revealFastestCraftItem) sp.revealFastestCraftItem(cref, q); });
+                } else if (sp.revealFastestCraftItem) { sp.revealFastestCraftItem(cref, q); }
+            } else if (chest) {
+                if (isFind && typeof sp.runForChest === 'function') sp.runForChest(chest);
+                else if (sp.revealReportItem) sp.revealReportItem(chest, true);
+            } else if (tname) {
+                if (isFind && typeof sp.runForTargetItem === 'function') sp.runForTargetItem(tname);
+                else if (sp.revealReportItem) sp.revealReportItem(tname, false);
+            }
+        }, true);
+    }
+
+    // ── My Steps / Est. Coins/Step range filters (shared across tabs) ───────
+    _stepsFilterStore(ns) { try { return JSON.parse(localStorage.getItem(`tradingStepsFilters:${ns}`) || '{}') || {}; } catch (_) { return {}; } }
+    _saveStepsFilterStore(ns) {
+        try {
+            localStorage.setItem(`tradingStepsFilters:${ns}`, JSON.stringify({
+                stepsMin: (this[`_${ns}MinSteps`] || {}).value || '', stepsMax: (this[`_${ns}MaxSteps`] || {}).value || '',
+                coinsMin: (this[`_${ns}MinCS`] || {}).value || '', coinsMax: (this[`_${ns}MaxCS`] || {}).value || '',
+            }));
+        } catch (_) { /* ignore */ }
+    }
+
+    // A min–max range field for "My Steps" (kind 'steps') or "Est. Coins/Step"
+    // (kind 'coins'). The steps field's title carries the bulk "Find steps"
+    // button (hidden until _updateFindStepsBtn shows it).
+    _stepsRangeField(ns, kind, labelText, applyFn, withFindButton) {
+        const isSteps = (kind === 'steps');
+        const persist = this._stepsFilterStore(ns);
+        const mn = textInput('min', { type: 'number', width: '66px', value: persist[isSteps ? 'stepsMin' : 'coinsMin'] || '' });
+        const mx = textInput('max', { type: 'number', width: '66px', value: persist[isSteps ? 'stepsMax' : 'coinsMax'] || '' });
+        this[`_${ns}Min${isSteps ? 'Steps' : 'CS'}`] = mn;
+        this[`_${ns}Max${isSteps ? 'Steps' : 'CS'}`] = mx;
+        mn.addEventListener('input', applyFn); mx.addEventListener('input', applyFn);
+        const w = document.createElement('div'); w.style.flex = '0 0 auto';
+        const lab = document.createElement('div'); lab.style.cssText = S_LABEL + 'display:flex;align-items:center;gap:6px;';
+        const labTxt = document.createElement('span'); labTxt.textContent = labelText; lab.appendChild(labTxt);
+        if (withFindButton) {
+            const fb = document.createElement('button'); fb.type = 'button'; fb.textContent = 'Find steps';
+            fb.style.cssText = 'display:none;padding:1px 7px;border-radius:5px;border:1px solid var(--accent-primary,#4a9eff);'
+                + 'background:var(--accent-primary,#4a9eff);color:#fff;cursor:pointer;font-size:10px;text-transform:none;letter-spacing:normal;';
+            fb.title = 'Solve every missing/stale item for you (opens the goals report).';
+            fb.onclick = () => {
+                const sp = window._statsReportPage;
+                if (!(sp && typeof sp.runAllStale === 'function')) return;
+                // Scope the FC solve to the trading board's OWN goal craft refs
+                // so the bulk button doesn't re-solve every craftable (incl.
+                // items cleared from goals). stale_only narrows to missing/stale.
+                let _craftRefs = null;
+                try {
+                    const _root = this.el || document;
+                    _craftRefs = Array.from(_root.querySelectorAll('[data-steps-craft-ref]'))
+                        .map((n) => n.getAttribute('data-steps-craft-ref')).filter(Boolean);
+                    _craftRefs = Array.from(new Set(_craftRefs));
+                } catch (_) { _craftRefs = null; }
+                sp.runAllStale({
+                    forceCategories: ['target_items', 'chests', 'fastest_craft'],
+                    allFastestCraft: true,
+                    fastestCraftRefs: (_craftRefs && _craftRefs.length) ? _craftRefs : null,
+                });
+            };
+            this[`_${ns}FindBtn`] = fb;
+            lab.appendChild(fb);
+            // (i) info icon — shown/hidden alongside the Find steps button.
+            const fi = document.createElement('span');
+            const _findInfo = "This runs the optimized goals report using the settings on that report. It's recommended to run the report fully at least once so all of these get updated. Any later runs are much quicker — they only re-run for things that could have changed.";
+            fi.className = 'travel-info-icon'; fi.setAttribute('role', 'button'); fi.setAttribute('tabindex', '0');
+            fi.textContent = 'ⓘ'; fi.setAttribute('data-info', _findInfo); fi.title = _findInfo;
+            fi.style.cssText = 'display:none;font-style:normal;cursor:help;margin-left:2px;';
+            this[`_${ns}FindInfo`] = fi;
+            lab.appendChild(fi);
+            // Wire the shared hover/click popover (same one the job board's
+            // "Find & rerun" ⓘ uses) and strip the native title — without this
+            // the icon only showed the plain browser tooltip, not the styled
+            // popup used everywhere else.
+            try { wireInfoIcons(lab); } catch (_) { /* info-popover optional */ }
+        }
+        const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;gap:6px;align-items:center;';
+        const dash = document.createElement('span'); dash.textContent = '–'; dash.style.color = 'var(--text-secondary)';
+        wrap.append(mn, dash, mx);
+        w.append(lab, wrap);
+        return w;
+    }
+
+    // Row passes the steps/coins-step range filters. When any bound is set and
+    // the item's steps aren't computed, HIDE it (decision #5).
+    _stepsFilterPass(ns, item, priceInfo) {
+        const mnS = parseInt((this[`_${ns}MinSteps`] || {}).value, 10);
+        const mxS = parseInt((this[`_${ns}MaxSteps`] || {}).value, 10);
+        const mnC = parseInt((this[`_${ns}MinCS`] || {}).value, 10);
+        const mxC = parseInt((this[`_${ns}MaxCS`] || {}).value, 10);
+        const stepsBound = !isNaN(mnS) || !isNaN(mxS);
+        const coinsBound = !isNaN(mnC) || !isNaN(mxC);
+        if (!stepsBound && !coinsBound) return true;
+        const s = this._stepsForItem(item);
+        if (s.perItem == null) return false;
+        const per = Math.ceil(s.perItem);
+        if (!isNaN(mnS) && per < mnS) return false;
+        if (!isNaN(mxS) && per > mxS) return false;
+        if (coinsBound) {
+            const p = priceInfo || item || {};
+            const c = this._coinsPerStep(s.perItem, p.estimate, p.lowest_ask);
+            if (c == null) return false;
+            if (!isNaN(mnC) && c < mnC) return false;
+            if (!isNaN(mxC) && c > mxC) return false;
+        }
+        return true;
+    }
+
+    // Show the bulk "Find steps" button only when some item in `items` is
+    // missing or stale (decision: operates on what's shown + lazy-loaded below).
+    _updateFindStepsBtn(ns, items) {
+        const fb = this[`_${ns}FindBtn`]; if (!fb) return;
+        const any = (items || []).some((it) => { const s = this._stepsForItem(it); return s.state === 'find' || s.state === 'stale'; });
+        fb.style.display = any ? 'inline-block' : 'none';
+        const fi = this[`_${ns}FindInfo`];
+        if (fi) fi.style.display = any ? 'inline-block' : 'none';
+    }
+
     // ── Column visibility (gear menu) ──────────────────────────────────────
     // Per-view show/hide of columns, persisted in localStorage. `viewKey` buckets
     // the preference (browse / listings / wishlist / prices / item-listings /
@@ -2981,7 +3378,9 @@ export class TradingPage {
         const out = [
             { key: 'quality', label: 'Quality' }, { key: 'type', label: 'Type' },
             { key: 'side', label: 'Side' }, { key: 'qty', label: 'Qty' },
-            { key: 'price', label: 'Price each' }, { key: 'expires', label: 'Expires' },
+            { key: 'price', label: 'Price each' },
+            { key: 'steps', label: 'Steps for you' }, { key: 'coins_step', label: 'Est. coins/step' },
+            { key: 'expires', label: 'Expires' },
             { key: 'listed', label: 'Listed' },
         ];
         if (mode === 'browse' && !opts.noTraderCol) out.push({ key: 'trader', label: 'Trader' });
@@ -2997,6 +3396,8 @@ export class TradingPage {
             { key: 'side', label: 'Side', val: (r) => (self._isWishlistRow(r, mode) ? 1 : 0) },
             { key: 'qty', label: 'Qty', val: (r) => (r.qty != null ? r.qty : 1) },
             { key: 'price', label: 'Price<br>each', val: (r) => (self._isWishlistRow(r, mode) ? (r.max_coins != null ? r.max_coins : -1) : (r.price_coins != null ? r.price_coins : -1)) },
+            { key: 'steps', label: 'Steps<br>for you', val: (r) => self._stepsSortVal(r.item || {}) },
+            { key: 'coins_step', label: 'Est.<br>coins/step', val: (r) => self._coinsSortVal(r.item || {}, self._priceInfoFor(r.item || {})) },
             { key: 'expires', label: 'Expires', val: (r) => (r.expires_at || 0) },
             { key: 'listed', label: 'Listed', val: (r) => (r.created_at || 0) },
         ];
@@ -3283,6 +3684,8 @@ export class TradingPage {
             + `<td data-col="side" style="${cell}">${sideCell}</td>`
             + `<td data-col="qty" style="${cell}">${qty}</td>`
             + `<td data-col="price" style="${cell}">${priceCell}</td>`
+            + `<td data-col="steps" style="${cell}">${this._stepsCellHtml(it, r.qty)}</td>`
+            + `<td data-col="coins_step" style="${cell}">${this._coinsCellHtml(it, this._priceInfoFor(it))}</td>`
             + `<td data-col="expires" style="${cell}">${this._expiresCell(r)}</td>`
             + `<td data-col="listed" style="${cell}color:var(--text-secondary);">${this._dateCell(r)}</td>`
             + (mode === 'browse' ? `<td data-col="message" style="${cell}">${msgCell}</td>` : '')
@@ -3295,6 +3698,7 @@ export class TradingPage {
      * onMessage(trader,tid,obj), onBlock(name,btnEl) }. Returns { el, setRows }.
      */
     _makeTradeTable(mode, handlers = {}, opts = {}) {
+        this._ensureStepsData(); this._wireStepsClicks();
         this._sortState = this._sortState || {};
         const state = this._sortState[mode] || (this._sortState[mode] = { key: 'txn', dir: 'desc' });
         const cols = this._tradeCols(mode, opts);
@@ -3302,7 +3706,7 @@ export class TradingPage {
         const hidden = this._loadHiddenCols(viewKey);
         const wrap = document.createElement('div'); wrap.style.cssText = 'overflow-x:auto;';
         const table = document.createElement('table');
-        table.style.cssText = 'width:100%;border-collapse:separate;border-spacing:0 4px;min-width:900px;table-layout:fixed;';
+        table.style.cssText = 'width:100%;border-collapse:separate;border-spacing:0 4px;min-width:1080px;table-layout:fixed;';
         const thead = document.createElement('thead');
         const htr = document.createElement('tr');
         const thBase = 'text-align:left;font-size:11px;font-weight:600;color:var(--text-secondary);'
@@ -3311,8 +3715,8 @@ export class TradingPage {
         // so expanding one row's note / confirm button never reflows the others.
         // Browse has extra Message + Trader columns and an (empty) actions cell;
         // My Listings / My Wishlist put the buttons in a wide actions cell.
-        const _wBrowse = { item: 16, quality: 8, type: 10, side: 7, qty: 5, price: 9, expires: 7, listed: 7, message: 9, trader: 14, actions: 8 };
-        const _wOwned = { item: 20, quality: 9, type: 11, side: 7, qty: 5, price: 10, expires: 7, listed: 7, actions: 24 };
+        const _wBrowse = { item: 14, quality: 7, type: 8, side: 7, qty: 5, price: 9, steps: 7, coins_step: 9, expires: 5, listed: 5, message: 6, trader: 10, actions: 8 };
+        const _wOwned = { item: 16, quality: 8, type: 9, side: 7, qty: 5, price: 9, steps: 7, coins_step: 9, expires: 6, listed: 6, actions: 18 };
         const colW = (mode === 'browse') ? _wBrowse : _wOwned;
         cols.forEach((col) => {
             const th = document.createElement('th');
@@ -3380,6 +3784,7 @@ export class TradingPage {
                 tableRows = visible;
             }
             tbody.innerHTML = visible.map((r, i) => this._tradeRowTr(r, mode, i, opts)).join('');
+            try { wireInfoIcons(wrap); } catch (_) { /* info-popover optional */ }
             // Wire each item icon to the shared drop-item popover.
             tbody.querySelectorAll('.trade-item-icon').forEach((ic) => {
                 const slug = ic.getAttribute('data-icon-slug');
@@ -3449,7 +3854,8 @@ export class TradingPage {
 
     // Compact search bar for the owned tabs (My Listings / My Wishlist): an item
     // picker + type filter (like Browse, minus Side). Returns { el, match(row) }.
-    _listSearchBar(onChange) {
+    _listSearchBar(onChange, ns = 'lf') {
+        const self = this;
         let slug = null;
         let freeText = '';
         const wrap = document.createElement('div'); wrap.style.marginBottom = '8px';
@@ -3474,7 +3880,9 @@ export class TradingPage {
         const typeDD = createDropdown({ placeholder: 'Any type', options: TYPE_OPTIONS, multi: true, onChange: () => onChange && onChange() });
         const sourceDD = createDropdown({ placeholder: 'Any source', options: SOURCE_OPTIONS, multi: true, onChange: () => onChange && onChange() });
         wrap.append(picker.el, picked);
-        const row = rowOf(field('Type', typeDD.el), field('Source', sourceDD.el)); row.style.marginTop = '6px';
+        const fMySteps = this._stepsRangeField(ns, 'steps', 'My Steps', () => onChange && onChange(), true);
+        const fCoins = this._stepsRangeField(ns, 'coins', 'Est. Coins/Step', () => onChange && onChange(), false);
+        const row = rowOf(field('Type', typeDD.el), field('Source', sourceDD.el), fMySteps, fCoins); row.style.marginTop = '6px';
         wrap.appendChild(row);
         return {
             el: wrap,
@@ -3495,8 +3903,11 @@ export class TradingPage {
                     const srcs = (window._tradingSourceBySlug && window._tradingSourceBySlug[it.slug]) || [];
                     if (!srcs.some((s) => ss.includes(s))) return false;
                 }
+                if (!self._stepsFilterPass(ns, it, self._priceInfoFor(it))) return false;
                 return true;
             },
+            // Call after filtering the rows: persist + toggle the bulk Find button.
+            updateFindBtn: (rows) => { self._saveStepsFilterStore(ns); self._updateFindStepsBtn(ns, (rows || []).map((r) => (r.item) || {})); },
         };
     }
 
@@ -3640,7 +4051,7 @@ export class TradingPage {
             if (_pcL.qty) { qty.value = String(_pcL.qty); updateTotal(); }
         }
 
-        const searchBar = this._listSearchBar(() => refresh());
+        const searchBar = this._listSearchBar(() => refresh(), 'lf');
         searchBar.el.style.marginTop = '10px';
         c.appendChild(searchBar.el);
         const showExpired = checkbox('Show expired');
@@ -3700,6 +4111,7 @@ export class TradingPage {
             // trade history, but should not clutter the active list.
             const visible = listings.filter((l) => (l.status === 'open' || !l.status)
                 && (show || !l.is_expired) && searchBar.match(l));
+            searchBar.updateFindBtn(visible);
             if (!visible.length) {
                 tbl.el.style.display = 'none';
                 const hiddenExpired = listings.length && !show;
@@ -4524,6 +4936,7 @@ export class TradingPage {
     // players' wishlists for it.
     async _openItemDetail(slug, selQuality) {
         if (!slug) return;
+        this._ensureStepsData(); this._wireStepsClicks();
         this._currentViewThunk = () => this._openItemDetail(slug, selQuality);
         const c = this._content();
         c.innerHTML = '<div style="color:var(--text-secondary);">Loading…</div>';
@@ -4534,9 +4947,19 @@ export class TradingPage {
         const icon = (window._tradingIconBySlug && window._tradingIconBySlug[slug]) || '';
         const header = document.createElement('div');
         header.style.cssText = 'display:flex;align-items:center;gap:8px;color:var(--text-primary);font-weight:600;';
-        header.innerHTML = `<img src="${esc(icon)}" width="28" height="28" style="image-rendering:pixelated;" onerror="this.style.visibility='hidden'"><span>${esc(prettyName(slug))}</span>`;
+        header.innerHTML = `<img src="${esc(icon)}" width="28" height="28" style="image-rendering:pixelated;" onerror="this.style.visibility='hidden'"><span>${esc(prettyName(slug))}</span>`
+            + `<span class="trade-header-steps" style="margin-left:12px;font-size:.8em;font-weight:400;color:var(--text-secondary);"></span>`;
         const head = rowOf(back, header); head.style.marginBottom = '10px';
         c.appendChild(head);
+        // "Steps for you" in the header, per the selected quality (set below once
+        // the item type + selected token are known).
+        const _hdrStepsSpan = header.querySelector('.trade-header-steps');
+        const _setHeaderSteps = (tok, itype0) => {
+            if (!_hdrStepsSpan) return;
+            const it = { slug, quality: tok || '', type: itype0 || '', tag: String(tok || '').toLowerCase() === 'fine' ? 'fine' : '' };
+            _hdrStepsSpan.innerHTML = 'Steps for you: ' + this._stepsCellHtml(it, 1);
+            try { wireInfoIcons(_hdrStepsSpan); } catch (_) { /* info-popover optional */ }
+        };
 
         // Quality-bearing items get a rarity-coloured selector that re-prices the
         // header card per quality. Fixed-rarity items (loot/gear/tools) keep the
@@ -4588,14 +5011,15 @@ export class TradingPage {
                 const b = document.createElement('button');
                 b.type = 'button';
                 b.textContent = qualityDisplay(itype, tok, slug) || 'Normal';
-                b.onclick = () => { sel = tok; paint(); renderPrice(); };
+                b.onclick = () => { sel = tok; paint(); renderPrice(); _setHeaderSteps(tok, itype); };
                 btns[tok] = b;
                 selWrap.appendChild(b);
             });
-            paint(); renderPrice();
+            paint(); renderPrice(); _setHeaderSteps(sel, itype);
             c.appendChild(selWrap);
             c.appendChild(priceHost);
         } else {
+            _setHeaderSteps((detail.price && detail.price.quality) || '', itype);
             const priceCard = this._priceHeaderCard(detail.price);
             if (priceCard) c.appendChild(priceCard);
         }
@@ -4798,7 +5222,7 @@ export class TradingPage {
             if (_pcW.slug) picker.select(_pcW.slug, _pcW.quality);
             if (_pcW.qty) { wqty.value = String(_pcW.qty); updTotal(); }
         }
-        const searchBar = this._listSearchBar(() => refresh());
+        const searchBar = this._listSearchBar(() => refresh(), 'wf');
         searchBar.el.style.marginTop = '10px';
         c.appendChild(searchBar.el);
         const showExpired = checkbox('Show expired'); showExpired.style.margin = '10px 0 4px';
@@ -4843,6 +5267,7 @@ export class TradingPage {
             try { wl = (await api('GET', '/api/trading/wishlist')).wishlist; } catch (e) { /* */ }
             const show = showExpired._cb.checked;
             const visible = wl.filter((w) => w.status !== 'deleted' && w.status !== 'bought' && (show || !w.is_expired) && searchBar.match(w));
+            searchBar.updateFindBtn(visible);
             if (!visible.length) {
                 tbl.el.style.display = 'none';
                 emptyMsg.textContent = (wl.length && !show) ? 'No matches — toggle “Show expired”, or clear the search.' : 'No wishlist entries match.';

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bouncing dots — per-dot tuner</title>
+<!-- Dots get size/color/shape from the shared .ws-loading-dots class; the
+     per-dot keyframes below are generated live by the sliders. Here each dot
+     loops on its OWN interval (its own bounce + rest), so they can drift apart. -->
+<link rel="stylesheet" href="/static/css/styles.css">
+<style>
+    body { margin: 0; background: var(--bg-primary, #12161c); color: var(--text-primary, #e8e8e8);
+        font-family: system-ui, sans-serif; padding: 28px; }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    p.sub { color: var(--text-secondary, #9aa4b2); margin: 0 0 24px; font-size: .9rem; }
+    .layout { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+    .panel { background: var(--bg-secondary, #1c2128); border: 1px solid var(--border-color, #333);
+        border-radius: 12px; padding: 24px; }
+    .controls { width: 360px; max-width: 100%; }
+    .preview { flex: 1; min-width: 320px; }
+    .panel h2 { font-size: .9rem; margin: 0 0 16px; color: var(--text-secondary, #9aa4b2); font-weight: 600; }
+    .ctl { margin-bottom: 15px; }
+    .ctl label { display: flex; justify-content: space-between; font-size: .82rem; margin-bottom: 5px; }
+    .ctl label .val { color: var(--accent-primary, #4a9eff); font-variant-numeric: tabular-nums; font-weight: 600; }
+    .ctl input[type=range] { width: 100%; accent-color: var(--accent-primary, #4a9eff); }
+    .group-title { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary,#9aa4b2);
+        margin: 18px 0 10px; border-top: 1px solid var(--border-color,#333); padding-top: 13px; }
+    .group-title:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+    .stage { display: flex; flex-direction: column; gap: 34px; }
+    .stage .cell { display: flex; align-items: center; gap: 18px; }
+    .stage .cell .tag { width: 120px; font-size: .8rem; color: var(--text-secondary,#9aa4b2); }
+    .periods { margin-top: 22px; font-size: .85rem; color: var(--text-secondary,#9aa4b2); }
+    .periods b { color: var(--text-primary,#e8e8e8); }
+    .row-small { font-size: .88rem; }
+    button.reset { margin-top: 6px; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--border-color,#444);
+        background: var(--bg-tertiary,#2a2f37); color: var(--text-primary,#e8e8e8); cursor: pointer; font-size: .85rem; }
+    textarea { width: 100%; height: 140px; margin-top: 12px; background: var(--bg-primary,#12161c);
+        color: var(--text-secondary,#9aa4b2); border: 1px solid var(--border-color,#333); border-radius: 8px;
+        font-family: ui-monospace, monospace; font-size: 11px; padding: 10px; resize: vertical; }
+    a.back { color: var(--accent-primary,#4a9eff); font-size: .82rem; text-decoration: none; }
+</style>
+</head>
+<body>
+    <h1>Bouncing dots — per-dot tuner <a class="back" href="/testdots">(← two-pass tuner)</a></h1>
+    <p class="sub">Each dot loops on its own interval: its own bounce time and its own rest between bounces. Start delays stagger dots 2 and 3. Because the intervals differ, the dots drift in and out of phase.</p>
+
+    <div class="layout">
+        <div class="panel controls">
+            <h2>CONTROLS</h2>
+
+            <div class="group-title">Start delays</div>
+            <div class="ctl"><label>Delay between 1 &amp; 2 <span class="val" id="v-d12"></span></label><input type="range" id="d12" min="0" max="1.5" step="0.05"></div>
+            <div class="ctl"><label>Delay between 2 &amp; 3 <span class="val" id="v-d23"></span></label><input type="range" id="d23" min="0" max="1.5" step="0.05"></div>
+
+            <div class="group-title">Bounce time (one hop)</div>
+            <div class="ctl"><label>Dot 1 <span class="val" id="v-b1"></span></label><input type="range" id="b1" min="0.1" max="1.5" step="0.05"></div>
+            <div class="ctl"><label>Dot 2 <span class="val" id="v-b2"></span></label><input type="range" id="b2" min="0.1" max="1.5" step="0.05"></div>
+            <div class="ctl"><label>Dot 3 <span class="val" id="v-b3"></span></label><input type="range" id="b3" min="0.1" max="1.5" step="0.05"></div>
+
+            <div class="group-title">Rest between bounces</div>
+            <div class="ctl"><label>Dot 1 <span class="val" id="v-r1"></span></label><input type="range" id="r1" min="0" max="2.5" step="0.05"></div>
+            <div class="ctl"><label>Dot 2 <span class="val" id="v-r2"></span></label><input type="range" id="r2" min="0" max="2.5" step="0.05"></div>
+            <div class="ctl"><label>Dot 3 <span class="val" id="v-r3"></span></label><input type="range" id="r3" min="0" max="2.5" step="0.05"></div>
+
+            <div class="group-title">Look</div>
+            <div class="ctl"><label>Rise height (× dot) <span class="val" id="v-rise"></span></label><input type="range" id="rise" min="0.4" max="3" step="0.1"></div>
+            <div class="ctl"><label>Big dot size <span class="val" id="v-size"></span></label><input type="range" id="size" min="16" max="90" step="2"></div>
+
+            <button class="reset" id="reset">Reset</button>
+            <textarea id="cssout" readonly spellcheck="false" title="Generated CSS"></textarea>
+        </div>
+
+        <div class="panel preview">
+            <h2>PREVIEW</h2>
+            <div class="stage">
+                <div class="cell"><span class="tag">Big</span>
+                    <span class="ws-loading-dots td2" id="big"><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span></span>
+                </div>
+                <div class="cell"><span class="tag">Medium (22px)</span>
+                    <span class="ws-loading-dots td2" id="med" style="--dot-size:22px;--dot-gap:12px;"><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span></span>
+                </div>
+                <div class="cell"><span class="tag">In context (cell)</span>
+                    <span class="row-small">Steps for you: <span class="ws-loading-dots td2" id="ctx"><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span><span class="ws-loading-dot"></span></span></span>
+                </div>
+            </div>
+            <div class="periods">Dot intervals: <b id="periods"></b> &nbsp;·&nbsp; dots 2/3 also start after <b id="delays"></b></div>
+        </div>
+    </div>
+
+<style id="live-kf"></style>
+<script>
+(function () {
+    // Per-dot tuner. Each dot i has bounce b_i (one up+down hop) and rest r_i;
+    // its period is b_i + r_i and it loops on that alone. Dots 2 and 3 are
+    // offset by animation-delay (d12, d12+d23). Different periods => the dots
+    // drift apart over time, which is the point of "separate intervals".
+    const DEFAULTS = { d12: 0.1, d23: 0.1, b1: 0.5, b2: 0.65, b3: 0.8, r1: 1.0, r2: 0.85, r3: 0.7, rise: 1.4, size: 46 };
+    const ids = Object.keys(DEFAULTS);
+    const el = {}; ids.forEach((k) => { el[k] = document.getElementById(k); });
+    const styleTag = document.getElementById('live-kf');
+    const previews = ['big', 'med', 'ctx'].map((id) => document.getElementById(id));
+    const dotsOf = (p) => Array.from(p.querySelectorAll('.ws-loading-dot'));
+    const fmt = (s) => s.toFixed(2) + 's';
+
+    function build() {
+        const p = {}; ids.forEach((k) => { p[k] = parseFloat(el[k].value); });
+        const b = [p.b1, p.b2, p.b3], r = [p.r1, p.r2, p.r3];
+        const period = b.map((bi, i) => Math.max(0.2, bi + r[i]));
+        const delay = [0, p.d12, p.d12 + p.d23];
+        const rise = `calc(-1 * var(--dot-rise) * ${p.rise})`;
+
+        let css = '';
+        for (let i = 0; i < 3; i++) {
+            const up = (b[i] / 2) / period[i] * 100;   // peak
+            const down = (b[i]) / period[i] * 100;      // landed
+            css += `@keyframes ws2-dot-${i + 1} {\n` +
+                `  0% { transform: translateY(0); background: var(--dot-c1); animation-timing-function: ease-out; }\n` +
+                `  ${up.toFixed(2)}% { transform: translateY(${rise}); background: var(--dot-c2); animation-timing-function: ease-in; }\n` +
+                `  ${down.toFixed(2)}% { transform: translateY(0); background: var(--dot-c1); }\n` +
+                `  100% { transform: translateY(0); background: var(--dot-c1); }\n}\n`;
+        }
+        for (let i = 0; i < 3; i++) {
+            css += `.ws-loading-dots.td2 .ws-loading-dot:nth-child(${i + 1}) { ` +
+                `animation: ws2-dot-${i + 1} ${period[i].toFixed(3)}s infinite; ` +
+                `animation-delay: ${delay[i].toFixed(3)}s; }\n`;
+        }
+        styleTag.textContent = css;
+
+        document.getElementById('big').style.setProperty('--dot-size', p.size + 'px');
+        document.getElementById('big').style.setProperty('--dot-gap', Math.round(p.size * 0.55) + 'px');
+        setText('v-d12', fmt(p.d12)); setText('v-d23', fmt(p.d23));
+        setText('v-b1', fmt(p.b1)); setText('v-b2', fmt(p.b2)); setText('v-b3', fmt(p.b3));
+        setText('v-r1', fmt(p.r1)); setText('v-r2', fmt(p.r2)); setText('v-r3', fmt(p.r3));
+        setText('v-rise', p.rise.toFixed(1) + '×'); setText('v-size', p.size + 'px');
+        setText('periods', period.map((x) => x.toFixed(2) + 's').join(' / '));
+        setText('delays', `${delay[1].toFixed(2)}s / ${delay[2].toFixed(2)}s`);
+        document.getElementById('cssout').value = css;
+
+        previews.forEach((pv) => dotsOf(pv).forEach((d) => { d.style.animation = 'none'; }));
+        void document.body.offsetWidth;
+        previews.forEach((pv) => dotsOf(pv).forEach((d) => { d.style.animation = ''; }));
+    }
+    function setText(id, t) { const n = document.getElementById(id); if (n) n.textContent = t; }
+    function apply(v) { ids.forEach((k) => { el[k].value = v[k]; }); build(); }
+    ids.forEach((k) => el[k].addEventListener('input', build));
+    document.getElementById('reset').addEventListener('click', () => apply(DEFAULTS));
+    apply(DEFAULTS);
+})();
+</script>
+</body>
+</html>

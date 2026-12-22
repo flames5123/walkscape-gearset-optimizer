@@ -871,6 +871,58 @@ class Pet:
     CLOCKWORK_BIRD._levels[3]._stats = {'crafting': {'global': {'work_efficiency': 6.0, 'bonus_xp_percent': 4.0, 'inventory_space': 2.0, 'chest_finding': 4.0}}}
     CLOCKWORK_BIRD._levels[4]._stats = {'crafting': {'global': {'work_efficiency': 10.0, 'bonus_xp_percent': 6.0, 'inventory_space': 3.0, 'chest_finding': 8.0, 'bonus_xp_add': 3.0}}}
 
+    LIGHTNING_BUG = PetLevels(
+        name='Lightning Bug',
+        egg_name='Lightning bug egg',
+        rare_name='Lightbulb Bug',
+        rare_export_name='lightbulb_bug',
+        species='lightning_bug',
+        levels={
+            1: PetInfo(
+                name='Lightning Bug',
+                level=1,
+                egg_name='Lightning bug egg',
+                xp_required=35000,
+                requirement_to_gain_xp='While in Swampy location.',
+            ),
+            2: PetInfo(
+                name='Lightning Bug',
+                level=2,
+                egg_name='Lightning bug egg',
+                xp_required=85000,
+                requirement_to_gain_xp='While in Swampy location.',
+            ),
+            3: PetInfo(
+                name='Lightning Bug',
+                level=3,
+                egg_name='Lightning bug egg',
+                xp_required=150000,
+                requirement_to_gain_xp='While in Swampy location.',
+            ),
+            4: PetInfo(
+                name='Lightning Bug',
+                level=4,
+                egg_name='Lightning bug egg',
+                xp_required=250000,
+                requirement_to_gain_xp='While in Swampy location.',
+                abilities=[
+                    {
+                        'name': 'Lightbringer',
+                        'effect': 'Counts as a Light source.',
+                        'passive': True,
+                        'provides_keyword': 'light source',
+                        'icon': 'lightbringer',
+                    },
+                ],
+            ),
+        }
+    )
+
+    LIGHTNING_BUG._levels[1]._stats = {'traveling': {'swampy': {'work_efficiency': 1.0}}, 'gathering': {'swampy': {'work_efficiency': 3.0}}}
+    LIGHTNING_BUG._levels[2]._stats = {'traveling': {'swampy': {'work_efficiency': 2.0}}, 'gathering': {'swampy': {'work_efficiency': 5.0, 'fine_material_finding': 5.0}}}
+    LIGHTNING_BUG._levels[3]._stats = {'traveling': {'swampy': {'work_efficiency': 3.0}}, 'gathering': {'swampy': {'work_efficiency': 7.0, 'fine_material_finding': 10.0, 'bonus_xp_percent': 3.0}}}
+    LIGHTNING_BUG._levels[4]._stats = {'traveling': {'swampy': {'work_efficiency': 5.0}}, 'gathering': {'swampy': {'work_efficiency': 9.0, 'chest_finding': 10.0, 'fine_material_finding': 15.0, 'bonus_xp_percent': 5.0, 'steps_add': -1.0}}}
+
 class Egg:
     """Enum-like class for all eggs."""
 
@@ -966,6 +1018,12 @@ class Egg:
         xp_to_hatch=35000,
     )
 
+    LIGHTNING_BUG_EGG = EggInfo(
+        name='Lightning bug egg',
+        pet_name='Lightning Bug',
+        xp_to_hatch=35000,
+    )
+
 PETS_BY_NAME = {
     'Camel': Pet.CAMEL,
     'Chicken': Pet.CHICKEN,
@@ -982,6 +1040,7 @@ PETS_BY_NAME = {
     'Termite': Pet.TERMITE,
     'Living Flame': Pet.LIVING_FLAME,
     'Clockwork Bird': Pet.CLOCKWORK_BIRD,
+    'Lightning Bug': Pet.LIGHTNING_BUG,
 }
 
 # Lookup by rare export name (e.g. "precious_tortoise" -> Pet.TORTOISE)
@@ -1001,6 +1060,7 @@ PETS_BY_RARE_EXPORT_NAME = {
     'precious_tortoise': Pet.TORTOISE,
     'mellow_flame': Pet.LIVING_FLAME,
     'clownwork_bird': Pet.CLOCKWORK_BIRD,
+    'lightbulb_bug': Pet.LIGHTNING_BUG,
 }
 
 # Convenience: Get all pet levels as flat list
@@ -1024,6 +1084,7 @@ EGGS_BY_NAME = {
     'Termite egg': Egg.TERMITE_EGG,
     'Living flame egg': Egg.LIVING_FLAME_EGG,
     'Clockwork bird egg': Egg.CLOCKWORK_BIRD_EGG,
+    'Lightning bug egg': Egg.LIGHTNING_BUG_EGG,
 }
 
 

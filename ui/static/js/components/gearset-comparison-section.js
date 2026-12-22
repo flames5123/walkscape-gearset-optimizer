@@ -1726,7 +1726,7 @@ class GearsetComparisonSection extends Component {
                 );
                 const levelData = petEntry?.levels?.[String(equippedPet.level ?? 0)] || null;
                 const abilities = levelData?.abilities || [];
-                const ABILITY_NAME_TO_KEYWORD = { 'clever climber': 'climbing gear' };
+                const ABILITY_NAME_TO_KEYWORD = { 'clever climber': 'climbing gear', 'lightbringer': 'light source' };
                 for (const ability of abilities) {
                     if (!ability) continue;
                     const provided = ability.provides_keyword;

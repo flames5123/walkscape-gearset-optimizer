@@ -7,6 +7,8 @@
  */
 
 let activePopover = null;
+// Open popover that a nested (i) child sits on top of (one level).
+let parentPopover = null;
 let dismissTimer = null;
 let popoverId = 0;
 let anchorObserver = null;
@@ -40,9 +42,16 @@ export function showInfoPopover(anchor, text, pinned = false, title = null, html
         return;
     }
 
-    // Remove existing popover
-    if (activePopover) {
+    // An (i) INSIDE the open popover opens a child on top and keeps the
+    // parent; anything else replaces what is open.
+    const nestInto = (activePopover && activePopover.el.contains(anchor)) ? activePopover : null;
+    if (activePopover && !nestInto) {
         activePopover.el.remove();
+        activePopover = null;
+        if (parentPopover) { parentPopover.el.remove(); parentPopover = null; }
+    } else if (nestInto) {
+        if (parentPopover) parentPopover.el.remove();
+        parentPopover = nestInto;
         activePopover = null;
     }
 
@@ -67,12 +76,20 @@ export function showInfoPopover(anchor, text, pinned = false, title = null, html
             .join('<br>');
         popover.innerHTML = html;
     }
+    if (parentPopover) popover.style.zIndex = String((parseInt(getComputedStyle(parentPopover.el).zIndex, 10) || 10000) + 1);
     document.body.appendChild(popover);
+    // Wire any (i) icons inside this popover so they can open a child.
+    if (htmlContent) wireInfoIcons(popover);
 
     // Position relative to anchor — try: right, below, left, above
     const rect = anchor.getBoundingClientRect();
     const popW = Math.min(280, window.innerWidth - 24);
     popover.style.maxWidth = popW + 'px';
+    // Wide content (a table) would spill out of the box: grow to fit it.
+    if (popover.scrollWidth > popover.clientWidth) {
+        popover.style.maxWidth = (window.innerWidth - 24) + 'px';
+        popover.style.overflowX = 'auto';
+    }
 
     const popRect = popover.getBoundingClientRect();
     const margin = 8;
@@ -189,7 +206,7 @@ function onOutsideClick(e) {
     }
 }
 
-export function dismissPopover() {
+export function dismissPopover(all = false) {
     clearTimeout(dismissTimer);
     dismissTimer = null;
     stopAnchorWatch();
@@ -200,6 +217,20 @@ export function dismissPopover() {
         // Animate out (reverse of in)
         el.style.animation = 'info-popover-out 0.12s ease-in forwards';
         setTimeout(() => el.remove(), 120);
+    }
+    // Closing a child returns to its parent; a full dismiss closes both.
+    if (parentPopover) {
+        if (all || !parentPopover.anchor || !parentPopover.anchor.isConnected) {
+            const pel = parentPopover.el;
+            parentPopover = null;
+            pel.style.animation = 'info-popover-out 0.12s ease-in forwards';
+            setTimeout(() => pel.remove(), 120);
+        } else {
+            activePopover = parentPopover;
+            parentPopover = null;
+            startAnchorWatch();
+            installGlobalDismissHandler();
+        }
     }
 }
 
@@ -259,7 +290,7 @@ function installGlobalDismissHandler() {
         }
         // Scroll events always dismiss — the popover's absolute position goes stale
         if (e.type === 'scroll') {
-            dismissPopover();
+            dismissPopover(true);
             return;
         }
         // For pointer events, dismiss if click is outside both the popover and anchor
@@ -268,7 +299,8 @@ function installGlobalDismissHandler() {
         const inAnchor = activePopover.anchor && activePopover.anchor.contains
             && activePopover.anchor.contains(target);
         if (!inPopover && !inAnchor) {
-            dismissPopover();
+            // A click on the parent closes just the child; elsewhere closes both.
+            dismissPopover(!(parentPopover && parentPopover.el.contains(target)));
         }
     };
     document.addEventListener('pointerdown', globalDismissHandler, { capture: true });

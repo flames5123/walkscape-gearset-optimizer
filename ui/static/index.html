@@ -167,6 +167,34 @@
                     <feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/>
                 </feMerge>
             </filter>
+            <filter id="outline-chest-1" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB">
+                <feOffset in="SourceAlpha" dx="1" dy="0" result="o0"/>
+                <feOffset in="SourceAlpha" dx="-1" dy="0" result="o1"/>
+                <feOffset in="SourceAlpha" dx="0" dy="1" result="o2"/>
+                <feOffset in="SourceAlpha" dx="0" dy="-1" result="o3"/>
+                <feMerge result="neighbours">
+                    <feMergeNode in="o0"/><feMergeNode in="o1"/><feMergeNode in="o2"/><feMergeNode in="o3"/>
+                </feMerge>
+                <feFlood result="outlineColor"/>
+                <feComposite in="outlineColor" in2="neighbours" operator="in" result="outline"/>
+                <feMerge>
+                    <feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/>
+                </feMerge>
+            </filter>
+            <filter id="outline-collectible-1" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB">
+                <feOffset in="SourceAlpha" dx="1" dy="0" result="o0"/>
+                <feOffset in="SourceAlpha" dx="-1" dy="0" result="o1"/>
+                <feOffset in="SourceAlpha" dx="0" dy="1" result="o2"/>
+                <feOffset in="SourceAlpha" dx="0" dy="-1" result="o3"/>
+                <feMerge result="neighbours">
+                    <feMergeNode in="o0"/><feMergeNode in="o1"/><feMergeNode in="o2"/><feMergeNode in="o3"/>
+                </feMerge>
+                <feFlood result="outlineColor"/>
+                <feComposite in="outlineColor" in2="neighbours" operator="in" result="outline"/>
+                <feMerge>
+                    <feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/>
+                </feMerge>
+            </filter>
             <!-- 2px outlines: for icons rendered at 2x sprite scale (e.g.
                  gear-slot .slot-icon = 64px over a 32-unit sprite). One
                  sprite-pixel = 2 CSS px there, so the offset must be 2 to step
@@ -471,9 +499,9 @@
                     </div>
                 </button>
                 <!-- Sell for Chips nav icon — shown only when sell_for_chips feature flag is enabled -->
-                <button class="sell-for-chips-nav-btn" id="sell-for-chips-nav-btn" aria-label="Sell for Chips"
-                    title="Sell for Chips" style="display:none">
-                    <img src="/assets/icons/items/chest_chips.svg" alt="Sell for Chips" width="32" height="32">
+                <button class="sell-for-chips-nav-btn" id="sell-for-chips-nav-btn" aria-label="Sell for Chips/Tokens"
+                    title="Sell for Chips/Tokens" style="display:none">
+                    <img src="/assets/icons/items/chest_chips.svg" alt="Sell for Chips/Tokens" width="32" height="32">
                 </button>
                 <!-- Achievements tool nav icon (indigo square) — right after Sell for Chips; shown only when achievements feature flag is enabled -->
                 <button class="achievements-nav-btn" id="achievements-nav-btn" aria-label="Achievements"
@@ -923,6 +951,9 @@
 
     <!-- Emoji tint utility (must load before modules that use window.emojiTintStyle) -->
     <script src="/static/js/utils/emoji-tint.js"></script>
+
+    <!-- iOS: pin the fixed bottom bar to the visual viewport on resume -->
+    <script src="/static/js/mobile-bottom-bar-vv-fix.js"></script>
 
     <!-- JavaScript Modules -->
     <script type="module" src="/static/js/main.js"></script>

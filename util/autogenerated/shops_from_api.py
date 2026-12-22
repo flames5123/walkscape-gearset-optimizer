@@ -14,14 +14,27 @@ from typing import List, Optional, Dict
 
 @dataclass
 class ShopItem:
-    """An item sold in a shop."""
+    """An item in a shop list."""
     item_name: str
     stock: int
     price: int
     currency: str  # 'coins' or 'adventurers_guild_token' or material name
     item_type: str  # Loot, Tool, Consumable, Material, Container, Collectible, Cosmetic
     item_ref: Optional[str] = None
-    sell_to_shop: bool = False  # True = player GIVES item to shop for the price (exchange/sell-back)
+    sell_to_shop: bool = False  # Set from the owning list: True = player GIVES item to shop
+
+
+@dataclass
+class ShoppingList:
+    """One API shoppingLists entry."""
+    selling_list: bool = False  # True = the player gives these items to the shop for the price
+    items: List[ShopItem] = field(default_factory=list)
+    name: str = ''
+    description: str = ''
+
+    def __post_init__(self):
+        for item in self.items:
+            item.sell_to_shop = self.selling_list
 
 
 @dataclass
@@ -32,7 +45,35 @@ class ShopInfo:
     location: str
     region: str
     requirements: List[str] = field(default_factory=list)
-    inventory: List[ShopItem] = field(default_factory=list)
+    shopping_lists: List[ShoppingList] = field(default_factory=list)
+    # True = the shop only buys items in its selling lists (not anything you own).
+    only_purchase_selling_list_items: bool = False
+
+    @property
+    def inventory(self) -> List[ShopItem]:
+        """Every item across all lists (buy and selling)."""
+        return [item for sl in self.shopping_lists for item in sl.items]
+
+    @property
+    def buy_items(self) -> List[ShopItem]:
+        """Items the player can buy here."""
+        return [item for sl in self.shopping_lists if not sl.selling_list for item in sl.items]
+
+    @property
+    def selling_items(self) -> List[ShopItem]:
+        """Items the player can give to the shop for the price."""
+        return [item for sl in self.shopping_lists if sl.selling_list for item in sl.items]
+
+    @property
+    def can_sell(self) -> bool:
+        """False = purchase-only shop; the player cannot sell anything here."""
+        return not self.only_purchase_selling_list_items or bool(self.selling_items)
+
+    def buys(self, item_ref: str) -> bool:
+        """True if the player can sell this item to the shop."""
+        if not self.only_purchase_selling_list_items:
+            return True
+        return any(item.item_ref == item_ref for item in self.selling_items)
 
 
 # ============================================================================
@@ -44,243 +85,299 @@ class ShopInfo:
 ADVENTURERS_GUILD_CABIN_OUTPOST = ShopInfo(
     name='Adventurers guild cabin outpost', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Simple rope', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_ROPE'),
-        ShopItem('Simple torch', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_TORCH'),
-        ShopItem('Mysterious northern map', 1, 100, 'adventurers_guild_token', 'Collectible', 'Collectible.MYSTERIOUS_NORTHERN_MAP'),
-        ShopItem('Black eye peak wilderness permit', 1, 100, 'adventurers_guild_token', 'Collectible', 'Collectible.BLACK_EYE_PEAK_WILDERNESS_PERMIT'),
-        ShopItem('Tough rope', 1, 50, 'adventurers_guild_token', 'Loot', 'Item.TOUGH_ROPE'),
-        ShopItem('Simple life vest', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_LIFE_VEST'),
-        ShopItem('Cape of the trailblazer', 1, 2500, 'adventurers_guild_token', 'Loot', 'Item.CAPE_OF_THE_TRAILBLAZER'),
-        ShopItem('Fishing line', 10, 15, 'adventurers_guild_token', 'Material', 'Material.FISHING_LINE'),
-        ShopItem('Adventurers\' Guild chest', 10, 20, 'adventurers_guild_token', 'Container', 'Container.ADVENTURERS_GUILD_CHEST'),
-        ShopItem('Bert\'s super-skis', 1, 750, 'adventurers_guild_token', 'Loot', 'Item.BERTS_SUPER_SKIS'),
-        ShopItem('Quaint quiver', 1, 10, 'adventurers_guild_token', 'Loot', 'Item.QUAINT_QUIVER'),
-        ShopItem('Bolstered quiver', 1, 150, 'adventurers_guild_token', 'Loot', 'Item.BOLSTERED_QUIVER'),
-        ShopItem('Rusty diving torso', 1, 20, 'adventurers_guild_token', 'Loot', 'Item.RUSTY_DIVING_TORSO'),
-        ShopItem('Unidentified remains', 1, 20, 'adventurers_guild_token', 'Material', 'Material.UNIDENTIFIED_REMAINS', True),
-        ShopItem('Name tag', 1, 10, 'adventurers_guild_token', 'Material', 'Material.NAME_TAG', True),
-        ShopItem('Adventurers\' enamel pin', 1, 2, 'adventurers_guild_token', 'Material', 'Material.ADVENTURERS_ENAMEL_PIN', True),
+    only_purchase_selling_list_items=True,
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Simple rope', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_ROPE'),
+            ShopItem('Simple torch', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_TORCH'),
+            ShopItem('Mysterious northern map', 1, 100, 'adventurers_guild_token', 'Collectible', 'Collectible.MYSTERIOUS_NORTHERN_MAP'),
+            ShopItem('Black eye peak wilderness permit', 1, 100, 'adventurers_guild_token', 'Collectible', 'Collectible.BLACK_EYE_PEAK_WILDERNESS_PERMIT'),
+            ShopItem('Tough rope', 1, 50, 'adventurers_guild_token', 'Loot', 'Item.TOUGH_ROPE'),
+            ShopItem('Simple life vest', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_LIFE_VEST'),
+            ShopItem('Cape of the trailblazer', 1, 2500, 'adventurers_guild_token', 'Loot', 'Item.CAPE_OF_THE_TRAILBLAZER'),
+            ShopItem('Fishing line (Fine)', 10, 15, 'adventurers_guild_token', 'Material', 'Material.FISHING_LINE_FINE'),
+            ShopItem('Adventurers\' Guild chest', 10, 20, 'adventurers_guild_token', 'Container', 'Container.ADVENTURERS_GUILD_CHEST'),
+            ShopItem('Bert\'s super-skis', 1, 750, 'adventurers_guild_token', 'Loot', 'Item.BERTS_SUPER_SKIS'),
+            ShopItem('Quaint quiver', 1, 10, 'adventurers_guild_token', 'Loot', 'Item.QUAINT_QUIVER'),
+            ShopItem('Bolstered quiver', 1, 150, 'adventurers_guild_token', 'Loot', 'Item.BOLSTERED_QUIVER'),
+            ShopItem('Rusty diving torso', 1, 20, 'adventurers_guild_token', 'Loot', 'Item.RUSTY_DIVING_TORSO'),
+        ]),
+        ShoppingList(selling_list=True, name='Adventurers\' Guild', description='You can give the following items to the <hl>Adventurers\' Guild</hl> in exchange for <hl>Adventurers\' Guild Tokens</hl>. These tokens can be used to buy items from the Adventurers\' Guild locations.', items=[
+            ShopItem('Unidentified remains', 1, 20, 'adventurers_guild_token', 'Material', 'Material.UNIDENTIFIED_REMAINS'),
+            ShopItem('Unidentified remains (Fine)', 1, 100, 'adventurers_guild_token', 'Material', 'Material.UNIDENTIFIED_REMAINS_FINE'),
+            ShopItem('Name tag', 1, 10, 'adventurers_guild_token', 'Material', 'Material.NAME_TAG'),
+            ShopItem('Name tag (Fine)', 1, 50, 'adventurers_guild_token', 'Material', 'Material.NAME_TAG_FINE'),
+            ShopItem('Adventurers\' enamel pin', 1, 2, 'adventurers_guild_token', 'Material', 'Material.ADVENTURERS_ENAMEL_PIN'),
+            ShopItem('Adventurers\' enamel pin (Fine)', 1, 10, 'adventurers_guild_token', 'Material', 'Material.ADVENTURERS_ENAMEL_PIN_FINE'),
+        ]),
     ],
 )
 
 ANIMAL_SHELTER = ShopInfo(
     name='Animal shelter', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Camel egg', 1, 10000, 'coins', 'Egg', 'Egg.CAMEL_EGG'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Camel egg', 1, 10000, 'coins', 'Egg', 'Egg.CAMEL_EGG'),
+        ]),
     ],
 )
 
 CACTUS_CANYON_ADVENTURERS_GUILD_MIRAGEPOST = ShopInfo(
     name='Cactus canyon adventurers guild miragepost', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Simple rope', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_ROPE'),
-        ShopItem('Simple torch', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_TORCH'),
-        ShopItem('Tough rope', 1, 50, 'adventurers_guild_token', 'Loot', 'Item.TOUGH_ROPE'),
-        ShopItem('Simple life vest', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_LIFE_VEST'),
-        ShopItem('Cape of the trailblazer', 1, 2500, 'adventurers_guild_token', 'Loot', 'Item.CAPE_OF_THE_TRAILBLAZER'),
-        ShopItem('Fishing line', 10, 15, 'adventurers_guild_token', 'Material', 'Material.FISHING_LINE'),
-        ShopItem('Adventurers\' Guild chest', 10, 20, 'adventurers_guild_token', 'Container', 'Container.ADVENTURERS_GUILD_CHEST'),
-        ShopItem('Zorre\'s desert gourdpack', 1, 750, 'adventurers_guild_token', 'Loot', 'Item.ZORRES_DESERT_GOURDPACK'),
-        ShopItem('Quaint quiver', 1, 10, 'adventurers_guild_token', 'Loot', 'Item.QUAINT_QUIVER'),
-        ShopItem('Bolstered quiver', 1, 150, 'adventurers_guild_token', 'Loot', 'Item.BOLSTERED_QUIVER'),
-        ShopItem('Strange fur', 1, 1, 'adventurers_guild_token', 'Material', 'Material.STRANGE_FUR', True),
-        ShopItem('Mysterious chitin', 1, 10, 'adventurers_guild_token', 'Material', 'Material.MYSTERIOUS_CHITIN', True),
+    only_purchase_selling_list_items=True,
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Simple rope', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_ROPE'),
+            ShopItem('Simple torch', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_TORCH'),
+            ShopItem('Tough rope', 1, 50, 'adventurers_guild_token', 'Loot', 'Item.TOUGH_ROPE'),
+            ShopItem('Simple life vest', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_LIFE_VEST'),
+            ShopItem('Cape of the trailblazer', 1, 2500, 'adventurers_guild_token', 'Loot', 'Item.CAPE_OF_THE_TRAILBLAZER'),
+            ShopItem('Fishing line (Fine)', 10, 15, 'adventurers_guild_token', 'Material', 'Material.FISHING_LINE_FINE'),
+            ShopItem('Adventurers\' Guild chest', 10, 20, 'adventurers_guild_token', 'Container', 'Container.ADVENTURERS_GUILD_CHEST'),
+            ShopItem('Zorre\'s desert gourdpack', 1, 750, 'adventurers_guild_token', 'Loot', 'Item.ZORRES_DESERT_GOURDPACK'),
+            ShopItem('Quaint quiver', 1, 10, 'adventurers_guild_token', 'Loot', 'Item.QUAINT_QUIVER'),
+            ShopItem('Bolstered quiver', 1, 150, 'adventurers_guild_token', 'Loot', 'Item.BOLSTERED_QUIVER'),
+        ]),
+        ShoppingList(selling_list=True, name='Adventurers\' Guild', description='You can give the following items to the <hl>Adventurers\' Guild</hl> in exchange for <hl>Adventurers\' Guild Tokens</hl>. These tokens can be used to buy items from the Adventurers\' Guild locations.', items=[
+            ShopItem('Strange fur', 1, 1, 'adventurers_guild_token', 'Material', 'Material.STRANGE_FUR'),
+            ShopItem('Strange fur (Fine)', 1, 5, 'adventurers_guild_token', 'Material', 'Material.STRANGE_FUR_FINE'),
+            ShopItem('Mysterious chitin', 1, 10, 'adventurers_guild_token', 'Material', 'Material.MYSTERIOUS_CHITIN'),
+            ShopItem('Mysterious chitin (Fine)', 1, 50, 'adventurers_guild_token', 'Material', 'Material.MYSTERIOUS_CHITIN_FINE'),
+        ]),
     ],
 )
 
 FINTASTIC_FASHION = ShopInfo(
     name='Fintastic fashion', building_type='',
     location='', region='Unknown',
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+        ]),
+    ],
 )
 
 GOLDN_GRAIL_BILGEMONT_TAVERN = ShopInfo(
     name='Gold\'n grail bilgemont tavern', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Wine', 20, 8, 'coins', 'Consumable', 'Consumable.WINE'),
-        ShopItem('Cooked salmon', 10, 6, 'coins', 'Consumable', 'Consumable.COOKED_SALMON'),
-        ShopItem('Trout soup', 10, 14, 'coins', 'Consumable', 'Consumable.TROUT_SOUP'),
-        ShopItem('Rough opal', 4, 50, 'coins', 'Material', 'Material.ROUGH_OPAL'),
-        ShopItem('Rough star pearl', 2, 80, 'coins', 'Material', 'Material.ROUGH_STAR_PEARL'),
-        ShopItem('Rough topaz', 1, 462, 'coins', 'Material', 'Material.ROUGH_TOPAZ'),
-        ShopItem('Rough ruby', 1, 1664, 'coins', 'Material', 'Material.ROUGH_RUBY'),
-        ShopItem('Map of Arenum', 1, 25000, 'coins', 'Loot', 'Item.MAP_OF_ARENUM'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Wine', 20, 8, 'coins', 'Consumable', 'Consumable.WINE'),
+            ShopItem('Cooked salmon', 10, 6, 'coins', 'Consumable', 'Consumable.COOKED_SALMON'),
+            ShopItem('Trout soup', 10, 14, 'coins', 'Consumable', 'Consumable.TROUT_SOUP'),
+            ShopItem('Rough opal', 4, 50, 'coins', 'Material', 'Material.ROUGH_OPAL'),
+            ShopItem('Rough star pearl', 2, 80, 'coins', 'Material', 'Material.ROUGH_STAR_PEARL'),
+            ShopItem('Rough topaz', 1, 462, 'coins', 'Material', 'Material.ROUGH_TOPAZ'),
+            ShopItem('Rough ruby', 1, 1664, 'coins', 'Material', 'Material.ROUGH_RUBY'),
+            ShopItem('Map of Arenum', 1, 25000, 'coins', 'Loot', 'Item.MAP_OF_ARENUM'),
+        ]),
     ],
 )
 
 GOLDN_GRAIL_BLACKSPELL_TAVERN = ShopInfo(
     name='Gold\'n grail blackspell tavern', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Wine', 20, 8, 'coins', 'Consumable', 'Consumable.WINE'),
-        ShopItem('Cooked salmon', 10, 6, 'coins', 'Consumable', 'Consumable.COOKED_SALMON'),
-        ShopItem('Trout soup', 10, 14, 'coins', 'Consumable', 'Consumable.TROUT_SOUP'),
-        ShopItem('Rough opal', 4, 50, 'coins', 'Material', 'Material.ROUGH_OPAL'),
-        ShopItem('Rough star pearl', 2, 80, 'coins', 'Material', 'Material.ROUGH_STAR_PEARL'),
-        ShopItem('Rough topaz', 1, 462, 'coins', 'Material', 'Material.ROUGH_TOPAZ'),
-        ShopItem('Rough ruby', 1, 1664, 'coins', 'Material', 'Material.ROUGH_RUBY'),
-        ShopItem('Map of Arenum', 1, 25000, 'coins', 'Loot', 'Item.MAP_OF_ARENUM'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Wine', 20, 8, 'coins', 'Consumable', 'Consumable.WINE'),
+            ShopItem('Cooked salmon', 10, 6, 'coins', 'Consumable', 'Consumable.COOKED_SALMON'),
+            ShopItem('Trout soup', 10, 14, 'coins', 'Consumable', 'Consumable.TROUT_SOUP'),
+            ShopItem('Rough opal', 4, 50, 'coins', 'Material', 'Material.ROUGH_OPAL'),
+            ShopItem('Rough star pearl', 2, 80, 'coins', 'Material', 'Material.ROUGH_STAR_PEARL'),
+            ShopItem('Rough topaz', 1, 462, 'coins', 'Material', 'Material.ROUGH_TOPAZ'),
+            ShopItem('Rough ruby', 1, 1664, 'coins', 'Material', 'Material.ROUGH_RUBY'),
+            ShopItem('Map of Arenum', 1, 25000, 'coins', 'Loot', 'Item.MAP_OF_ARENUM'),
+        ]),
     ],
 )
 
 GOLDN_GRAIL_EVERHAVEN_TAVERN = ShopInfo(
     name='Gold\'n grail everhaven tavern', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Wine', 20, 8, 'coins', 'Consumable', 'Consumable.WINE'),
-        ShopItem('Cooked salmon', 10, 6, 'coins', 'Consumable', 'Consumable.COOKED_SALMON'),
-        ShopItem('Trout soup', 10, 14, 'coins', 'Consumable', 'Consumable.TROUT_SOUP'),
-        ShopItem('Rough opal', 4, 50, 'coins', 'Material', 'Material.ROUGH_OPAL'),
-        ShopItem('Rough star pearl', 2, 80, 'coins', 'Material', 'Material.ROUGH_STAR_PEARL'),
-        ShopItem('Rough topaz', 1, 462, 'coins', 'Material', 'Material.ROUGH_TOPAZ'),
-        ShopItem('Rough ruby', 1, 1664, 'coins', 'Material', 'Material.ROUGH_RUBY'),
-        ShopItem('Map of Arenum', 1, 25000, 'coins', 'Loot', 'Item.MAP_OF_ARENUM'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Wine', 20, 8, 'coins', 'Consumable', 'Consumable.WINE'),
+            ShopItem('Cooked salmon', 10, 6, 'coins', 'Consumable', 'Consumable.COOKED_SALMON'),
+            ShopItem('Trout soup', 10, 14, 'coins', 'Consumable', 'Consumable.TROUT_SOUP'),
+            ShopItem('Rough opal', 4, 50, 'coins', 'Material', 'Material.ROUGH_OPAL'),
+            ShopItem('Rough star pearl', 2, 80, 'coins', 'Material', 'Material.ROUGH_STAR_PEARL'),
+            ShopItem('Rough topaz', 1, 462, 'coins', 'Material', 'Material.ROUGH_TOPAZ'),
+            ShopItem('Rough ruby', 1, 1664, 'coins', 'Material', 'Material.ROUGH_RUBY'),
+            ShopItem('Map of Arenum', 1, 25000, 'coins', 'Loot', 'Item.MAP_OF_ARENUM'),
+        ]),
     ],
 )
 
 GRANFIDDICH_FISH_STALL = ShopInfo(
     name='Granfiddich fish stall', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Raw jellyfish', 3, 75, 'coins', 'Material', 'Material.RAW_JELLYFISH'),
-        ShopItem('Raw anglerfish', 1, 175, 'coins', 'Material', 'Material.RAW_ANGLERFISH'),
-        ShopItem('Raw shark', 1, 125, 'coins', 'Material', 'Material.RAW_SHARK'),
-        ShopItem('Raw trout', 5, 1, 'coins', 'Material', 'Material.RAW_TROUT'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Raw jellyfish', 3, 75, 'coins', 'Material', 'Material.RAW_JELLYFISH'),
+            ShopItem('Raw anglerfish', 1, 175, 'coins', 'Material', 'Material.RAW_ANGLERFISH'),
+            ShopItem('Raw shark', 1, 125, 'coins', 'Material', 'Material.RAW_SHARK'),
+            ShopItem('Raw trout', 5, 1, 'coins', 'Material', 'Material.RAW_TROUT'),
+        ]),
     ],
 )
 
 GRANFIDDICH_FOOD_STALL = ShopInfo(
     name='Granfiddich food stall', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Milk', 10, 10, 'coins', 'Material', 'Material.MILK'),
-        ShopItem('Chocolate', 10, 15, 'coins', 'Material', 'Material.CHOCOLATE'),
-        ShopItem('Tomato', 10, 15, 'coins', 'Material', 'Material.TOMATO'),
-        ShopItem('Potato', 25, 5, 'coins', 'Material', 'Material.POTATO'),
-        ShopItem('Egg', 10, 5, 'coins', 'Material', 'Material.EGG'),
-        ShopItem('Bread', 3, 4, 'coins', 'Consumable', 'Consumable.BREAD'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Milk', 10, 10, 'coins', 'Material', 'Material.MILK'),
+            ShopItem('Chocolate', 10, 15, 'coins', 'Material', 'Material.CHOCOLATE'),
+            ShopItem('Tomato', 10, 15, 'coins', 'Material', 'Material.TOMATO'),
+            ShopItem('Potato', 25, 5, 'coins', 'Material', 'Material.POTATO'),
+            ShopItem('Egg', 10, 5, 'coins', 'Material', 'Material.EGG'),
+            ShopItem('Bread', 3, 4, 'coins', 'Consumable', 'Consumable.BREAD'),
+        ]),
     ],
 )
 
 GRANFIDDICH_TOOL_STALL = ShopInfo(
     name='Granfiddich tool stall', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Bronze pickaxe', 1, 12, 'coins', 'Crafted', 'Item.BRONZE_PICKAXE'),
-        ShopItem('Bronze hatchet', 1, 24, 'coins', 'Crafted', 'Item.BRONZE_HATCHET'),
-        ShopItem('Birch hunting bow', 1, 51, 'coins', 'Crafted', 'Item.BIRCH_HUNTING_BOW'),
-        ShopItem('Iron pickaxe', 1, 15, 'coins', 'Crafted', 'Item.IRON_PICKAXE'),
-        ShopItem('Iron hatchet', 1, 33, 'coins', 'Crafted', 'Item.IRON_HATCHET'),
-        ShopItem('Iron sickle', 1, 150, 'coins', 'Crafted', 'Item.IRON_SICKLE'),
-        ShopItem('Oak hunting bow', 1, 200, 'coins', 'Crafted', 'Item.OAK_HUNTING_BOW'),
-        ShopItem('Sharp machete', 1, 1140, 'coins', 'Loot', 'Item.SHARP_MACHETE'),
-        ShopItem('Sharp knife', 1, 1020, 'coins', 'Loot', 'Item.SHARP_KNIFE'),
-        ShopItem('Simple hammer', 50, 16, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
-        ShopItem('Simple chisel', 50, 9, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
-        ShopItem('Simple saw', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
-        ShopItem('Simple pan', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
-        ShopItem('Simple wrench', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
-        ShopItem('Simple sewing needle', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Bronze pickaxe', 1, 12, 'coins', 'Crafted', 'Item.BRONZE_PICKAXE'),
+            ShopItem('Bronze hatchet', 1, 24, 'coins', 'Crafted', 'Item.BRONZE_HATCHET'),
+            ShopItem('Birch hunting bow', 1, 51, 'coins', 'Crafted', 'Item.BIRCH_HUNTING_BOW'),
+            ShopItem('Iron pickaxe', 1, 15, 'coins', 'Crafted', 'Item.IRON_PICKAXE'),
+            ShopItem('Iron hatchet', 1, 33, 'coins', 'Crafted', 'Item.IRON_HATCHET'),
+            ShopItem('Iron sickle', 1, 150, 'coins', 'Crafted', 'Item.IRON_SICKLE'),
+            ShopItem('Oak hunting bow', 1, 200, 'coins', 'Crafted', 'Item.OAK_HUNTING_BOW'),
+            ShopItem('Sharp machete', 1, 1140, 'coins', 'Loot', 'Item.SHARP_MACHETE'),
+            ShopItem('Sharp knife', 1, 1020, 'coins', 'Loot', 'Item.SHARP_KNIFE'),
+            ShopItem('Simple hammer', 50, 16, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
+            ShopItem('Simple chisel', 50, 9, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
+            ShopItem('Simple saw', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
+            ShopItem('Simple pan', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
+            ShopItem('Simple wrench', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
+            ShopItem('Simple sewing needle', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
+        ]),
     ],
 )
 
 HALFMAW_HIDEOUT_ADVENTURERS_GUILD_CABIN_SWAMPOST = ShopInfo(
     name='Halfmaw hideout adventurers guild cabin swampost', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Simple rope', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_ROPE'),
-        ShopItem('Simple torch', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_TORCH'),
-        ShopItem('Tough rope', 1, 50, 'adventurers_guild_token', 'Loot', 'Item.TOUGH_ROPE'),
-        ShopItem('Simple life vest', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_LIFE_VEST'),
-        ShopItem('Cape of the trailblazer', 1, 2500, 'adventurers_guild_token', 'Loot', 'Item.CAPE_OF_THE_TRAILBLAZER'),
-        ShopItem('Fishing line', 10, 15, 'adventurers_guild_token', 'Material', 'Material.FISHING_LINE'),
-        ShopItem('Adventurers\' Guild chest', 10, 20, 'adventurers_guild_token', 'Container', 'Container.ADVENTURERS_GUILD_CHEST'),
-        ShopItem('Seth\'s swamp compass', 1, 750, 'adventurers_guild_token', 'Loot', 'Item.SETHS_SWAMP_COMPASS'),
-        ShopItem('Quaint quiver', 1, 10, 'adventurers_guild_token', 'Loot', 'Item.QUAINT_QUIVER'),
-        ShopItem('Bolstered quiver', 1, 150, 'adventurers_guild_token', 'Loot', 'Item.BOLSTERED_QUIVER'),
-        ShopItem('Halfmaw scales', 1, 1, 'adventurers_guild_token', 'Material', 'Material.HALFMAW_SCALES', True),
-        ShopItem('Halfmaw teeth', 1, 3, 'adventurers_guild_token', 'Material', 'Material.HALFMAW_TEETH', True),
+    only_purchase_selling_list_items=True,
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Simple rope', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_ROPE'),
+            ShopItem('Simple torch', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_TORCH'),
+            ShopItem('Tough rope', 1, 50, 'adventurers_guild_token', 'Loot', 'Item.TOUGH_ROPE'),
+            ShopItem('Simple life vest', 1, 2, 'adventurers_guild_token', 'Loot', 'Item.SIMPLE_LIFE_VEST'),
+            ShopItem('Cape of the trailblazer', 1, 2500, 'adventurers_guild_token', 'Loot', 'Item.CAPE_OF_THE_TRAILBLAZER'),
+            ShopItem('Fishing line (Fine)', 10, 15, 'adventurers_guild_token', 'Material', 'Material.FISHING_LINE_FINE'),
+            ShopItem('Adventurers\' Guild chest', 10, 20, 'adventurers_guild_token', 'Container', 'Container.ADVENTURERS_GUILD_CHEST'),
+            ShopItem('Seth\'s swamp compass', 1, 750, 'adventurers_guild_token', 'Loot', 'Item.SETHS_SWAMP_COMPASS'),
+            ShopItem('Quaint quiver', 1, 10, 'adventurers_guild_token', 'Loot', 'Item.QUAINT_QUIVER'),
+            ShopItem('Bolstered quiver', 1, 150, 'adventurers_guild_token', 'Loot', 'Item.BOLSTERED_QUIVER'),
+        ]),
+        ShoppingList(selling_list=True, name='Adventurers\' Guild', description='You can give the following items to the <hl>Adventurers\' Guild</hl> in exchange for <hl>Adventurers\' Guild Tokens</hl>. These tokens can be used to buy items from the Adventurers\' Guild locations.', items=[
+            ShopItem('Halfmaw scales', 1, 1, 'adventurers_guild_token', 'Material', 'Material.HALFMAW_SCALES'),
+            ShopItem('Halfmaw scales (Fine)', 1, 5, 'adventurers_guild_token', 'Material', 'Material.HALFMAW_SCALES_FINE'),
+            ShopItem('Halfmaw teeth', 1, 3, 'adventurers_guild_token', 'Material', 'Material.HALFMAW_TEETH'),
+            ShopItem('Halfmaw teeth (Fine)', 1, 15, 'adventurers_guild_token', 'Material', 'Material.HALFMAW_TEETH_FINE'),
+        ]),
     ],
 )
 
 KALLAHEIM_GENERAL_STORE = ShopInfo(
     name='Kallaheim general store', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Raw salmon', 20, 2, 'coins', 'Material', 'Material.RAW_SALMON'),
-        ShopItem('Twine', 10, 0, 'coins', 'Material', 'Material.TWINE'),
-        ShopItem('Cooked perch', 20, 1, 'coins', 'Consumable', 'Consumable.COOKED_PERCH'),
-        ShopItem('Copper bar', 20, 2, 'coins', 'Material', 'Material.COPPER_BAR'),
-        ShopItem('Copper hatchet', 2, 8, 'coins', 'Crafted', 'Item.COPPER_HATCHET'),
-        ShopItem('Hemp', 20, 0, 'coins', 'Material', 'Material.HEMP'),
-        ShopItem('Flax', 10, 2, 'coins', 'Material', 'Material.FLAX'),
-        ShopItem('Keen eye lenses', 1, 56, 'coins', 'Loot', 'Item.KEEN_EYE_LENSES'),
-        ShopItem('Lumberjack boots', 1, 63, 'coins', 'Loot', 'Item.LUMBERJACK_BOOTS'),
-        ShopItem('Raw shrimp', 10, 0, 'coins', 'Material', 'Material.RAW_SHRIMP'),
-        ShopItem('Simple ring', 1, 7, 'coins', 'Loot', 'Item.SIMPLE_RING'),
-        ShopItem('Milk', 3, 15, 'coins', 'Material', 'Material.MILK'),
-        ShopItem('Potato', 20, 5, 'coins', 'Material', 'Material.POTATO'),
-        ShopItem('Chocolate', 1, 20, 'coins', 'Material', 'Material.CHOCOLATE'),
-        ShopItem('Wheat', 5, 10, 'coins', 'Material', 'Material.WHEAT'),
-        ShopItem('Small sack', 1, 89, 'coins', 'Loot', 'Item.SMALL_SACK'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Raw salmon', 20, 2, 'coins', 'Material', 'Material.RAW_SALMON'),
+            ShopItem('Twine', 10, 0, 'coins', 'Material', 'Material.TWINE'),
+            ShopItem('Cooked perch', 20, 1, 'coins', 'Consumable', 'Consumable.COOKED_PERCH'),
+            ShopItem('Copper bar', 20, 2, 'coins', 'Material', 'Material.COPPER_BAR'),
+            ShopItem('Copper hatchet', 2, 8, 'coins', 'Crafted', 'Item.COPPER_HATCHET'),
+            ShopItem('Hemp', 20, 0, 'coins', 'Material', 'Material.HEMP'),
+            ShopItem('Flax', 10, 2, 'coins', 'Material', 'Material.FLAX'),
+            ShopItem('Keen eye lenses', 1, 56, 'coins', 'Loot', 'Item.KEEN_EYE_LENSES'),
+            ShopItem('Lumberjack boots', 1, 63, 'coins', 'Loot', 'Item.LUMBERJACK_BOOTS'),
+            ShopItem('Raw shrimp', 10, 0, 'coins', 'Material', 'Material.RAW_SHRIMP'),
+            ShopItem('Simple ring', 1, 7, 'coins', 'Loot', 'Item.SIMPLE_RING'),
+            ShopItem('Milk', 3, 15, 'coins', 'Material', 'Material.MILK'),
+            ShopItem('Potato', 20, 5, 'coins', 'Material', 'Material.POTATO'),
+            ShopItem('Chocolate', 1, 20, 'coins', 'Material', 'Material.CHOCOLATE'),
+            ShopItem('Wheat', 5, 10, 'coins', 'Material', 'Material.WHEAT'),
+            ShopItem('Small sack', 1, 89, 'coins', 'Loot', 'Item.SMALL_SACK'),
+        ]),
     ],
 )
 
 KALLAHEIM_TAVERN = ShopInfo(
     name='Kallaheim tavern', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Beer', 25, 1, 'coins', 'Consumable', 'Consumable.BEER'),
-        ShopItem('Wine', 10, 7, 'coins', 'Consumable', 'Consumable.WINE'),
-        ShopItem('Berries', 5, 1, 'coins', 'Material', 'Material.BERRIES'),
-        ShopItem('Cooked shrimp', 5, 1, 'coins', 'Consumable', 'Consumable.COOKED_SHRIMP'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Beer', 25, 1, 'coins', 'Consumable', 'Consumable.BEER'),
+            ShopItem('Wine', 10, 7, 'coins', 'Consumable', 'Consumable.WINE'),
+            ShopItem('Berries', 5, 1, 'coins', 'Material', 'Material.BERRIES'),
+            ShopItem('Cooked shrimp', 5, 1, 'coins', 'Consumable', 'Consumable.COOKED_SHRIMP'),
+        ]),
     ],
 )
 
 QUAGMIRE_COUTUR = ShopInfo(
     name='Quagmire coutur', building_type='',
     location='', region='Unknown',
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+        ]),
+    ],
 )
 
 TUTORIAL_CABIN = ShopInfo(
     name='Tutorial cabin', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Stone', 6, 0, 'coins', 'Material', 'Material.STONE'),
-        ShopItem('Wooden stick', 6, 0, 'coins', 'Material', 'Material.WOODEN_STICK'),
-        ShopItem('Twine', 3, 0, 'coins', 'Material', 'Material.TWINE'),
-        ShopItem('Herbert\'s hat', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_HAT'),
-        ShopItem('Herbert\'s cape', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_CAPE'),
-        ShopItem('Herbert\'s shirt', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_SHIRT'),
-        ShopItem('Herbert\'s pants', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_PANTS'),
-        ShopItem('Herbert\'s boots', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_BOOTS'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Stone', 6, 0, 'coins', 'Material', 'Material.STONE'),
+            ShopItem('Wooden stick', 6, 0, 'coins', 'Material', 'Material.WOODEN_STICK'),
+            ShopItem('Twine', 3, 0, 'coins', 'Material', 'Material.TWINE'),
+            ShopItem('Herbert\'s hat', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_HAT'),
+            ShopItem('Herbert\'s cape', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_CAPE'),
+            ShopItem('Herbert\'s shirt', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_SHIRT'),
+            ShopItem('Herbert\'s pants', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_PANTS'),
+            ShopItem('Herbert\'s boots', 1, 2, 'coins', 'Loot', 'Item.HERBERTS_BOOTS'),
+        ]),
     ],
 )
 
 VASTALUME_GENERAL_STORE = ShopInfo(
     name='Vastalume general store', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Saltrum', 1, 50, 'coins', 'Consumable', 'Consumable.SALTRUM'),
-        ShopItem('Sea cabbage', 2, 5, 'coins', 'Material', 'Material.SEA_CABBAGE'),
-        ShopItem('Sea spinach', 2, 5, 'coins', 'Material', 'Material.SEA_SPINACH'),
-        ShopItem('Underwater lotus', 1, 10, 'coins', 'Material', 'Material.UNDERWATER_LOTUS'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Saltrum', 1, 50, 'coins', 'Consumable', 'Consumable.SALTRUM'),
+            ShopItem('Sea cabbage', 2, 5, 'coins', 'Material', 'Material.SEA_CABBAGE'),
+            ShopItem('Sea spinach', 2, 5, 'coins', 'Material', 'Material.SEA_SPINACH'),
+            ShopItem('Underwater lotus', 1, 10, 'coins', 'Material', 'Material.UNDERWATER_LOTUS'),
+        ]),
     ],
 )
 
 VASTALUME_TAVERN = ShopInfo(
     name='Vastalume tavern', building_type='',
     location='', region='Unknown',
-    inventory=[
-        ShopItem('Saltrum', 1, 50, 'coins', 'Consumable', 'Consumable.SALTRUM'),
-        ShopItem('Sea cabbage', 2, 5, 'coins', 'Material', 'Material.SEA_CABBAGE'),
-        ShopItem('Sea spinach', 2, 5, 'coins', 'Material', 'Material.SEA_SPINACH'),
-        ShopItem('Underwater lotus', 1, 10, 'coins', 'Material', 'Material.UNDERWATER_LOTUS'),
-        ShopItem('Beer', 1, 3, 'coins', 'Consumable', 'Consumable.BEER'),
-        ShopItem('Sea shell', 1, 10, 'adventurers_guild_token', 'Material', 'Material.SEA_SHELL', True),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Saltrum', 1, 50, 'coins', 'Consumable', 'Consumable.SALTRUM'),
+            ShopItem('Sea cabbage', 2, 5, 'coins', 'Material', 'Material.SEA_CABBAGE'),
+            ShopItem('Sea spinach', 2, 5, 'coins', 'Material', 'Material.SEA_SPINACH'),
+            ShopItem('Underwater lotus', 1, 10, 'coins', 'Material', 'Material.UNDERWATER_LOTUS'),
+            ShopItem('Beer', 1, 3, 'coins', 'Consumable', 'Consumable.BEER'),
+        ]),
+        ShoppingList(selling_list=True, items=[
+            ShopItem('Sea shell (Fine)', 1, 10, 'adventurers_guild_token', 'Material', 'Material.SEA_SHELL_FINE'),
+        ]),
     ],
 )
 
@@ -290,88 +387,108 @@ VASTALUME_TAVERN = ShopInfo(
 BIGLOO = ShopInfo(
     name='Bigloo', building_type='Fishing store',
     location='Winter Waves Glacier', region='Jarvonia',
-    inventory=[
-        ShopItem('Ice netrod', 1, 4000, 'coins', 'Loot', 'Item.ICE_NETROD'),
-        ShopItem('Baby penguin ice lure', 1, 4000, 'coins', 'Loot', 'Item.BABY_PENGUIN_ICE_LURE'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Ice netrod', 1, 4000, 'coins', 'Loot', 'Item.ICE_NETROD'),
+            ShopItem('Baby penguin ice lure', 1, 4000, 'coins', 'Loot', 'Item.BABY_PENGUIN_ICE_LURE'),
+        ]),
     ],
 )
 
 FORT_OF_PERMAFROST = ShopInfo(
     name='Fort of permafrost', building_type='Castle',
     location='Fort of Permafrost', region='Jarvonia',
-    inventory=[
-        ShopItem('Jarvonian letter of passage', 1, 4500, 'coins', 'Collectible', 'Collectible.JARVONIAN_LETTER_OF_PASSAGE'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Jarvonian letter of passage', 1, 4500, 'coins', 'Collectible', 'Collectible.JARVONIAN_LETTER_OF_PASSAGE'),
+        ]),
     ],
 )
 
 FROSTHOOK_EMPORIUM = ShopInfo(
     name='Frosthook emporium', building_type='Fishing store',
     location='Port Skildar', region='Jarvonia',
-    inventory=[
-        ShopItem('Twine', 20, 0, 'coins', 'Material', 'Material.TWINE'),
-        ShopItem('Wooden fishing pole', 5, 5, 'coins', 'Crafted', 'Item.WOODEN_FISHING_POLE'),
-        ShopItem('Basic fishing net', 20, 1, 'coins', 'Crafted', 'Item.BASIC_FISHING_NET'),
-        ShopItem('Large fishing net', 5, 9, 'coins', 'Crafted', 'Item.LARGE_FISHING_NET'),
-        ShopItem('Fishing lure', 5, 71, 'coins', 'Loot', 'Item.FISHING_LURE'),
-        ShopItem('Fishing line', 100, 3, 'coins', 'Material', 'Material.FISHING_LINE'),
-        ShopItem('Simple life vest', 3, 13, 'coins', 'Loot', 'Item.SIMPLE_LIFE_VEST'),
-        ShopItem('Rusty diving helmet', 1, 500, 'coins', 'Loot', 'Item.RUSTY_DIVING_HELMET'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Twine', 20, 0, 'coins', 'Material', 'Material.TWINE'),
+            ShopItem('Wooden fishing pole', 5, 5, 'coins', 'Crafted', 'Item.WOODEN_FISHING_POLE'),
+            ShopItem('Basic fishing net', 20, 1, 'coins', 'Crafted', 'Item.BASIC_FISHING_NET'),
+            ShopItem('Large fishing net', 5, 9, 'coins', 'Crafted', 'Item.LARGE_FISHING_NET'),
+            ShopItem('Fishing lure', 5, 71, 'coins', 'Loot', 'Item.FISHING_LURE'),
+            ShopItem('Fishing line', 100, 3, 'coins', 'Material', 'Material.FISHING_LINE'),
+            ShopItem('Simple life vest', 3, 13, 'coins', 'Loot', 'Item.SIMPLE_LIFE_VEST'),
+            ShopItem('Rusty diving helmet', 1, 500, 'coins', 'Loot', 'Item.RUSTY_DIVING_HELMET'),
+        ]),
     ],
 )
 
 JARVOJOY = ShopInfo(
     name='Jarvojoy', building_type='Activity shop',
     location='Frusenholm', region='Jarvonia',
-    inventory=[
-        ShopItem('Clay skydisc', 5, 4, 'coins', 'Loot', 'Item.CLAY_SKYDISC'),
-        ShopItem('Golden skydisc', 1, 500, 'coins', 'Loot', 'Item.GOLDEN_SKYDISC'),
-        ShopItem('Birch skis', 10, 9, 'coins', 'Loot', 'Item.BIRCH_SKIS'),
-        ShopItem('Pine skis', 6, 25, 'coins', 'Loot', 'Item.PINE_SKIS'),
-        ShopItem('Oak skis', 3, 32, 'coins', 'Loot', 'Item.OAK_SKIS'),
-        ShopItem('Woodpucker', 1, 1500, 'coins', 'Loot', 'Item.WOODPUCKER'),
-        ShopItem('Backpack', 1, 4999, 'coins', 'Loot', 'Item.BACKPACK'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Clay skydisc', 5, 4, 'coins', 'Loot', 'Item.CLAY_SKYDISC'),
+            ShopItem('Golden skydisc', 1, 500, 'coins', 'Loot', 'Item.GOLDEN_SKYDISC'),
+            ShopItem('Birch skis', 10, 9, 'coins', 'Loot', 'Item.BIRCH_SKIS'),
+            ShopItem('Pine skis', 6, 25, 'coins', 'Loot', 'Item.PINE_SKIS'),
+            ShopItem('Oak skis', 3, 32, 'coins', 'Loot', 'Item.OAK_SKIS'),
+            ShopItem('Woodpucker', 1, 1500, 'coins', 'Loot', 'Item.WOODPUCKER'),
+            ShopItem('Backpack', 1, 4999, 'coins', 'Loot', 'Item.BACKPACK'),
+        ]),
     ],
 )
 
 NORTHSTAR_MERCANTILE = ShopInfo(
     name='Northstar mercantile', building_type='General store',
     location='Centaham', region='Jarvonia',
-    inventory=[
-        ShopItem('Bronze pickaxe', 3, 12, 'coins', 'Crafted', 'Item.BRONZE_PICKAXE'),
-        ShopItem('Bronze hatchet', 3, 24, 'coins', 'Crafted', 'Item.BRONZE_HATCHET'),
-        ShopItem('Copper hatchet', 3, 10, 'coins', 'Crafted', 'Item.COPPER_HATCHET'),
-        ShopItem('Copper pickaxe', 3, 4, 'coins', 'Crafted', 'Item.COPPER_PICKAXE'),
-        ShopItem('Birch hunting bow', 3, 51, 'coins', 'Crafted', 'Item.BIRCH_HUNTING_BOW'),
-        ShopItem('Copper arrows', 100, 4, 'coins', 'Material', 'Material.COPPER_ARROWS'),
-        ShopItem('Pine plank', 20, 2, 'coins', 'Material', 'Material.PINE_PLANK'),
-        ShopItem('Birch plank', 40, 1, 'coins', 'Material', 'Material.BIRCH_PLANK'),
-        ShopItem('Simple amulet', 1, 8, 'coins', 'Loot', 'Item.SIMPLE_AMULET'),
-        ShopItem('Simple hammer', 50, 16, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
-        ShopItem('Simple chisel', 50, 9, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
-        ShopItem('Simple saw', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
-        ShopItem('Simple pan', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
-        ShopItem('Simple gold pan', 3, 11, 'coins', 'Loot', 'Item.SIMPLE_GOLD_PAN'),
-        ShopItem('Simple wrench', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
-        ShopItem('Simple sewing needle', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
-        ShopItem('Dull machete', 3, 114, 'coins', 'Loot', 'Item.DULL_MACHETE'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Bronze pickaxe', 3, 12, 'coins', 'Crafted', 'Item.BRONZE_PICKAXE'),
+            ShopItem('Bronze hatchet', 3, 24, 'coins', 'Crafted', 'Item.BRONZE_HATCHET'),
+            ShopItem('Copper hatchet', 3, 10, 'coins', 'Crafted', 'Item.COPPER_HATCHET'),
+            ShopItem('Copper pickaxe', 3, 4, 'coins', 'Crafted', 'Item.COPPER_PICKAXE'),
+            ShopItem('Birch hunting bow', 3, 51, 'coins', 'Crafted', 'Item.BIRCH_HUNTING_BOW'),
+            ShopItem('Copper arrows', 100, 4, 'coins', 'Material', 'Material.COPPER_ARROWS'),
+            ShopItem('Pine plank', 20, 2, 'coins', 'Material', 'Material.PINE_PLANK'),
+            ShopItem('Birch plank', 40, 1, 'coins', 'Material', 'Material.BIRCH_PLANK'),
+            ShopItem('Simple amulet', 1, 8, 'coins', 'Loot', 'Item.SIMPLE_AMULET'),
+            ShopItem('Simple hammer', 50, 16, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
+            ShopItem('Simple chisel', 50, 9, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
+            ShopItem('Simple saw', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
+            ShopItem('Simple pan', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
+            ShopItem('Simple gold pan', 3, 11, 'coins', 'Loot', 'Item.SIMPLE_GOLD_PAN'),
+            ShopItem('Simple wrench', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
+            ShopItem('Simple sewing needle', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
+            ShopItem('Dull machete', 3, 114, 'coins', 'Loot', 'Item.DULL_MACHETE'),
+        ]),
     ],
 )
 
 NOT_A_SHOP = ShopInfo(
     name='Not a shop', building_type='Clothing shop',
     location='Coldington', region='Jarvonia',
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+        ]),
+    ],
 )
 
 TUNDRA_TRENDS = ShopInfo(
     name='Tundra trends', building_type='Clothing shop',
     location='Azurazera', region='Jarvonia',
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+        ]),
+    ],
 )
 
 WOODCUTTERS_CABIN = ShopInfo(
     name='Woodcutters cabin', building_type='House',
     location='Nomad Woods', region='Jarvonia',
-    inventory=[
-        ShopItem('Steel hatchet', 2, 60, 'coins', 'Crafted', 'Item.STEEL_HATCHET'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Steel hatchet', 2, 60, 'coins', 'Crafted', 'Item.STEEL_HATCHET'),
+        ]),
     ],
 )
 
@@ -381,28 +498,34 @@ WOODCUTTERS_CABIN = ShopInfo(
 BUREAU_OF_MOSS = ShopInfo(
     name='Bureau of moss', building_type='Tavern',
     location='Granfiddich', region='Grand duchy of trellin erdwise',
-    inventory=[
-        ShopItem('Beer', 20, 1, 'coins', 'Consumable', 'Consumable.BEER'),
-        ShopItem('Trout soup', 5, 250, 'coins', 'Consumable', 'Consumable.TROUT_SOUP'),
-        ShopItem('Salmon pie', 5, 250, 'coins', 'Consumable', 'Consumable.SALMON_PIE'),
-        ShopItem('Schnitzel', 2, 2500, 'coins', 'Consumable', 'Consumable.SCHNITZEL'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Beer', 20, 1, 'coins', 'Consumable', 'Consumable.BEER'),
+            ShopItem('Trout soup', 5, 250, 'coins', 'Consumable', 'Consumable.TROUT_SOUP'),
+            ShopItem('Salmon pie', 5, 250, 'coins', 'Consumable', 'Consumable.SALMON_PIE'),
+            ShopItem('Schnitzel', 2, 2500, 'coins', 'Consumable', 'Consumable.SCHNITZEL'),
+        ]),
     ],
 )
 
 MOSSY_MERCHANTS_BREEZE_MART = ShopInfo(
     name='Mossy merchants breeze mart', building_type='General store',
     location='Everhaven', region='Grand duchy of trellin erdwise',
-    inventory=[
-        ShopItem('Simple magnet', 1, 63, 'coins', 'Loot', 'Item.SIMPLE_MAGNET'),
-        ShopItem('Simple bug catching net', 1, 24, 'coins', 'Loot', 'Item.SIMPLE_BUG_CATCHING_NET'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Simple magnet', 1, 63, 'coins', 'Loot', 'Item.SIMPLE_MAGNET'),
+            ShopItem('Simple bug catching net', 1, 24, 'coins', 'Loot', 'Item.SIMPLE_BUG_CATCHING_NET'),
+        ]),
     ],
 )
 
 WITCHS_HUT = ShopInfo(
     name='Witchs hut', building_type='House',
     location='Witched Woods', region='Grand duchy of trellin erdwise',
-    inventory=[
-        ShopItem('Simple rope', 1, 5, 'coins', 'Loot', 'Item.SIMPLE_ROPE'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Simple rope', 1, 5, 'coins', 'Loot', 'Item.SIMPLE_ROPE'),
+        ]),
     ],
 )
 
@@ -412,23 +535,28 @@ WITCHS_HUT = ShopInfo(
 CASBRANTS_SUNKEN_SHIP = ShopInfo(
     name='Casbrant\'s sunken ship', building_type='Fishing store',
     location='Casbrant\'s Grave', region='Syrenthia',
-    inventory=[
-        ShopItem('Swashbuckler sword', 1, 2000, 'coins', 'Loot', 'Item.SWASHBUCKLER_SWORD'),
+    only_purchase_selling_list_items=True,
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Swashbuckler sword', 1, 2000, 'coins', 'Loot', 'Item.SWASHBUCKLER_SWORD'),
+        ]),
     ],
 )
 
 UNDERCURRENT = ShopInfo(
     name='Undercurrent', building_type='General store',
     location='Vastalume', region='Syrenthia',
-    inventory=[
-        ShopItem('Underwater map', 1, 4000, 'coins', 'Collectible', 'Collectible.UNDERWATER_MAP'),
-        ShopItem('Simple hammer', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
-        ShopItem('Simple chisel', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
-        ShopItem('Simple saw', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
-        ShopItem('Simple pan', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
-        ShopItem('Simple wrench', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
-        ShopItem('Simple sewing needle', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
-        ShopItem('Kelp drift net', 100, 3, 'coins', 'Material', 'Material.KELP_DRIFT_NET'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Underwater map', 1, 4000, 'coins', 'Collectible', 'Collectible.UNDERWATER_MAP'),
+            ShopItem('Simple hammer', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
+            ShopItem('Simple chisel', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
+            ShopItem('Simple saw', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
+            ShopItem('Simple pan', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
+            ShopItem('Simple wrench', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
+            ShopItem('Simple sewing needle', 50, 5, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
+            ShopItem('Kelp drift net', 100, 3, 'coins', 'Material', 'Material.KELP_DRIFT_NET'),
+        ]),
     ],
 )
 
@@ -438,25 +566,29 @@ UNDERCURRENT = ShopInfo(
 INNER_PEACE_EATS = ShopInfo(
     name='Inner peace eats', building_type='Tavern',
     location='Blackrane', region='Empire of wallisia',
-    inventory=[
-        ShopItem('Beer', 50, 1, 'coins', 'Consumable', 'Consumable.BEER'),
-        ShopItem('Wine', 50, 7, 'coins', 'Consumable', 'Consumable.WINE'),
-        ShopItem('Beef stew', 5, 350, 'coins', 'Consumable', 'Consumable.BEEF_STEW'),
-        ShopItem('Tasty breakfast', 5, 350, 'coins', 'Consumable', 'Consumable.TASTY_BREAKFAST'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Beer', 50, 1, 'coins', 'Consumable', 'Consumable.BEER'),
+            ShopItem('Wine', 50, 7, 'coins', 'Consumable', 'Consumable.WINE'),
+            ShopItem('Beef stew', 5, 350, 'coins', 'Consumable', 'Consumable.BEEF_STEW'),
+            ShopItem('Tasty breakfast', 5, 350, 'coins', 'Consumable', 'Consumable.TASTY_BREAKFAST'),
+        ]),
     ],
 )
 
 LOST_SOULSOURCING = ShopInfo(
     name='Lost soulsourcing', building_type='General store',
     location='Wraithwater', region='Empire of wallisia',
-    inventory=[
-        ShopItem('Charter of the drowned', 1, 3000, 'coins', 'Collectible', 'Collectible.CHARTER_OF_THE_DROWNED'),
-        ShopItem('Simple hammer', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
-        ShopItem('Simple chisel', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
-        ShopItem('Simple saw', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
-        ShopItem('Simple pan', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
-        ShopItem('Simple wrench', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
-        ShopItem('Simple sewing needle', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Charter of the drowned', 1, 3000, 'coins', 'Collectible', 'Collectible.CHARTER_OF_THE_DROWNED'),
+            ShopItem('Simple hammer', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
+            ShopItem('Simple chisel', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
+            ShopItem('Simple saw', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
+            ShopItem('Simple pan', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
+            ShopItem('Simple wrench', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
+            ShopItem('Simple sewing needle', 50, 2, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
+        ]),
     ],
 )
 
@@ -466,20 +598,22 @@ LOST_SOULSOURCING = ShopInfo(
 SOUTHERN_GEM = ShopInfo(
     name='Southern gem', building_type='General store',
     location='Myriadian Arc', region='Wrentmark',
-    inventory=[
-        ShopItem('Dried fruit', 2, 5000, 'coins', 'Consumable', 'Consumable.DRIED_FRUIT'),
-        ShopItem('Nut mix', 2, 5000, 'coins', 'Consumable', 'Consumable.NUT_MIX'),
-        ShopItem('Mahogany plank', 50, 200, 'coins', 'Material', 'Material.MAHOGANY_PLANK'),
-        ShopItem('Simple hammer', 50, 17, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
-        ShopItem('Simple chisel', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
-        ShopItem('Simple saw', 50, 12, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
-        ShopItem('Simple pan', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
-        ShopItem('Simple wrench', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
-        ShopItem('Simple sewing needle', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
-        ShopItem('Ruby', 3, 4000, 'coins', 'Material', 'Material.RUBY'),
-        ShopItem('Jade', 3, 2000, 'coins', 'Material', 'Material.JADE'),
-        ShopItem('Topaz', 3, 1500, 'coins', 'Material', 'Material.TOPAZ'),
-        ShopItem('Spice rackpack', 1, 12500, 'coins', 'Loot', 'Item.SPICE_RACKPACK'),
+    shopping_lists=[
+        ShoppingList(selling_list=False, items=[
+            ShopItem('Dried fruit', 2, 5000, 'coins', 'Consumable', 'Consumable.DRIED_FRUIT'),
+            ShopItem('Nut mix', 2, 5000, 'coins', 'Consumable', 'Consumable.NUT_MIX'),
+            ShopItem('Mahogany plank', 50, 200, 'coins', 'Material', 'Material.MAHOGANY_PLANK'),
+            ShopItem('Simple hammer', 50, 17, 'coins', 'Loot', 'Item.SIMPLE_HAMMER'),
+            ShopItem('Simple chisel', 50, 10, 'coins', 'Loot', 'Item.SIMPLE_CHISEL'),
+            ShopItem('Simple saw', 50, 12, 'coins', 'Loot', 'Item.SIMPLE_SAW'),
+            ShopItem('Simple pan', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_PAN'),
+            ShopItem('Simple wrench', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_WRENCH'),
+            ShopItem('Simple sewing needle', 50, 11, 'coins', 'Loot', 'Item.SIMPLE_SEWING_NEEDLE'),
+            ShopItem('Ruby', 3, 4000, 'coins', 'Material', 'Material.RUBY'),
+            ShopItem('Jade', 3, 2000, 'coins', 'Material', 'Material.JADE'),
+            ShopItem('Topaz', 3, 1500, 'coins', 'Material', 'Material.TOPAZ'),
+            ShopItem('Spice rackpack', 1, 12500, 'coins', 'Loot', 'Item.SPICE_RACKPACK'),
+        ]),
     ],
 )
 

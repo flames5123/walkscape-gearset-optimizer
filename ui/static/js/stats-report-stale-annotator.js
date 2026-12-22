@@ -19,6 +19,17 @@ const _CATEGORY_LABELS = {
     'chests_recipes': 'Recipe chests',
     'new_items': 'New items',
     'target_items': 'Fastest Target Items',
+    'fastest_craft': 'Steps per recipe',
+    'xp_per_recipe': 'XP per recipe',
+};
+
+// Why an XP per Recipe row is stale (server reason -> short label).
+const _XP_REASON_LABELS = {
+    'version_bump': 'optimizer updated',
+    'item_change': 'gear changed',
+    'input_change': 'inputs changed',
+    'service_change': 'new service',
+    'slot_change': 'tool slots changed',
 };
 
 const _NEW_ITEMS_KIND_LABELS = {
@@ -43,7 +54,11 @@ function _humanizeSlug(slug) {
 function _humanizeScope(s) {
     const cat = _CATEGORY_LABELS[s.category] || s.category;
     let sub = '';
-    if (s.category === 'chests' || s.category === 'chests_recipes') {
+    if (s.category === 'fastest_craft') {
+        // Chip id is "group:slug" (e.g. "tools:pickaxes", "mat:ectoplasm").
+        // Show just the category name, not the group prefix.
+        sub = _humanizeSlug(String(s.subcategory || '').split(':').pop());
+    } else if (s.category === 'chests' || s.category === 'chests_recipes') {
         sub = _humanizeSlug(s.subcategory);
     } else if (s.category === 'new_items') {
         sub = _NEW_ITEMS_KIND_LABELS[s.subcategory] || _humanizeSlug(s.subcategory);
@@ -135,8 +150,8 @@ function _annotate(data) {
     // Subcategory normalization: skill names lowercased; chest names lowercased + spaces->underscores.
     const chips = data.stale_subcategory_chips || {};
 
-    // For xp/coins: match data-skill chips
-    for (const cat of ['xp', 'coins']) {
+    // For xp/coins/xp_per_recipe: match data-skill chips
+    for (const cat of ['xp', 'coins', 'xp_per_recipe']) {
         for (const sub of (chips[cat] || [])) {
             const candidates = document.querySelectorAll(
                 `[data-skill][data-category="${cat}"]`
@@ -345,6 +360,7 @@ function _showPopover(e, badge, options, pinned = true) {
     const newlyUnlocked = [];
     const otherChanges = [];
     let versionBumped = false;
+    let serviceUnlocked = false;
 
     for (const s of scopes) {
         if (s.reason === 'item_change') {
@@ -356,6 +372,8 @@ function _showPopover(e, badge, options, pinned = true) {
             otherChanges.push(_humanizeScopeLine(s));
         } else if (s.reason === 'version_bump') {
             versionBumped = true;
+        } else if (s.reason === 'service_change') {
+            serviceUnlocked = true;
         }
     }
 
@@ -401,6 +419,43 @@ function _showPopover(e, badge, options, pinned = true) {
             html.push('</ul>');
         } else {
             html.push('<div style="margin-top:2px;opacity:0.85">This group has items that need optimizing.</div>');
+        }
+    } else if (filterCat === 'fastest_craft') {
+        // Steps-per-recipe chips: list the craft names in this chip that need
+        // optimizing, from the server's per-chip fastest_craft_detail map
+        // (keyed by chip id). Mirrors the target_items detail above.
+        const _names = ((_lastStaleData && _lastStaleData.fastest_craft_detail) || {})[filterSub] || [];
+        if (_names.length) {
+            html.push(`<div style="margin-top:2px">${_names.length} item${_names.length === 1 ? '' : 's'} to optimize:</div>`);
+            html.push('<ul style="margin:2px 0 0 16px;padding:0">');
+            for (const nm of _names.slice(0, 12)) {
+                html.push(`<li>${_escapeHtml(_humanizeSlug(nm))}</li>`);
+            }
+            if (_names.length > 12) {
+                html.push(`<li style="opacity:0.7">+${_names.length - 12} more</li>`);
+            }
+            html.push('</ul>');
+        } else {
+            html.push('<div style="margin-top:2px;opacity:0.85">This group has recipes that need optimizing.</div>');
+        }
+    } else if (filterCat === 'xp_per_recipe') {
+        // XP per Recipe skill chips: crafts never run, then changed crafts
+        // with why, from the server's per-skill xp_per_recipe_detail map.
+        const _d = ((_lastStaleData && _lastStaleData.xp_per_recipe_detail) || {})[String(filterSub || '').toLowerCase()] || {};
+        const _list = (label, names, total) => {
+            if (!names.length) return;
+            html.push(`<div style="margin-top:6px"><strong>${label}</strong> (${total})</div>`);
+            html.push('<ul style="margin:2px 0 0 16px;padding:0">');
+            for (const nm of names.slice(0, 10)) html.push(`<li>${nm}</li>`);
+            if (total > 10) html.push(`<li style="opacity:0.7">+${total - 10} more</li>`);
+            html.push('</ul>');
+        };
+        const _changed = (_d.changed || []).map(([nm, why]) =>
+            `${_escapeHtml(nm)} <span style="opacity:0.7">· ${_escapeHtml(_XP_REASON_LABELS[why] || 'changed')}</span>`);
+        _list('Changed since last run', _changed, _d.changed_count || _changed.length);
+        _list('Not run yet', (_d.new || []).map(_escapeHtml), _d.new_count || (_d.new || []).length);
+        if (!_changed.length && !(_d.new || []).length) {
+            html.push('<div style="margin-top:2px;opacity:0.85">This skill has recipes that need optimizing.</div>');
         }
     } else {
     // 2026-06-16 (jwbail): "What changed" summary — global state deltas (pet
@@ -503,7 +558,11 @@ function _showPopover(e, badge, options, pinned = true) {
         html.push('<div style="margin-top:6px;opacity:0.9">Optimizer was updated — re-run for fresh scores.</div>');
     }
 
-    if (!newlyApplicable.size && !noLongerApplicable.size && !newlyUnlocked.length && !otherChanges.length && !versionBumped) {
+    if (serviceUnlocked) {
+        html.push('<div style="margin-top:6px;opacity:0.9">A newly unlocked crafting service may give a better result — re-run to check.</div>');
+    }
+
+    if (!newlyApplicable.size && !noLongerApplicable.size && !newlyUnlocked.length && !otherChanges.length && !versionBumped && !serviceUnlocked) {
         html.push('<div style="margin-top:6px;opacity:0.7">No detail available — try re-running the optimizer.</div>');
     }
     }

@@ -137,9 +137,10 @@ class GearSlotGrid extends Component {
      * @returns {number} Number of unlocked tool slots (3-6)
      */
     static getUnlockedToolSlots(level) {
-        if (level < 20) return 3;
+        // Slots 4, 5, 6 unlock at level 30, 50, 70 (game update; was 20/50/80).
+        if (level < 30) return 3;
         if (level < 50) return 4;
-        if (level < 80) return 5;
+        if (level < 70) return 5;
         return 6;
     }
 

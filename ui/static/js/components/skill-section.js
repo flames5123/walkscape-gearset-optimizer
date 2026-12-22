@@ -82,6 +82,12 @@ class SkillSection extends CollapsibleSection {
         // Update AP input
         this.$element.find('.ap-input').val(achievementPoints);
 
+        // Update character level input + progress ring
+        const characterLevel = this.getCharacterLevel();
+        this.$element.find('.character-level-input').val(characterLevel);
+        this.$element.find('.skill-row[data-field="character_level"]')
+            .css('--progress', `${this.getCharacterProgressPercent(characterLevel)}%`);
+
         // Update currency input
         this.$element.find('.currency-input').val(coins);
 
@@ -120,6 +126,60 @@ class SkillSection extends CollapsibleSection {
         });
 
         return { current: currentTotal, max: maxTotal };
+    }
+
+    /**
+     * Current displayed character level (1-99), derived from total steps.
+     * @returns {number}
+     */
+    getCharacterLevel() {
+        const character = store.state.character || {};
+        const level = (typeof window.calculateCharacterLevel === 'function')
+            ? window.calculateCharacterLevel(character)
+            : 1;
+        return Math.max(1, Math.min(99, level));
+    }
+
+    /**
+     * Effective total steps (override if set, else imported character steps).
+     * @returns {number}
+     */
+    getCharacterSteps() {
+        const character = store.state.character || {};
+        const overrides = store.state.ui.user_overrides || {};
+        return (overrides.steps !== undefined && overrides.steps !== null)
+            ? overrides.steps
+            : (character.steps || 0);
+    }
+
+    /**
+     * Progress ring percentage for the character pill — how far total steps
+     * sit between the current level's floor and the next level's floor.
+     * @param {number} level - Current character level (1-99)
+     * @returns {number} 0-100
+     */
+    getCharacterProgressPercent(level) {
+        if (level >= 99 || typeof window.characterStepsForLevel !== 'function') return 100;
+        const steps = this.getCharacterSteps();
+        const base = window.characterStepsForLevel(level);
+        const next = window.characterStepsForLevel(level + 1);
+        if (next <= base) return 0;
+        const pct = ((steps - base) / (next - base)) * 100;
+        return Math.max(0, Math.min(100, pct));
+    }
+
+    /**
+     * Set the character's total steps — writes a persistent override and
+     * mirrors it onto the live character so the whole UI's character level
+     * updates immediately. Mirrors how skill level writes skills_xp.
+     * @param {number} steps
+     */
+    setCharacterSteps(steps) {
+        const value = Math.max(0, Math.floor(steps));
+        store.update('ui.user_overrides.steps', value);
+        if (!store.state.character) store.state.character = {};
+        store.state.character.steps = value;
+        store._notifySubscribers('character');
     }
 
     /**
@@ -188,15 +248,31 @@ class SkillSection extends CollapsibleSection {
             `;
         });
 
-        // Achievement Points row
+        // Character row — character level (sets total steps) + Achievement Points
+        const characterLevel = this.getCharacterLevel();
+        const characterProgress = this.getCharacterProgressPercent(characterLevel);
         html += `
             <div class="skill-category" data-category="special">
                 <div class="skill-category-header">
                     <div class="category-info">
-                        <span class="category-name">Achievement Points</span>
+                        <span class="category-name">Character</span>
                     </div>
                 </div>
                 <div class="skill-category-content skill-category-content-centered">
+                    <div class="skill-row special-row character-row" data-field="character_level" style="--progress: ${characterProgress}%;">
+                        <img src="/assets/icons/text/general_icons/character.svg" 
+                             class="skill-icon" 
+                             alt="Character Level"
+                             title="Character Level (sets total steps)"
+                             onerror="this.style.display='none'">
+                        <input type="number" 
+                               class="skill-level-input character-level-input" 
+                               value="${characterLevel}" 
+                               min="1" 
+                               max="99"
+                               step="1"
+                               data-field="character_level">
+                    </div>
                     <div class="skill-row special-row" data-field="achievement_points">
                         <img src="/assets/icons/text/general_icons/achievement_points.svg" 
                              class="skill-icon" 
@@ -397,6 +473,34 @@ class SkillSection extends CollapsibleSection {
             store.update('ui.user_overrides.achievement_points', value);
         });
 
+        // Handle character level changes - set total steps to the level floor
+        // (same idea as a skill level setting skills_xp to its minimum).
+        this.$element.on('change', '.character-level-input', (e) => {
+            const $input = $(e.target);
+            let value = parseInt($input.val(), 10);
+
+            // Validate (1-99)
+            if (isNaN(value) || value < 1) {
+                value = 1;
+            } else if (value > 99) {
+                value = 99;
+            }
+            $input.val(value);
+
+            const steps = (typeof window.characterStepsForLevel === 'function')
+                ? window.characterStepsForLevel(value)
+                : 0;
+            this.setCharacterSteps(steps);
+
+            // Ring resets to the start of the level
+            $input.closest('.skill-row').css('--progress', value >= 99 ? '100%' : '0%');
+        });
+
+        // Draggable progress ring on the character pill — scrub total steps
+        // within the current level, the same circular drag the skill rings
+        // once used, scoped to this one pill (never the number input).
+        this.attachCharacterDragHandler();
+
         // Handle currency changes - store as user override
         this.$element.on('change', '.currency-input', (e) => {
             const $input = $(e.target);
@@ -447,6 +551,63 @@ class SkillSection extends CollapsibleSection {
                 }
                 $input.val(value);
             }
+        });
+    }
+
+    /**
+     * Circular drag on the character pill ring to scrub total steps within the
+     * current level. Stays inside [levelFloor, nextLevelFloor), so dragging
+     * never changes the level number (use the input for that) — matching the
+     * old skill-ring drag, but scoped to this single pill.
+     */
+    attachCharacterDragHandler() {
+        this.$element.on('mousedown', '.skill-row[data-field="character_level"]', (e) => {
+            // Ignore clicks on the number input itself
+            if ($(e.target).is('input')) return;
+            if (typeof window.characterStepsForLevel !== 'function') return;
+
+            e.preventDefault();
+
+            const $row = $(e.currentTarget);
+            const level = this.getCharacterLevel();
+            if (level >= 99) return; // ring is full; nothing to scrub
+
+            const base = window.characterStepsForLevel(level);
+            const next = window.characterStepsForLevel(level + 1);
+            const range = next - base;
+            if (range <= 0) return;
+
+            let currentSteps = Math.max(base, Math.min(next - 1, this.getCharacterSteps()));
+
+            const rect = $row[0].getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            let lastAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX);
+
+            const onMove = (ev) => {
+                const angle = Math.atan2(ev.clientY - centerY, ev.clientX - centerX);
+                let delta = angle - lastAngle;
+                if (delta > Math.PI) delta -= 2 * Math.PI;
+                else if (delta < -Math.PI) delta += 2 * Math.PI;
+
+                const stepDelta = (delta / (2 * Math.PI)) * range;
+                currentSteps = Math.max(base, Math.min(next - 1, currentSteps + stepDelta));
+
+                const pct = ((currentSteps - base) / range) * 100;
+                $row.css('--progress', `${Math.max(0, Math.min(100, pct))}%`);
+                lastAngle = angle;
+            };
+
+            const onUp = () => {
+                $(document).off('mousemove', onMove);
+                $(document).off('mouseup', onUp);
+                $row.css('cursor', '');
+                this.setCharacterSteps(currentSteps);
+            };
+
+            $row.css('cursor', 'ew-resize');
+            $(document).on('mousemove', onMove);
+            $(document).on('mouseup', onUp);
         });
     }
 

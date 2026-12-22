@@ -499,6 +499,7 @@ class DropsSection extends Component {
                 drops.push({
                     item_name: drop.item_name,
                     item_ref: drop.item_ref,
+                    rarity: drop.rarity || null,  // loot drop icon outline color
                     drop_percent: augmentedDropPercent,  // Show augmented percent
                     quantity: drop.quantity,
                     avg_quantity: avgQuantity,
@@ -642,6 +643,7 @@ class DropsSection extends Component {
                 drops.push({
                     item_name: drop.item_name,
                     item_ref: drop.item_ref,
+                    rarity: drop.rarity || null,  // loot drop icon outline color
                     drop_percent: augmentedDropPercent,  // Show augmented percent
                     quantity: drop.quantity,
                     avg_quantity: avgQuantity,
@@ -776,6 +778,7 @@ class DropsSection extends Component {
                     drops.push({
                         item_name: drop.item_name,
                         item_ref: drop.item_ref || null,
+                        rarity: drop.rarity || null,  // loot drop icon outline color
                         drop_percent: augmentedDropPercent,
                         quantity: { min: qty, max: qty, is_static: true },
                         avg_quantity: qty,
@@ -1177,6 +1180,7 @@ class DropsSection extends Component {
                 drops.push({
                     item_name: eqDrop.item_name,
                     item_ref: eqDrop.item_ref,
+                    rarity: eqDrop.rarity || null,  // loot drop icon outline color
                     // Store BOOSTED drop_percent so mergeDrops's recompute
                     // (steps = stepsPerRewardRoll * 100 / (drop_percent *
                     // avgQuantity)) uses the find-bonus-aware value.
@@ -2386,6 +2390,22 @@ class DropsSection extends Component {
         // Fine border class
         const fineClass = drop.is_fine ? 'drop-card-fine' : '';
 
+        // Per-category outline filter on the drop icon (same SVG-filter
+        // system as item rarity borders). Loot (equipment) → its own rarity
+        // color; materials/consumables → normal (common); chests → chest
+        // color; collectibles → collectible color.
+        let outlineClass = '';
+        const _oref = drop.item_ref || '';
+        if (drop.source === 'chest' || _oref.startsWith('Container.')) {
+            outlineClass = ' chest-outline';
+        } else if (drop.is_collectible || _oref.startsWith('Collectible.')) {
+            outlineClass = ' collectible-outline';
+        } else if (_oref.startsWith('Item.')) {
+            outlineClass = ` rarity-${String(drop.rarity || 'common').toLowerCase()}`;
+        } else if (_oref.startsWith('Material.') || _oref.startsWith('Consumable.')) {
+            outlineClass = ' rarity-common';
+        }
+
         // Format quantity display
         let quantityText = '';
         if (drop.quantity.is_static || drop.quantity.min === drop.quantity.max) {
@@ -2516,7 +2536,7 @@ class DropsSection extends Component {
         return `
             <div class="drop-card ${fineClass}${isGated ? ' drop-card-gated' : ''}" data-drop="${dropSlug}">
                 <div class="drop-card-icon-wrapper">
-                    <img src="${iconPath}" alt="${drop.item_name}" class="drop-card-icon" loading="lazy" onerror="if(this.src.endsWith('.svg')){this.src=this.src.replace('.svg','.png')}else{this.src='/assets/icons/items/containers/treasure_chest.svg'}" />
+                    <img src="${iconPath}" alt="${drop.item_name}" class="drop-card-icon${outlineClass}" loading="lazy" onerror="if(this.src.endsWith('.svg')){this.src=this.src.replace('.svg','.png')}else{this.src='/assets/icons/items/containers/treasure_chest.svg'}" />
                     ${typeBadgeHtml}
                 </div>
                 <div class="drop-card-percent" data-pin-id="drop-percent">${dropPercentFormatted}%</div>

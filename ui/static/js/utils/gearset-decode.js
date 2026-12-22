@@ -177,7 +177,7 @@ export function renderMiniGearPreview(slots, options = {}) {
     const extraSlotNames = ['pet', 'consumable'];
 
     // Tool-slot level gating — mirrors components/tree-node-card.js. Tool
-    // slots tool3..tool5 unlock at character total skill levels 20/50/80
+    // slots tool3..tool5 unlock at character levels 30/50/70
     // respectively. Without this overlay the gear preview lies about what
     // the user can actually equip — the optimizer respects the cap but
     // the tile shows the slot as "empty/clickable".
@@ -189,9 +189,9 @@ export function renderMiniGearPreview(slots, options = {}) {
         }
     } catch (_) { /* default to 1 — everything beyond tool2 will show locked */ }
     const _toolUnlockTable = [
-        { idx: 3, level: 20 },
+        { idx: 3, level: 30 },
         { idx: 4, level: 50 },
-        { idx: 5, level: 80 },
+        { idx: 5, level: 70 },
     ];
     const isToolSlotLockedByLevel = (slotName) => {
         if (!slotName.startsWith('tool')) return null;

@@ -1306,22 +1306,17 @@ def build_new_items_jobs(run_id: str, session_uuid: str, character,
 _TI_BASE_FINE_CHANCE = 0.01
 
 
-def _ti_owned_ifc_items(character) -> list:
-    """Owned, equippable items that carry ANY of the 5 target
-    ItemFindingCategory stats (in any quality/skill/location scope).
+def _ti_owned_ifc_items(character, hidden_items=None) -> list:
+    """Owned, equippable, not-hidden items that carry ANY ItemFindingCategory.*
+    stat (in any quality/skill/location scope).
 
-    These are the candidate finding-gear pieces (e.g. the Adoring fan statue
-    TOOL for AGT, or ectoplasm-finding gear). Whether each ACTUALLY applies to a
+    These are the candidate finding-gear pieces (Adoring fan statue for AGT,
+    Crustacean ring, Zip pouch for gems, ...). Whether each ACTUALLY applies to a
     given activity is resolved per-activity via get_stats_for_skill(skill,
     location, character) — the stat can be location/skill-gated (e.g. ectoplasm
     gear only works in Ghostly locations), so a raw stat presence is not enough.
-    (2026-08-13 jwbail)
     """
-    IFC_KEYS = {
-        'ItemFindingCategory.BIRD_NEST', 'ItemFindingCategory.ECTOPLASM',
-        'ItemFindingCategory.GOLD_NUGGET', 'ItemFindingCategory.ADVENTURERS_GUILD_TOKENS',
-        'ItemFindingCategory.SEA_SHELLS',
-    }
+    hidden = hidden_items or ()
 
     def _has_ifc(stats):
         if not isinstance(stats, dict):
@@ -1330,7 +1325,7 @@ def _ti_owned_ifc_items(character) -> list:
             if isinstance(v, dict):
                 if _has_ifc(v):
                     return True
-            elif k in IFC_KEYS:
+            elif isinstance(k, str) and k.startswith('ItemFindingCategory.'):
                 return True
         return False
 
@@ -1342,6 +1337,8 @@ def _ti_owned_ifc_items(character) -> list:
     for item, qty in owned.items():
         try:
             if not qty or qty <= 0:
+                continue
+            if item in hidden:
                 continue
             if hasattr(item, 'is_unlocked') and not item.is_unlocked(character, ignore_gear_requirements=True):
                 continue
@@ -1376,7 +1373,8 @@ def build_target_items_jobs(run_id: str, session_uuid: str, character,
                             target_groups: 'Optional[List[str]]' = None,
                             target_item_slug: 'Optional[str]' = None,
                             target_item_slugs: 'Optional[List[str]]' = None,
-                            target_item_groups: 'Optional[List[str]]' = None) -> 'List[ReportJob]':
+                            target_item_groups: 'Optional[List[str]]' = None,
+                            db_path: 'Optional[str]' = None) -> 'List[ReportJob]':
     """Build jobs for the v2 keyword-based target-items grouping.
 
     Material + finding items: one job per item leaf (min steps/item across
@@ -1391,10 +1389,17 @@ def build_target_items_jobs(run_id: str, session_uuid: str, character,
         classify_drop_entry_all, get_item_keywords_for_drop,
         classify_item, _get_keywords_for_drop, _has_fine_material,
         CURRENCY_GROUPS, FINDING_GROUPS, keyword_to_slug,
+        classify_activity_drop_entry_all, ACTIVITY_DROP_GROUPS,
+        RARE_EGG_STEP_MULTIPLIER,
     )
     from util.ag_token_value import get_drop_ag_token_value, get_drop_fine_ag_token_value
     from util.shell_value import get_drop_shell_value, get_drop_fine_shell_value
     import math
+
+    # Find Best Source (single item): always build BOTH qualities so the
+    # Steps-for-you Find covers Normal + Fine in one run.
+    if target_item_slug:
+        include_fine = True
 
     jobs = []
 
@@ -1516,6 +1521,31 @@ def build_target_items_jobs(run_id: str, session_uuid: str, character,
                 if fine_shell > 0:
                     pass  # Same — handled via fine entries
 
+            # ── Activity-drop groups (gear / tools / eggs) ────────────────
+            # Isolated from the material/finding classifier. Same steps_per_item;
+            # rare eggs are a synthetic include-fine row at RARE_EGG_STEP_MULTIPLIER
+            # (1/10 chance => 10x steps). execute_job recomputes gear-aware per row.
+            if steps_per_item and not math.isinf(steps_per_item) and steps_per_item > 0:
+                for (ad_group, ad_slug, ad_name, ad_ref, ad_fine) in \
+                        classify_activity_drop_entry_all(d, include_fine=include_fine):
+                    eff = steps_per_item * (RARE_EGG_STEP_MULTIPLIER if ad_fine else 1.0)
+                    _adpk = (ad_slug, activity.name, ad_fine)
+                    if _adpk in _seen_ti:
+                        continue
+                    _seen_ti.add(_adpk)
+                    ti_pairs.append({
+                        'item_slug': ad_slug,
+                        'activity': activity,
+                        'location': loc_name,
+                        'item_name': ad_name,
+                        'item_ref': ad_ref,
+                        'group_slug': ad_group,
+                        'group_label': ACTIVITY_DROP_GROUPS.get(ad_group, ad_group),
+                        'is_fine': ad_fine,
+                        'item_keywords': get_item_keywords_for_drop(d),
+                        'eff_steps': eff,
+                    })
+
             # ── Material/finding items classification ─────────────────────
             # Only emit fine leaves when include_fine is ON
             classifications = classify_drop_entry_all(d, include_fine=include_fine)
@@ -1586,6 +1616,104 @@ def build_target_items_jobs(run_id: str, session_uuid: str, character,
                 'location': loc_name,
             })
 
+    # ── Item-finding (IF) applicability per activity ──────────────────────
+    # Owned, not-hidden finding gear (Crustacean ring, Zip pouch, ...) can find
+    # items on activities that never drop them natively. The stat is often
+    # skill/location gated, so resolve it per activity at the same (skill,
+    # location) the optimizer scores at. applic = {IFC stat key: summed %}.
+    try:
+        _ti_hidden = _build_hidden_items(session_uuid, db_path or 'sessions.db')
+    except Exception:
+        _ti_hidden = set()
+    _ifc_items = _ti_owned_ifc_items(character, _ti_hidden)
+    _ifc_applic = []  # (activity, loc_name, applic, steps_per_reward)
+    if _ifc_items:
+        from util.autogenerated.item_finding import ItemFindingCategory as _IFC
+        for activity in all_activities:
+            _inc, _unmet = _sr_gate_activity(activity, character)
+            if not _inc:
+                continue
+            if _unmet:
+                _ti_unmet_by_activity[activity.name] = dict(_unmet)
+            loc = _sr_job_location(activity)
+            if loc is None:
+                continue
+            loc_name = loc if isinstance(loc, str) else getattr(loc, 'name', str(loc))
+            _locs = getattr(activity, 'locations', None) or []
+            loc_obj = loc if (loc is not None and not isinstance(loc, str)) else (_locs[0] if _locs else None)
+            skill = (getattr(activity, 'primary_skill', '') or '').lower()
+            applic = {}
+            for it in _ifc_items:
+                try:
+                    st = it.get_stats_for_skill(skill, location=loc_obj, character=character)
+                except Exception:
+                    st = None
+                if not isinstance(st, Mapping):
+                    continue
+                for key, val in st.items():
+                    if (isinstance(key, str) and key.startswith('ItemFindingCategory.')
+                            and isinstance(val, (int, float)) and val > 0):
+                        applic[key] = applic.get(key, 0.0) + val
+            if not applic:
+                continue
+            try:
+                _m = calculate_activity_metrics(
+                    base_steps=activity.base_steps, base_xp=activity.base_xp,
+                    max_efficiency=activity.max_efficiency,
+                    total_stats={'we': 0.0, 'da': 0.0, 'dr': 0.0, 'flat': 0, 'pct': 0.0})
+                _spr = _m.get('steps_per_reward_roll', activity.base_steps)
+            except Exception:
+                _spr = activity.base_steps
+            _ifc_applic.append((activity, loc_name, applic, _spr))
+
+        # Items inside generic IF categories (Crustacean, Random gem, Fishing
+        # bait, Fibrous plant, Random piece of junk, ...) become per-(item,
+        # activity) rows in their normal keyword group. Bird nest / ectoplasm /
+        # AGT / sea shells keep their dedicated rows below.
+        _dedicated = set(_TI_IFC_STAT.values())
+        for activity, loc_name, applic, _spr in _ifc_applic:
+            for key, pct_val in applic.items():
+                if key in _dedicated:
+                    continue
+                cat = getattr(_IFC, key.split('.', 1)[1], None)
+                for d in (getattr(cat, 'drops', None) or []):
+                    try:
+                        chance = (pct_val / 100.0) * (float(d.chance_percent or 0) / 100.0)
+                        q = getattr(d, 'quantity', None)
+                        avg_qty = ((float(getattr(q, 'min_qty', 1) or 1)
+                                    + float(getattr(q, 'max_qty', 1) or 1)) / 2.0) if q else 1.0
+                    except (TypeError, ValueError):
+                        continue
+                    if chance <= 0:
+                        continue
+                    base_steps_item = _spr / (chance * avg_qty)
+                    rows = [(c, False) for c in classify_drop_entry_all(d, include_fine=include_fine)]
+                    rows += [(c, True) for c in classify_activity_drop_entry_all(d, include_fine=include_fine)]
+                    for (g_slug, i_slug, disp, i_ref, is_fine), is_ad in rows:
+                        if is_ad:
+                            eff = base_steps_item * (RARE_EGG_STEP_MULTIPLIER if is_fine else 1.0)
+                            g_label = ACTIVITY_DROP_GROUPS.get(g_slug, g_slug)
+                        else:
+                            eff = base_steps_item / _TI_BASE_FINE_CHANCE if is_fine else base_steps_item
+                            _res = classify_item(d.item_name, d.item_ref, _get_keywords_for_drop(d))
+                            g_label = _res[1] if _res else g_slug
+                        _pk = (i_slug, activity.name, is_fine)
+                        if _pk in _seen_ti:
+                            continue
+                        _seen_ti.add(_pk)
+                        ti_pairs.append({
+                            'item_slug': i_slug,
+                            'activity': activity,
+                            'location': loc_name,
+                            'item_name': disp,
+                            'item_ref': i_ref,
+                            'group_slug': g_slug,
+                            'group_label': g_label,
+                            'is_fine': is_fine,
+                            'item_keywords': get_item_keywords_for_drop(d),
+                            'eff_steps': eff,
+                        })
+
     # ── Emit material/finding jobs ────────────────────────────────────────
     # chest_name is OVERLOADED with item_slug so the write identity
     # (category, activity_name, skill_name=group, chest_name=item_slug) is
@@ -1595,7 +1723,8 @@ def build_target_items_jobs(run_id: str, session_uuid: str, character,
     for p in ti_pairs:
         group_slug = p['group_slug']
         group_kind = 'finding' if group_slug in FINDING_GROUPS else (
-            'other' if group_slug == 'other' else 'material')
+            'activity_drop' if group_slug in ACTIVITY_DROP_GROUPS else (
+                'other' if group_slug == 'other' else 'material'))
         extras = {
             'item_name': p['item_name'],
             'item_ref': p['item_ref'],
@@ -1677,41 +1806,14 @@ def build_target_items_jobs(run_id: str, session_uuid: str, character,
     # findable activity without emitting impossible-penalty rows. Native-drop /
     # sellable activities are already covered above, so skip those pairs.
     # (2026-08-13 jwbail)
-    _ifc_items = _ti_owned_ifc_items(character)
-    if _ifc_items:
+    if _ifc_applic:
         _native_find_pairs = {(p['group_slug'], p['activity'].name)
                               for p in ti_pairs if p['group_slug'] in FINDING_GROUPS}
         _native_cur_pairs = {(c['currency_slug'], c['activity'].name) for c in ti_currency}
         _gif_count = 0
-        for activity in all_activities:
-            _inc, _unmet = _sr_gate_activity(activity, character)
-            if not _inc:
-                continue
-            if _unmet:
-                _ti_unmet_by_activity[activity.name] = dict(_unmet)
-            loc = _sr_job_location(activity)
-            if loc is None:
-                continue
-            loc_name = loc if isinstance(loc, str) else getattr(loc, 'name', str(loc))
-            # Resolve stats at the SAME location the optimizer uses: the accessible
-            # Location object, else activity.locations[0] (mirrors SELECTED_LOCATION).
-            _locs = getattr(activity, 'locations', None) or []
-            loc_obj = loc if (loc is not None and not isinstance(loc, str)) else (_locs[0] if _locs else None)
-            skill = (getattr(activity, 'primary_skill', '') or '').lower()
-            # Sum each target IFC stat across the owned finding gear at this
-            # activity+location — >0 means the find applies here.
-            applic = {}
-            for it in _ifc_items:
-                try:
-                    st = it.get_stats_for_skill(skill, location=loc_obj, character=character)
-                except Exception:
-                    st = None
-                if not isinstance(st, Mapping):
-                    continue
-                for cat, key in _TI_IFC_STAT.items():
-                    val = st.get(key)
-                    if isinstance(val, (int, float)) and val > 0:
-                        applic[cat] = applic.get(cat, 0.0) + val
+        for activity, loc_name, _applic_all, _spr in _ifc_applic:
+            applic = {cat: _applic_all[key] for cat, key in _TI_IFC_STAT.items()
+                      if key in _applic_all}
             if not applic:
                 continue
             for cat in applic:
@@ -1765,9 +1867,12 @@ def build_target_items_jobs(run_id: str, session_uuid: str, character,
     # Matches on extras['item_slug'], the stable leaf identity shared by
     # material / finding / currency jobs (and the global-IF expansion rows).
     if target_item_slug:
+        # Accept the base leaf AND its fine variant ('<base>_(fine)') so the
+        # Find covers Normal + Fine, not just Normal.
+        _ti_accept = {target_item_slug, target_item_slug + '_(fine)'}
         jobs = [j for j in jobs
                 if isinstance(getattr(j, 'extras', None), dict)
-                and j.extras.get('item_slug') == target_item_slug]
+                and j.extras.get('item_slug') in _ti_accept]
 
     # ── Filter to a SET of selected target items if provided ──────────────
     # 2026-11-14 (jwbail): per-item selection from each category's details
@@ -2153,6 +2258,225 @@ def build_chest_jobs(run_id: str, session_uuid: str, character, category: str = 
             ))
 
     return jobs
+
+
+_BEST_CHEST_CACHE: Dict[Any, Dict[str, Dict[str, Any]]] = {}
+
+
+def _read_persisted_chest_results(db, session_uuid, container_name):
+    """PULL already-saved "Best Chest Farming for Activities" rows for one chest
+    (category='chests'), newest row per activity. Returns
+    {activity_name: {'steps_per_chest': float, 'gearset_export': str}} or {}.
+    Mirrors _fc_gather_reuse_map's session-scoped read for target_items."""
+    out: Dict[str, Dict[str, Any]] = {}
+    try:
+        conn = db._get_connection()
+        cur = conn.execute(
+            "SELECT activity_name, metric_value, gearset_export, metrics_json "
+            "FROM stats_report_gearsets "
+            "WHERE session_uuid = ? AND category = 'chests' "
+            "AND LOWER(chest_name) = LOWER(?) "
+            "ORDER BY created_at ASC",  # ASC => newest overwrites per activity
+            (session_uuid, str(container_name)))
+        for act_name, mv, gx, mj in cur.fetchall():
+            if not act_name or mv is None:
+                continue
+            try:
+                v = float(mv)
+            except (TypeError, ValueError):
+                continue
+            if v > 0:
+                entry = {'steps_per_chest': v, 'gearset_export': gx}
+                # Pet + consumable can't be serialized into gearset_export, so
+                # they live in metrics_json; carry them so the reuse keeps the
+                # exact pet/food the chest report solved (not a re-pick).
+                try:
+                    import json as _json
+                    _d = _json.loads(mj) if isinstance(mj, str) else (mj or {})
+                    if isinstance(_d, dict):
+                        if _d.get('optimized_pet'):
+                            entry['optimized_pet'] = _d['optimized_pet']
+                        if _d.get('optimized_consumable'):
+                            entry['optimized_consumable'] = _d['optimized_consumable']
+                except Exception:
+                    pass
+                out[act_name] = entry
+        if not db._persistent_conn:
+            conn.close()
+    except Exception:
+        return {}
+    return out
+
+
+def chest_farming_results_for_container(container_name, character,
+                                        pet_items_pool=None, consumable_items_pool=None,
+                                        hidden_items=None, cache=None,
+                                        db=None, session_uuid=None, run_id=None):
+    """Gear-optimized steps-per-chest for every activity that drops a container —
+    the SAME numbers "Best Chest Farming for Activities" shows.
+
+    Returns {activity_name: {'steps_per_chest': float, 'gearset_export': str}}.
+
+    Works EXACTLY like target-items reuse: with `db`+`session_uuid` it first
+    PULLS saved category='chests' rows for this chest (no re-solve); if none
+    exist it QUEUES the per-activity solve AND SAVES each result to
+    stats_report_gearsets so the chest shows up in the goals report's Best Chest
+    Farming section and is reused on every later run. Without db/session it just
+    solves in-memory (cached per run via `cache`)."""
+    key = (str(container_name).lower(), id(character))
+    store = cache if cache is not None else _BEST_CHEST_CACHE
+    if key in store:
+        return store[key]
+    # PULL: reuse a previously-saved result (consistent with the report).
+    if db is not None and session_uuid:
+        pulled = _read_persisted_chest_results(db, session_uuid, container_name)
+        if pulled:
+            store[key] = pulled
+            return pulled
+    # SOLVE: run the native per-activity chest optimizer.
+    out: Dict[str, Dict[str, Any]] = {}
+    solved_rows = []  # (activity_name, skill_name, metric_name, mv, gearset)
+    try:
+        jobs = build_chest_jobs("chest-farm", "chest-farm", character, category='chests')
+        for j in jobs:
+            if (j.chest_name or '').lower() != str(container_name).lower():
+                continue
+            try:
+                r = run_optimizer_for_job(
+                    j, character,
+                    pet_items_pool=pet_items_pool,
+                    consumable_items_pool=consumable_items_pool,
+                    hidden_items=hidden_items)
+            except Exception:
+                continue
+            mv = r.get('metric_value')
+            if mv and mv > 0:
+                _mj = r.get('metrics_json')
+                if isinstance(_mj, str):
+                    try:
+                        import json as _json
+                        _mj = _json.loads(_mj)
+                    except Exception:
+                        _mj = {}
+                _mj = _mj if isinstance(_mj, dict) else {}
+                _entry = {
+                    'steps_per_chest': float(mv),
+                    'gearset_export': r.get('gearset_export'),
+                }
+                if _mj.get('optimized_pet'):
+                    _entry['optimized_pet'] = _mj['optimized_pet']
+                if _mj.get('optimized_consumable'):
+                    _entry['optimized_consumable'] = _mj['optimized_consumable']
+                out[j.activity.name] = _entry
+                solved_rows.append((j.activity.name, j.skill_name,
+                                    r.get('metric_name') or f"Steps/chest ({container_name})",
+                                    float(mv), r.get('gearset_export'), _mj))
+    except Exception:
+        pass
+    # QUEUE: persist freshly-solved rows so they appear in the report and are
+    # reused next time (attach to the session's latest run for the additive read).
+    if out and db is not None and session_uuid:
+        try:
+            import uuid as _uuid
+            if not run_id:
+                _run = db.get_latest_stats_report_run(session_uuid)
+                run_id = (_run or {}).get('id') or f"chest-ondemand-{session_uuid}"
+            for act_name, skill_name, metric_name, mv, gx, mj in solved_rows:
+                try:
+                    db.create_stats_report_gearset(
+                        result_id=str(_uuid.uuid4()), run_id=run_id,
+                        session_uuid=session_uuid, category='chests',
+                        activity_name=act_name, skill_name=skill_name,
+                        chest_name=str(container_name), metric_value=mv,
+                        metric_name=metric_name, gearset_export=gx,
+                        metrics_json=(mj or None))
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    store[key] = out
+    return out
+
+
+def generate_missing_chest_rows(session_uuid: str, db_path: str,
+                                container_names, *, run_id=None,
+                                options=None) -> int:
+    """Solve + persist "Best Chest Farming for Activities" rows for chests the
+    crafting-tree / goals-report optimize needs but that have NO saved result
+    yet (e.g. the user cleared them). The chest leaf of a crafting tree can't be
+    solved in the exact worker (no DB, no chest optimizer), so when the saved
+    result is missing it must be generated HERE, in the web process — the same
+    role generate_missing_target_items_rows plays for gather leaves. Builds the
+    pet/consumable pools from `options` (the goals-report run's OWN selected
+    pet/consumable settings, which differ from the session's global ui_config)
+    when given, else from ui_config -- so the solved gearset matches the
+    standalone Best Chest Farming report (pet + food + "ignore < N owned" all
+    applied). Best-effort; returns the number of chests generated.
+    """
+    names = [str(c) for c in (container_names or []) if c]
+    if not names:
+        return 0
+    try:
+        from ui.database import DatabaseManager
+        db = DatabaseManager(db_path)
+        if not run_id:
+            _run = db.get_latest_stats_report_run(session_uuid)
+            run_id = (_run or {}).get('id')
+        character = load_character(session_uuid, db_path)
+        _sess = db.get_session(session_uuid) or {}
+        _uic = _sess.get('ui_config') or {}
+        if isinstance(_uic, str):
+            try:
+                import json as _json
+                _uic = _json.loads(_uic)
+            except Exception:
+                _uic = {}
+        # The goals report carries its OWN pet/consumable options in the run
+        # params (NOT the global ui_config the main optimizer uses). Overlay
+        # them so the chest solve matches what the report actually ran.
+        if isinstance(options, dict) and options:
+            _uic = {**_uic, **options}
+        _inc_cons = bool(_uic.get('include_consumables',
+                                  _uic.get('activity_include_consumables', False)
+                                  or _uic.get('recipe_include_consumables', False)))
+        _inc_pets = bool(_uic.get('include_pets', False))
+        _use_pet_ability = bool(_uic.get('use_pet_ability', True))
+        _inc_fine_cons = _uic.get('include_fine_consumables', True) is not False
+        _cmo_en = _uic.get('consumable_min_owned_enabled', False) is True
+        try:
+            _cmo = int(_uic.get('consumable_min_owned', 5))
+        except (TypeError, ValueError):
+            _cmo = 5
+        _cmo_op = str(_uic.get('consumable_min_owned_operator', 'lt') or 'lt').lower()
+        if _cmo_op not in ('lt', 'lte'):
+            _cmo_op = 'lt'
+        pet_items_pool = (_build_pet_items(session_uuid, db_path, _use_pet_ability)
+                          if _inc_pets else [])
+        consumable_items_pool = _collect_owned_consumables(
+            character, include_fine=_inc_fine_cons, min_owned_enabled=_cmo_en,
+            min_owned=_cmo, min_owned_op=_cmo_op) if _inc_cons else []
+        try:
+            hidden_items = _build_hidden_items(session_uuid, db_path)
+        except Exception:
+            hidden_items = set()
+        generated = 0  # total per-activity rows solved (one chest = N activities)
+        for name in names:
+            try:
+                res = chest_farming_results_for_container(
+                    name, character, pet_items_pool=pet_items_pool,
+                    consumable_items_pool=consumable_items_pool,
+                    hidden_items=hidden_items, cache={},
+                    db=db, session_uuid=session_uuid, run_id=run_id)
+                if res:
+                    generated += len(res)
+            except Exception as _ce:  # noqa: BLE001
+                print(f'[stats_report_worker] gen-chest failed {name}: {_ce!r}',
+                      file=sys.stderr)
+        return generated
+    except Exception as e:  # noqa: BLE001
+        print(f'[stats_report_worker] generate_missing_chest_rows failed {e!r}',
+              file=sys.stderr)
+        return 0
 
 
 def build_chests_recipes_jobs(run_id: str, session_uuid: str, character) -> List[ReportJob]:
@@ -2631,7 +2955,9 @@ def run_optimizer_for_job(job: ReportJob, character,
                 # metric_value = fewer steps = better -> ascending, best first);
                 # xp (xp/step) and coins (coins/1k) are HIGHER-is-better ->
                 # descending so the best location is the primary row. (2026-07-30)
-                _higher_better = _cat0 in ('xp', 'coins')
+                _higher_better = _cat0 in ('xp', 'coins') or bool(
+                    job.extras and (job.extras.get('metric_kind') == 'per_1k'
+                                    or job.extras.get('group_kind') == 'currency'))
                 _valid.sort(key=lambda t: t[1]['metric_value'], reverse=_higher_better)
                 # Group locations by (metric, gearset export) so each group is a
                 # set of TRULY equivalent locations — same result AND same gear.
@@ -6138,7 +6464,7 @@ def _build_pet_items(session_uuid: str, db_path: str, use_pet_ability: bool = Fa
     and optionally character_config['user_overrides']['items'] (manual flags
     set in column 1). Return PetLevelInfo instances."""
     from ui.database import DatabaseManager
-    from util.autogenerated.pets import PETS_BY_NAME
+    from util.pet_lookup import resolve_pet_levels
 
     db = DatabaseManager(db_path)
     session = db.get_session(session_uuid)
@@ -6194,7 +6520,7 @@ def _build_pet_items(session_uuid: str, db_path: str, use_pet_ability: bool = Fa
             level = _ov
         if level <= 0:
             continue
-        pet_levels = PETS_BY_NAME.get(species)
+        pet_levels = resolve_pet_levels(species)
         if not pet_levels:
             continue
         pet_info = pet_levels.get_level(level)
@@ -6213,7 +6539,7 @@ def _build_pet_items(session_uuid: str, db_path: str, use_pet_ability: bool = Fa
         species = str(override_id).capitalize()
         if species.lower() in owned_species:
             continue  # already handled above as an owned pet (with override)
-        pet_levels = PETS_BY_NAME.get(species)
+        pet_levels = resolve_pet_levels(species)
         if not pet_levels:
             continue
         if (species, level) in seen:
@@ -6421,7 +6747,8 @@ def run_fastest_craft_category(session_uuid: str, db_path: str,
                                selected_categories: Optional[List[str]],
                                run_id: Optional[str] = None,
                                base_completed: int = 0,
-                               base_total: int = 0) -> int:
+                               base_total: int = 0,
+                               only_refs: Optional[set] = None) -> int:
     """Run the Fastest Craft compute for the goals-report `fastest_craft`
     category over the selected prefixed chip ids, persisting into
     fastest_craft_results. Never raises — a failure
@@ -6463,7 +6790,15 @@ def run_fastest_craft_category(session_uuid: str, db_path: str,
         # Pre-set the denominator so the bar leaves 0/0 immediately, even before
         # the first (slow) item finishes.
         try:
-            fc_total = len(enumerate_craftable_items(selected)) * len(VARIANTS) * len(QUALITIES)
+            _enum = enumerate_craftable_items(selected)
+            # only_refs (job-board "Find & rerun steps for you"): scope the FC
+            # solve to the board's own goal items, not every craftable. Without
+            # it the bulk button enumerated all ~261 craftables and re-solved
+            # every stale one — including items the user had cleared from goals
+            # (the Tarsilium sword). Count just the in-scope items for the bar.
+            if only_refs is not None:
+                _enum = [it for it in _enum if it.get('output_ref') in only_refs]
+            fc_total = len(_enum) * len(VARIANTS) * len(QUALITIES)
         except Exception:
             fc_total = 0
         _set_counts(base_completed, base_total + fc_total)
@@ -6478,7 +6813,7 @@ def run_fastest_craft_category(session_uuid: str, db_path: str,
 
         res = run_fastest_craft(session_uuid, selected, session_data, ui_config,
                                 db=db, owned_counts=None, progress=_progress,
-                                expand_intermediates=True,
+                                expand_intermediates=True, only_refs=only_refs,
                                 fast=bool(globals().get('_FAST_MODE', False)),
                                 log=lambda *a, **k: print(*a, flush=True))
         count = int(res.get('count', 0) or 0)
@@ -6498,6 +6833,89 @@ def run_fastest_craft_category(session_uuid: str, db_path: str,
         return count
     except Exception as e:  # noqa: BLE001 — isolated from the rest of the run
         print(f'[stats_report_worker] fastest_craft failed (non-fatal): {e!r}', file=sys.stderr)
+        traceback.print_exc(file=sys.stderr)
+        return 0
+
+
+def run_xp_per_recipe_category(session_uuid: str, db_path: str,
+                               skills: Optional[List[str]],
+                               run_id: Optional[str] = None,
+                               ui_overrides: Optional[dict] = None) -> int:
+    """XP per Recipe phase of a server-side goals-report run. Runs after Steps
+    per Recipe (its trees build on the stored FC rows). Extends the run's
+    total_jobs by the units to solve and advances completed_jobs per unit, so
+    the main progress bar covers it. Never raises. Returns rows written."""
+    try:
+        from ui.database import DatabaseManager
+        from ui import xp_per_recipe as xpr
+        db = DatabaseManager(db_path)
+        session = db.get_session(session_uuid) or {}
+        session_data = session.get('character_config') or {}
+        ui_config = session.get('ui_config') or {}
+        if isinstance(ui_config, str):
+            try:
+                ui_config = json.loads(ui_config)
+            except Exception:
+                ui_config = {}
+        ui_config = {**ui_config, **(ui_overrides or {})}
+        sel = {str(s).split(':')[-1].lower() for s in (skills or [])} or None
+        try:
+            from util.stats_report.state_snapshot import from_char_config
+            curr = from_char_config(session_data, ui_config)
+            stale = xpr.xp_stale_items(db, session_uuid, curr, char_config=session_data)
+        except Exception:
+            stale = set()
+        units = xpr.plan_xp_units(db, session_uuid, sel, stale_refs=stale)
+        base_done = base_total = 0
+        if run_id:
+            try:
+                row = db._get_connection().execute(
+                    "SELECT completed_jobs, total_jobs FROM stats_report_runs WHERE id = ?",
+                    (run_id,)).fetchone()
+                if row:
+                    base_done, base_total = int(row[0] or 0), int(row[1] or 0)
+            except Exception:
+                pass
+
+        def _set_counts(done):
+            if not run_id:
+                return
+            try:
+                conn = db._get_connection()
+                conn.execute(
+                    "UPDATE stats_report_runs SET total_jobs = ?, completed_jobs = ? "
+                    "WHERE id = ?", (base_total + len(units), base_done + done, run_id))
+                conn.commit()
+            except Exception as _e:  # noqa: BLE001 — progress is best-effort
+                print(f'[stats_report_worker] xp progress update failed: {_e}', flush=True)
+
+        _set_counts(0)
+        # Fastest Target Items rows for every gather these trees use, so the
+        # XP trees pin their leaves to the report's numbers.
+        if units:
+            xpr.ensure_gather_rows(session_uuid, db_path, {u['ref'] for u in units},
+                                   run_id=run_id, log=lambda *a, **k: print(*a, flush=True))
+        gather_reuse = xpr.gather_reuse_from_db(db, session_uuid) or None
+        ctxs: dict = {}
+        written = 0
+        for i, u in enumerate(units):
+            try:
+                det, keys = xpr.solve_xp_unit(
+                    u['ref'], u['variant'], session_data, ui_config, db=db,
+                    session_uuid=session_uuid, ctxs=ctxs, gather_reuse=gather_reuse)
+                if xpr.persist_xp_unit(db, session_uuid, u.get('recipe_name'), u['ref'],
+                                       u['variant'], det, keys, session_data, ui_config):
+                    written += 1
+            except Exception as e:  # noqa: BLE001 — one unit never fails the run
+                print(f'[stats_report_worker] xp_per_recipe {u["ref"]} {u["variant"]} failed: {e!r}',
+                      file=sys.stderr)
+            _set_counts(i + 1)
+        if ctxs:
+            xpr.save_shapes(db, session_uuid, ctxs)
+        print(f'[stats_report_worker] xp_per_recipe complete: {written}/{len(units)} rows', flush=True)
+        return written
+    except Exception as e:  # noqa: BLE001 — isolated from the rest of the run
+        print(f'[stats_report_worker] xp_per_recipe failed (non-fatal): {e!r}', file=sys.stderr)
         traceback.print_exc(file=sys.stderr)
         return 0
 
@@ -6709,7 +7127,7 @@ def generate_missing_target_items_rows(session_uuid: str, db_path: str,
         needed_groups = sorted({g for (g, _i) in missing})
         ti_jobs = build_target_items_jobs(
             run_id, session_uuid, character,
-            include_fine=include_fine, target_groups=needed_groups)
+            include_fine=include_fine, target_groups=needed_groups, db_path=db_path)
 
         written = 0
         for job in ti_jobs:
@@ -6814,6 +7232,7 @@ def run_worker(session_uuid: str, run_id: str, db_path: str,
                consumable_use_hidden: bool = False,
                include_unavailable: Optional[dict] = None,
                fastest_craft_categories: Optional[List[str]] = None,
+               fastest_craft_refs: Optional[List[str]] = None,
                target_item_slug: Optional[str] = None,
                target_item_slugs: Optional[List[str]] = None,
                target_item_groups: Optional[List[str]] = None):
@@ -6844,6 +7263,26 @@ def run_worker(session_uuid: str, run_id: str, db_path: str,
     _RECIPE_FRONTIER_CACHE.clear()  # run-scoped: never reuse frontiers across runs
     from ui.database import DatabaseManager
     run_fc = 'fastest_craft' in categories and fastest_craft_categories is not None
+    run_xp = 'xp_per_recipe' in categories and mode != 'merge'
+    _xp_skills = (skills_by_category or {}).get('xp_per_recipe')
+    _xp_ui = {
+        'optimize_pets': bool(include_pets),
+        'optimize_consumables': bool(include_consumables),
+        'use_pet_ability': bool(use_pet_ability),
+        'include_fine_consumables': bool(include_fine_consumables),
+        'consumable_min_owned_enabled': bool(consumable_min_owned_enabled),
+        'consumable_min_owned': consumable_min_owned,
+        'consumable_min_owned_operator': consumable_min_owned_operator,
+        'consumable_use_hidden': bool(consumable_use_hidden),
+    }
+
+    def _run_xp_phase():
+        if run_xp and _xp_skills:
+            run_xp_per_recipe_category(session_uuid, db_path, _xp_skills,
+                                       run_id=run_id, ui_overrides=_xp_ui)
+    # Job-board "Find & rerun steps for you" scopes the FC solve to the board's
+    # own goal craft refs (None = every craftable, unchanged).
+    _fc_only_refs = set(fastest_craft_refs) if fastest_craft_refs else None
 
     print(f'[stats_report_worker] Starting run {run_id} for session {session_uuid}')
     print(f'[stats_report_worker] Categories: {categories}, Skills: {skills}, Mode: {mode}')
@@ -7039,7 +7478,8 @@ def run_worker(session_uuid: str, run_id: str, db_path: str,
                                          target_groups=target_categories,
                                          target_item_slug=target_item_slug,
                                          target_item_slugs=target_item_slugs,
-                                         target_item_groups=target_item_groups)
+                                         target_item_groups=target_item_groups,
+                                         db_path=db_path)
         # target_groups filter is now applied inside build_target_items_jobs
         all_jobs.extend(ti_jobs)
         print(f'[stats_report_worker] Built {len(ti_jobs)} target_items jobs')
@@ -7081,17 +7521,21 @@ def run_worker(session_uuid: str, run_id: str, db_path: str,
         print(f'[stats_report_worker] {msg}')
         if run_fc:
             run_fastest_craft_category(session_uuid, db_path, fastest_craft_categories,
-                                       run_id=run_id, base_completed=0, base_total=0)
+                                       run_id=run_id, base_completed=0, base_total=0,
+                                       only_refs=_fc_only_refs)
         db = DatabaseManager(db_path)
         # Update total_jobs to actual count so UI shows 0/0 correctly — but only
         # when fastest_craft did NOT run (it owns the denominator when present).
         if not run_fc:
             try:
                 conn = db._get_connection()
-                conn.execute("UPDATE stats_report_runs SET total_jobs = 0 WHERE id = ?", (run_id,))
+                conn.execute("UPDATE stats_report_runs SET total_jobs = 0, completed_jobs = 0 "
+                             "WHERE id = ?", (run_id,))
                 conn.commit()
             except Exception:
                 pass
+        # XP per Recipe extends the same run's counts after Steps per Recipe.
+        _run_xp_phase()
         fingerprint = db.compute_inventory_fingerprint(session_uuid)
         db.complete_stats_report_run(run_id, fingerprint)
         return
@@ -7146,7 +7590,17 @@ def run_worker(session_uuid: str, run_id: str, db_path: str,
     if run_fc:
         run_fastest_craft_category(session_uuid, db_path, fastest_craft_categories,
                                    run_id=run_id, base_completed=len(all_jobs),
-                                   base_total=len(all_jobs))
+                                   base_total=len(all_jobs), only_refs=_fc_only_refs)
+    elif run_xp:
+        # Pin completed to the regular job count so XP extends from there.
+        try:
+            _c = DatabaseManager(db_path)._get_connection()
+            _c.execute("UPDATE stats_report_runs SET total_jobs = ?, completed_jobs = ? "
+                       "WHERE id = ?", (len(all_jobs), len(all_jobs), run_id))
+            _c.commit()
+        except Exception:
+            pass
+    _run_xp_phase()
 
     # Complete the run
     db = DatabaseManager(db_path)
@@ -7292,6 +7746,9 @@ def main():
                         help='JSON array of prefixed Fastest Craft chip ids (e.g. '
                              '["tools:pickaxes", "mat:bar"]) for the fastest_craft category. '
                              '"[]" = every craftable output.')
+    parser.add_argument('--fastest-craft-refs', default='null',
+                        help='JSON array of explicit FC output refs to scope the solve to '
+                             '(job-board "Find & rerun steps for you"). null = every craftable.')
     parser.add_argument('--resume', default='false',
                         help='When true, this is a respawned worker after container restart. '
                              'Flips the run row status from interrupted/running back to running '
@@ -7414,8 +7871,12 @@ def main():
             fastest_craft_categories = json.loads(args.fastest_craft_categories)
             if not isinstance(fastest_craft_categories, list):
                 fastest_craft_categories = None
+            fastest_craft_refs = json.loads(args.fastest_craft_refs)
+            if not isinstance(fastest_craft_refs, list) or not fastest_craft_refs:
+                fastest_craft_refs = None
         except Exception:
             fastest_craft_categories = None
+            fastest_craft_refs = None
     except json.JSONDecodeError as e:
         print(f'[stats_report_worker] Failed to parse JSON args: {e}', file=sys.stderr)
         sys.exit(1)
@@ -7518,6 +7979,7 @@ def main():
             consumable_use_hidden=consumable_use_hidden,
             include_unavailable=include_unavailable,
             fastest_craft_categories=fastest_craft_categories,
+            fastest_craft_refs=fastest_craft_refs,
             target_item_slug=target_item_slug,
             target_item_slugs=target_item_slugs,
             target_item_groups=target_item_groups,
@@ -7596,6 +8058,10 @@ def _write_stats_report_result_row(db, job, character, result):
         with _STALE_MEMO_LOCK:
             _STALE_SNAPSHOT_CACHE[job.session_uuid] = snapshot
 
+    # Intern this run's optimize-time character_level once; every row written
+    # below carries the resulting small id for the tool-slot staleness check.
+    _esid = db.get_or_create_extra_scopes_id(getattr(snapshot, 'character_level', None))
+
     cat = job.category
     src = job.activity.name if job.activity else (getattr(job, 'recipe_name', None) or '')
     if not src:
@@ -7669,6 +8135,7 @@ def _write_stats_report_result_row(db, job, character, result):
                 metric_inputs_hash=mh,
                 optimization_version=OPTIMIZATION_VERSIONS.get(cat, 1),
                 extras_json=extras,
+                extra_scopes_id=_esid,
             )
         return
 
@@ -7699,6 +8166,11 @@ def _write_stats_report_result_row(db, job, character, result):
             _extras_obj = {}
         if not isinstance(_extras_obj, dict):
             _extras_obj = {}
+        # The badge reads the activity from here, so it must be this job's.
+        for _k in ("activity_name", "location"):
+            _v = (job.extras or {}).get(_k) if getattr(job, "extras", None) else None
+            if _v:
+                _extras_obj[_k] = _v
         _extras_obj["_stale_scope"] = _ti_scope
         extras_str = _json.dumps(_extras_obj)
         db.create_stats_report_result(
@@ -7716,6 +8188,7 @@ def _write_stats_report_result_row(db, job, character, result):
             metric_inputs_hash=_ti_mh,
             optimization_version=OPTIMIZATION_VERSIONS.get('target_items', 1),
             extras_json=extras_str,
+            extra_scopes_id=_esid,
         )
         return
 
@@ -7724,6 +8197,23 @@ def _write_stats_report_result_row(db, job, character, result):
     metric_inputs_hash = compute_metric_inputs_hash(
         snapshot, cat, sub, src, loc, svc, db=conn
     )
+
+    # chests_recipes: snapshot the reachable-service set for this recipe so a
+    # later service unlock (reputation / level / gear-keyword) flags the row
+    # stale. Location gate left off (unlocked=None), matched on the read side.
+    _svc_bm = None
+    if cat == 'chests_recipes':
+        try:
+            from util.autogenerated.recipes import RECIPES_BY_NAME
+            from util.stats_report.service_bitmap import reachable_scope_bitmap
+            _r = RECIPES_BY_NAME.get(src)
+            _rsvc = getattr(_r, 'service', None) if _r else None
+            # Real accessibility (same resolver the stored location uses), so a
+            # region unlock is tracked -- matched on the read side.
+            _ur, _ll, _ = _recipe_loc_ctx(job.session_uuid, db, snapshot)
+            _svc_bm = reachable_scope_bitmap(snapshot, conn, _rsvc, _ur, _ll)
+        except Exception:
+            _svc_bm = None
 
     db.create_stats_report_result(
         session_uuid=job.session_uuid,
@@ -7739,6 +8229,8 @@ def _write_stats_report_result_row(db, job, character, result):
         dominance_bitmap=bitmap,
         metric_inputs_hash=metric_inputs_hash,
         optimization_version=OPTIMIZATION_VERSIONS.get(cat, 1),
+        extra_scopes_id=_esid,
+        service_bitmap=_svc_bm,
     )
 
 
@@ -8148,6 +8640,47 @@ def _target_items_stale_signals(job, snapshot, conn):
     return (bitmap or b""), (mh or ""), _scope
 
 
+_TI_IF_ITEM_SLUGS = None
+
+
+def _ti_if_item_slugs():
+    """Base item slugs found by a generic ItemFindingCategory (not the
+    dedicated bird nest / ectoplasm / AGT / sea shell / coin rows)."""
+    global _TI_IF_ITEM_SLUGS
+    if _TI_IF_ITEM_SLUGS is None:
+        out = set()
+        try:
+            from util.autogenerated.item_finding import ItemFindingCategory, CategoryInstance
+            from util.stats_report.normalize import normalize_item_id
+            skip = {'BIRD_NEST', 'ECTOPLASM', 'ADVENTURERS_GUILD_TOKENS', 'SEA_SHELLS', 'GOLD_PIECES'}
+            for attr in dir(ItemFindingCategory):
+                cat = getattr(ItemFindingCategory, attr, None)
+                if attr in skip or not isinstance(cat, CategoryInstance):
+                    continue
+                for d in cat.drops:
+                    if d.item_name:
+                        out.add(normalize_item_id(d.item_name))
+        except Exception:
+            pass
+        _TI_IF_ITEM_SLUGS = frozenset(out)
+    return _TI_IF_ITEM_SLUGS
+
+
+def _ti_required_version(item_slug, current_version):
+    """Version a stored target_items row needs to be fresh. Partial bumps
+    (TARGET_ITEMS_PARTIAL_BUMPS) skip rows outside their scope."""
+    from util.stats_report.optimization_versions import TARGET_ITEMS_PARTIAL_BUMPS
+    slug = item_slug or ''
+    if slug.endswith('_(fine)'):
+        slug = slug[:-len('_(fine)')]
+    v = current_version
+    while v in TARGET_ITEMS_PARTIAL_BUMPS:
+        if TARGET_ITEMS_PARTIAL_BUMPS[v] == 'if_items' and slug in _ti_if_item_slugs():
+            break
+        v -= 1
+    return v
+
+
 def _target_items_filter_core(ti_jobs, stored, current_version, signal_fn):
     """Pure stale-decision core for target_items (no DB / snapshot).
 
@@ -8180,10 +8713,18 @@ def _target_items_filter_core(ti_jobs, stored, current_version, signal_fn):
             kept.append(job)
             reasons["new"] += 1
             continue
-        bm_s, mh_s, ver_s = rec
-        if (ver_s or 0) < current_version:
+        bm_s, mh_s, ver_s = rec[:3]
+        _slug = (getattr(job, 'extras', None) or {}).get('item_slug') or key[2]
+        if (ver_s or 0) < _ti_required_version(_slug, current_version):
             kept.append(job)
             reasons["version"] += 1
+            continue
+        # A row saved with another activity's result is wrong: re-run it.
+        _act_s = rec[3] if len(rec) > 3 else None
+        _act_j = (getattr(job, 'extras', None) or {}).get('activity_name')
+        if _act_s and _act_j and _act_s != _act_j:
+            kept.append(job)
+            reasons["changed"] += 1
             continue
         try:
             bm_c, mh_c = signal_fn(job)
@@ -8247,13 +8788,20 @@ def _filter_target_items_jobs_to_stale(ti_jobs, session_uuid, db_path):
         cursor = conn.cursor()
         cursor.execute(
             "SELECT subcategory, source_name, location, service, "
-            "dominance_bitmap, metric_inputs_hash, optimization_version "
+            "dominance_bitmap, metric_inputs_hash, optimization_version, extras_json "
             "FROM stats_report_results "
             "WHERE session_uuid = ? AND category = 'target_items'",
             (session_uuid,),
         )
-        for sub, src, loc, svc, bm, mh, ver in cursor.fetchall():
-            stored[("target_items", sub, src, loc, svc)] = (bm, mh, ver)
+        import json as _json
+        for sub, src, loc, svc, bm, mh, ver, exj in cursor.fetchall():
+            _act = None
+            try:
+                _ex = _json.loads(exj) if isinstance(exj, str) else (exj or {})
+                _act = _ex.get("activity_name") if isinstance(_ex, dict) else None
+            except Exception:
+                _act = None
+            stored[("target_items", sub, src, loc, svc)] = (bm, mh, ver, _act)
     except Exception as e:
         print(f"[stats_report_worker] target_items stale: stored-row query failed: "
               f"{e} -- running all target_items jobs", flush=True)
@@ -8370,7 +8918,7 @@ def compute_target_items_stale_groups(snapshot, conn, session_uuid):
 
     for (group, item_slug, act_slug, bm_s, mh_s, ver_s, extras_json) in rows:
         try:
-            if (ver_s or 0) < current_version:
+            if (ver_s or 0) < _ti_required_version(item_slug, current_version):
                 stale_groups.add(group)
                 stale_scopes.append((group, item_slug, act_slug))
                 continue
@@ -8505,7 +9053,7 @@ def ensure_target_items_applicability_rows(session_uuid, db_path, include_fine=F
 
     try:
         jobs = build_target_items_jobs('applicability', session_uuid, character,
-                                       include_fine=include_fine)
+                                       include_fine=include_fine, db_path=db_path)
     except Exception as e:
         print(f"[stats_report_worker] applicability: build_target_items_jobs failed: {e}", flush=True)
         return 0

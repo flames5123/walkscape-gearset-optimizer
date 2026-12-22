@@ -251,3 +251,40 @@ def test_badge_legacy_row_without_scope_is_hash_only(monkeypatch):
     groups, scopes = compute_target_items_stale_groups(object(), c, "s3")
     assert groups == set()
     assert scopes == []
+
+
+def test_row_saved_with_other_activity_reruns():
+    """A row whose saved activity is not the job's activity re-runs."""
+    job = _job()
+    key = _target_items_scope_key(job)
+    stored = {key: (b"SAME", "H", CUR_V, "Some other activity")}
+    kept, _built, reasons = _target_items_filter_core(
+        [job], stored, CUR_V, lambda j: (b"SAME", "H")
+    )
+    assert kept == [job] and reasons["changed"] == 1
+    stored = {key: (b"SAME", "H", CUR_V, "Mining iron")}
+    kept, _built, _r = _target_items_filter_core([job], stored, CUR_V, lambda j: (b"SAME", "H"))
+    assert kept == []
+
+
+def test_local_scope_matches_item_and_activity():
+    from ui.app import _find_local_job
+    a = types.SimpleNamespace(category="target_items", extras={"item_slug": "raw_crab"},
+                              activity=types.SimpleNamespace(name="Crab tracking"))
+    b = types.SimpleNamespace(category="target_items", extras={"item_slug": "raw_crab"},
+                              activity=types.SimpleNamespace(name="Sea fishing (Net)"))
+    scope = {"category": "target_items", "item_slug": "raw_crab", "activity_name": "Sea fishing (Net)"}
+    assert _find_local_job([a, b], scope) is b
+
+
+def test_partial_bump_reruns_only_if_items():
+    """v5 is a partial bump: a v4 crab row re-runs, a v4 iron ore row stays."""
+    crab = _job("crustacean", "raw_crab", "Sea fishing")
+    ore = _job()
+    stored = {_target_items_scope_key(crab): (b"SAME", "H", 4),
+              _target_items_scope_key(ore): (b"SAME", "H", 4)}
+    kept, _built, reasons = _target_items_filter_core(
+        [crab, ore], stored, 5, lambda j: (b"SAME", "H")
+    )
+    assert kept == [crab]
+    assert reasons["version"] == 1 and reasons["fresh"] == 1

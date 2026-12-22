@@ -131,7 +131,7 @@ class OwnedItemsSection extends CollapsibleSection {
                 <div class="owned-items-search-container">
                     <input type="text" 
                            class="owned-items-search" 
-                           placeholder="Search by name or keyword..." 
+                           placeholder="Search name, keyword, or stat..." 
                            value="${this.searchText || ''}">
                 </div>
                 <div class="owned-items-categories">
@@ -1521,32 +1521,84 @@ class OwnedItemsSection extends CollapsibleSection {
     }
 
     /**
-     * Build a map of item ID -> lowercase name for fast search filtering
+     * Build a map of item ID -> lowercase search text: name, keywords, and
+     * the stat lines the row shows (including gates like "While Fishing").
      */
     _buildItemNameMap() {
         const map = {};
-        const allItems = this.getAllItems();
-        for (const item of allItems) {
-            // Include both name and keywords for search
-            const keywords = (item.keywords || []).join(' ').toLowerCase();
-            map[item.id] = `${(item.name || '').toLowerCase()} ${keywords}`;
-        }
+        for (const item of this.getAllItems()) map[item.id] = this._itemSearchText(item);
         const chests = (this.catalog && this.catalog.categories && this.catalog.categories.chests) || {};
         for (const chest of Object.values(chests)) {
-            if (chest.contents) {
-                for (const item of chest.contents) {
-                    const keywords = (item.keywords || []).join(' ').toLowerCase();
-                    map[item.id] = `${(item.name || '').toLowerCase()} ${keywords}`;
-                }
-            }
+            for (const item of (chest.contents || [])) map[item.id] = this._itemSearchText(item);
         }
-        // Include generic items in search (searchable by name and keywords)
-        const genericItems = store.state.genericItems || [];
-        for (const item of genericItems) {
-            const keywords = (item.keywords || []).join(' ').toLowerCase();
-            map[`generic::item::${item.id}`] = `${(item.name || '').toLowerCase()} ${keywords}`;
+        for (const gi of (store.state.genericItems || [])) {
+            map[`generic::item::${gi.id}`] = this._itemSearchText(this._genericItemToCatalogItem(gi));
         }
         return map;
+    }
+
+    /**
+     * Search text for one item. Reuses ItemRow's stat renderers (they only
+     * read props.item) so search matches exactly what the row displays.
+     */
+    _itemSearchText(item) {
+        const parts = [item.name || '', (item.keywords || []).join(' ')];
+        const lines = [];
+        try {
+            const row = Object.create(ItemRow.prototype);
+            row.props = { item };
+            const html = [row.renderStats(), row.renderItemAbilities()];
+            // Every quality, not just the selected one.
+            for (const qStats of Object.values(item.stats_by_quality || {})) {
+                html.push(row.renderStatsForVersion(qStats || {}, false));
+            }
+            // Pets: every level's stats, gates and abilities.
+            for (const lvl of Object.values(item.levels || {})) {
+                if (lvl.stats) html.push(row.renderStatsForVersion(lvl.stats, false));
+                if (lvl.gated_stats) html.push(row.renderGatedStats(lvl.gated_stats, false).join(''));
+                for (const ab of (lvl.abilities || [])) {
+                    html.push(ab.name || '', ab.effect || '');
+                    if (ab.ability_stats) html.push(row.renderStatsFromObject(ab.ability_stats, false, ''));
+                }
+            }
+            // <template> parses without loading the row's icons.
+            const tpl = document.createElement('template');
+            tpl.innerHTML = html.join(' ');
+            const norm = (t) => (t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+            for (const rowEl of tpl.content.querySelectorAll('.stat-row')) {
+                lines.push(norm(rowEl.textContent));
+            }
+            parts.push(tpl.content.textContent);
+        } catch (e) {
+            // Stat text is a bonus; name/keyword search still works.
+        }
+        const all = parts.join(' ').toLowerCase().replace(/\s+/g, ' ');
+        return { all, lines };
+    }
+
+    /**
+     * Does one item match the query? Every word must match (AND).
+     * "while <skill>" is matched per stat line, so "while fishing work
+     * efficiency" only hits WE lines that apply while fishing: While Fishing,
+     * While doing Gathering skills, location-only gates, and Global.
+     */
+    _matchesSearch(entry, query) {
+        if (!entry) return false;
+        const m = query.match(/\bwhile\s+(\w+)/);
+        const skill = m && OwnedItemsSection.SKILL_GROUPS[m[1]] !== undefined ? m[1] : null;
+        if (!skill) {
+            const tokens = query.split(/\s+/).filter(Boolean);
+            return tokens.every(t => entry.all.includes(t));
+        }
+        const rest = query.replace(m[0], ' ').split(/\s+/).filter(Boolean);
+        const groups = OwnedItemsSection.SKILL_GROUPS[skill];
+        const applies = (line) => {
+            if (line.endsWith(' global') || line.includes(' global ')) return true;
+            if (line.includes('while in ')) return true;
+            if (line.includes(`while ${skill}`)) return true;
+            return groups.some(g => line.includes(`while doing ${g} `));
+        };
+        return entry.lines.some(line => applies(line) && rest.every(t => line.includes(t)));
     }
 
     /**
@@ -1581,8 +1633,7 @@ class OwnedItemsSection extends CollapsibleSection {
         $container.find('.item-row-container').each((_, el) => {
             const $el = $(el);
             const itemId = $el.data('item-id');
-            const name = this.itemNameMap[itemId] || '';
-            const matches = name.includes(query);
+            const matches = this._matchesSearch(this.itemNameMap[itemId], query);
             $el.toggleClass('search-match', matches);
             $el.toggleClass('search-no-match', !matches);
         });
@@ -1643,5 +1694,15 @@ class OwnedItemsSection extends CollapsibleSection {
         super.destroy();
     }
 }
+
+// Skill (or group) -> skill groups whose "While doing X skills" stats apply to it.
+OwnedItemsSection.SKILL_GROUPS = {
+    fishing: ['gathering'], foraging: ['gathering'], hunting: ['gathering'],
+    mining: ['gathering'], woodcutting: ['gathering'],
+    carpentry: ['artisan'], cooking: ['artisan'], crafting: ['artisan'],
+    smithing: ['artisan', 'smelting'], tailoring: ['artisan'], trinketry: ['artisan'],
+    agility: ['utility'], traveling: ['utility'],
+    gathering: ['gathering'], artisan: ['artisan'], utility: ['utility'], smelting: ['smelting'],
+};
 
 export default OwnedItemsSection;
