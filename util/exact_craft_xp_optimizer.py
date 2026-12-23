@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from util.exact_gearset_optimizer import _STEPS_BODY, ExactGearsetOptimizer, inline_objective
 from util.exact_craft_steps_optimizer import RecipeAdapter
+from util.gearset_utils import _calculate_set_piece_counts_from_items
 
 _NODE_BUDGET = 400_000
 # Search-model score of the last returned gearset (single-threaded use).
@@ -383,8 +384,9 @@ def _gather_xp_class(rate_cls):
                         steps0=self._steps0, X0=X0, S0=S0, kappa=kappa, WE_level=WE_level,
                         step_floor=self.STEP_FLOOR, inf=float("inf"), s0v=s0v)
 
-        def _combine_best(self, *a, **k):
-            r, load, s = super()._combine_best(*a, **k)
+        def _combine_best(self, F1, F2, reqs, X0, S0, kappa, WE_level, base_stats):
+            self._score_args = X0, S0, kappa, WE_level, base_stats, reqs
+            r, load, s = super()._combine_best(F1, F2, reqs, X0, S0, kappa, WE_level, base_stats)
             if load is not None:
                 self.last_best_s = s
                 LAST_SCORE[0] = r
@@ -398,12 +400,58 @@ def _gather_xp_class(rate_cls):
         def _restore_solve_state(self, state):
             self.last_best_s, LAST_SCORE[0], self._below_floor = state
 
-        def optimize(self, *a, **k):
+        def _drop_set_fillers(self, gear, activity, character, skill, location):
+            """A solve asks for at least n tools of a set and scores the bonuses
+            of n. More of them can unlock a find bonus, which costs score in
+            'min' mode, so drop those that add nothing themselves."""
+            X0, S0, kappa, WE_level, base, reqs = self._score_args
+            sets = self._pool_cache.tool_sets()
+            needed = set(reqs) - set(sets)
+            skill = skill or getattr(activity, "primary_skill", None)
+            if location is None:
+                location = next(iter(getattr(activity, "locations", None) or ()), None)
+
+            def score(g):
+                items = [it for it in g.values() if it is not None]
+                counts = _calculate_set_piece_counts_from_items(items)
+                vec = dict(base)
+                for it in items:
+                    for a, v in self._vec(it.get_stats_for_skill(
+                            skill=skill, location=location, activity=activity,
+                            character=character, set_piece_counts=counts)).items():
+                        vec[a] = vec.get(a, 0.0) + v
+                return self.score(X0, S0, kappa, WE_level, vec)
+
+            def is_filler(it):
+                words = {str(w).lower() for w in it.keywords}
+                return (it.slot == "tools" and not words.isdisjoint(sets) and words.isdisjoint(needed)
+                        and not any(self._vec(it.get_stats_for_skill(
+                            skill=skill, location=location, activity=activity,
+                            character=character)).values()))
+
+            fillers = [sl for sl, it in gear.items()
+                       if it is not None and sl.startswith("tool") and is_filler(it)]
+            if not fillers:
+                return gear
+            best = score(gear)
+            trial = dict(gear)
+            for sl in fillers:
+                trial[sl] = None
+                r = score(trial)
+                if r > best:
+                    best, gear = r, dict(trial)
+            LAST_SCORE[0] = best
+            return gear
+
+        def optimize(self, activity, character, skill=None, location=None, **k):
             self._below_floor = False
-            g = super().optimize(*a, **k)
+            self._score_args = None
+            g = super().optimize(activity, character, skill=skill, location=location, **k)
             if g is not None and self._below_floor:
                 LAST_SCORE[0] = None
                 return None
+            if g is not None and self._find_min and self._score_args:
+                g = self._drop_set_fillers(g, activity, character, skill, location)
             return g
 
     return _GatherXp
