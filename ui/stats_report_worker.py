@@ -4099,7 +4099,7 @@ def _exact_recipe_chest_solve(recipe, service, character, chest_name, location):
     try:
         from util.gearset_utils import aggregate_gearset_stats as _ags
         _innate = _ags(items=[], skill=skill, location=location, character=character,
-                       include_level_bonus=True, include_collectibles=True,
+                       include_level_bonus=True, include_collectibles=False,
                        activity_level=getattr(recipe, 'level', None))
         adapter.we_level_override = float((_innate or {}).get('work_efficiency', 0.0) or 0.0)
     except Exception:

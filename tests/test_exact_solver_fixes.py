@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from ui import stats_report_worker
 from ui.crafting_tree import _decode_gearset_stats
 from ui.crafting_tree_exact_driver import _set_bonus_slots
 from util.walkscape_constants import Item
@@ -215,3 +216,16 @@ def test_scorer_steps_ignore_float_noise():
 
     got = calculate_activity_metrics(68, 25, 0.7, {"work_efficiency": 0.25 + 0.11})
     assert got["displayed_steps_per_action"] == 50
+
+
+def test_recipe_solves_count_collectible_efficiency_once(monkeypatch):
+    collectible = MockItem("Collectible", "collectible", {"work_efficiency": 0.1})
+    character = MockCharacter([])
+    character.collectibles = [collectible]
+    recipe = SimpleNamespace(name="Mock", skill="smithing", level=50, base_steps=100, base_xp=10,
+                             max_efficiency=1.0, requirements={})
+    seen = []
+    monkeypatch.setattr("util.exact_target_rate_optimizer.exact_target_rate_optimize",
+                        lambda adapter, *a, **k: seen.append(adapter.we_level_override))
+    stats_report_worker._exact_recipe_chest_solve(recipe, None, character, "Smithing chest", None)
+    assert seen == [0.0]
