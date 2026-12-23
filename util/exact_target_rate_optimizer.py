@@ -270,10 +270,12 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         # Multiplicative fine coefficient: fine_rate = base * (1 + k_fmf * FMF).
         # From live data k_fmf == 1.0 (fine_chance_multiplier = 1 + FMF), but probe
         # it so any future mechanic change is picked up automatically.
+        # An item with no base drop chance needs some find before F shows.
         self._k_fmf = 0.0
-        if C0 and C0 > 0:
-            vf = target_step({"fine_material_finding": _PROBE})
-            self._k_fmf = max(0.0, (vf / C0 - 1.0) / _PROBE)
+        at = {} if C0 > 0 else {next(iter(k)): _PROBE} if k else None
+        if at is not None:
+            vf = target_step({**at, "fine_material_finding": _PROBE})
+            self._k_fmf = max(0.0, (vf / target_step(at) - 1.0) / _PROBE)
 
         # F is a SEPARATE beneficial frontier axis (not folded into A_coins).
         self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins", "F")
