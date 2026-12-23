@@ -472,6 +472,7 @@ class ExactGearsetOptimizer:
     STEP_FLOOR = 10
     _pets = _consumables = ()
     _tool_set_counts = {}
+    _share_caps = False
 
     # Safety valve: hard cap on B&B nodes per activity. Best-first ordering finds
     # a near-optimal incumbent fast, so past this budget we keep that incumbent
@@ -1125,7 +1126,7 @@ class ExactGearsetOptimizer:
             return hv
         cap_axis = self.CAP_AXIS
         for ax, cap in sat_caps.items():
-            if cap is None:
+            if cap is None or (ax == cap_axis and self._share_caps):
                 continue
             fa = base.get(ax, 0.0) + (float(WE_level) if ax == cap_axis else 0.0)
             la = 0.0
@@ -2173,6 +2174,7 @@ class ExactGearsetOptimizer:
         # skip the whole expensive build (make / pool_frontier / group_collapse)
         # and go straight to the combine on the cached frontiers, rescaling the
         # A_coins numerator axis for this recipe's k.
+        self._share_caps = False
         _fcache = getattr(self, "_frontier_cache", None)
         _fkey = None
         if (_fcache is not None and not getattr(self, "_ESTIMATE_ONLY", False)
@@ -2181,8 +2183,9 @@ class ExactGearsetOptimizer:
             # weights must stand in the same proportion to C0 as the build's.
             _k_sig = tuple(sorted((a, round(float(v) / self._C0, 8))
                                   for a, v in (getattr(self, "_k", None) or {}).items()))
-            # The tool frontier is pruned with the efficiency cap and base stats,
-            # so only recipes that agree on them can share it.
+            # Shared frontiers are pruned with the base stats but not the
+            # efficiency cap, which differs between recipes.
+            self._share_caps = True
             _base = self._build_base_axis(base_stats, character, skill, location, input_item)
             _fkey = (
                 self._frontier_key(character, skill, location, reqs, pets, consumables),
@@ -2190,7 +2193,6 @@ class ExactGearsetOptimizer:
                 _kwlr, _level_sig,
                 bool(self._one_time),
                 _k_sig,
-                round(kappa, 8), round(float(WE_level), 8),
                 tuple(round(v / self._C0 if a == "A_coins" else v, 8)
                       for a, v in sorted(_base.items())),
             )
