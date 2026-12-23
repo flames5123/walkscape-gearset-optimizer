@@ -614,6 +614,24 @@ def _fill_empty_slots_global(gear, skill, location, character, log, session_uuid
     return gear
 
 
+def _set_bonus_slots(gear, rel_stats):
+    """The slots of `gear` whose item gets a set bonus or counts towards one.
+    `rel_stats(item, set_piece_counts)` gives an item's relevant stats."""
+    from util.gearset_utils import _calculate_set_piece_counts_from_items
+    named = {}
+    for slot, item in gear.items():
+        pieces = (getattr(item, 'gated_stats', None) or {}).get('set_pieces') or {}
+        if pieces:
+            named[slot] = {str(name).lower() for name in pieces}
+    if not named:
+        return set()
+    counts = _calculate_set_piece_counts_from_items([it for it in gear.values() if it is not None])
+    earning = {slot for slot in named if rel_stats(gear[slot], counts) != rel_stats(gear[slot], None)}
+    active = set().union(*(named[slot] for slot in earning))
+    return earning | {slot for slot, item in gear.items()
+                      if active.intersection(str(k).lower() for k in getattr(item, 'keywords', None) or ())}
+
+
 def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
                          more_axes=_DOM_MORE_IS_BETTER, less_axes=_DOM_LESS_IS_BETTER,
                          activity=None, keyword_reqs=None):
@@ -638,6 +656,8 @@ def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
     (the bandolier's find_collectibles) wrongly blocks a strictly-better craft
     swap (the gourd). Gather leaves pass the broader default that includes the
     finding axes their objective rewards.
+
+    Set bonuses are not per-slot, so slots that take part in one are left alone.
     """
     if not isinstance(gear, dict):
         return gear
@@ -669,11 +689,12 @@ def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
                 return False
         return True
 
-    def _rel_stats(item):
+    def _rel_stats(item, set_piece_counts=None):
         if item is None or not hasattr(item, 'get_stats_for_skill'):
             return {}
         try:
-            st = item.get_stats_for_skill(skill, location=location, activity=activity, character=character) or {}
+            st = item.get_stats_for_skill(skill, location=location, activity=activity, character=character,
+                                          set_piece_counts=set_piece_counts) or {}
         except Exception:
             return {}
         return {k: float(v) for k, v in st.items()
@@ -716,8 +737,9 @@ def _dominance_swap_gear(gear, skill, location, character, log, session_uuid,
 
     swapped = []
     equipped_ids = {id(gear.get(s)) for s in _DOM_GEAR_SLOTS if gear.get(s) is not None}
+    in_sets = _set_bonus_slots(gear, _rel_stats)
     for slot in _DOM_GEAR_SLOTS:
-        if slot not in gear:
+        if slot not in gear or slot in in_sets:
             continue
         cur = gear.get(slot)
         cur_stats = _rel_stats(cur)
