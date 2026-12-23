@@ -22,7 +22,7 @@ import { wireDropCards, wireDropAnchor } from '../drop-item-popover.js';
 import { getInstantActionsPet, SMELTING_RECIPE_NAMES } from '../utils/pet-utils.js';
 import { getPetIconPath } from '../utils/pet-utils.js';
 
-import { formatFixed } from '../utils/number-format.js';
+import { ceilSteps, formatFixed } from '../utils/number-format.js';
 import { isCollectibleOwned } from '../utils/collectibles-ownership.js';
 import { TRAVEL_TARGETS } from './travel-priority-list.js';
 
@@ -422,7 +422,7 @@ class DropsSection extends Component {
             // errors when a pct modifier is applied.
             const _recipeBaseOverEff = this.dropSource.base_steps / Math.max(1 + _recipeCappedWE, 0.01);  // floor total efficiency at 1% (game rule)
             const _recipeWithPct = _recipeBaseOverEff * (1 + _recipePct);
-            const _recipeStepsPerAction = Math.max(Math.ceil(_recipeWithPct + _recipeFlat), 10);
+            const _recipeStepsPerAction = Math.max(ceilSteps(_recipeWithPct + _recipeFlat), 10);
             equipmentCalcMPI = (stepsPerItem) => {
                 if (!isFinite(stepsPerItem) || stepsPerItem <= 0) return null;
                 return _recipeMPC * stepsPerItem * (1 + _recipeDA) / _recipeStepsPerAction;
@@ -691,7 +691,7 @@ class DropsSection extends Component {
             const recipeCappedWE = Math.min(recipeWE, recipeMaxEff);
             const recipeBaseWithEff = recipeBaseSteps / Math.max(1 + recipeCappedWE, 0.01);  // floor total efficiency at 1% (game rule)
             const recipeWithPct = recipeBaseWithEff * (1 + recipePct);
-            const recipeStepsPerAction = Math.max(Math.ceil(recipeWithPct) + recipeFlat, 10);
+            const recipeStepsPerAction = Math.max(ceilSteps(recipeWithPct) + recipeFlat, 10);
 
             // Helper: materials consumed per drop of an item
             // = materialsPerCraft * (stepsPerItem / stepsPerAction) * (1 + DA)
@@ -1553,7 +1553,7 @@ class DropsSection extends Component {
             const totalEfficiency = Math.max(1 + cappedWE, 0.01);  // floor total efficiency at 1% (game rule)
             const baseOverEff = baseSteps / totalEfficiency;
             const stepsWithPct = baseOverEff * (1 + pct);
-            const stepsPerSingleAction = Math.max(10, Math.ceil(stepsWithPct + flat));
+            const stepsPerSingleAction = Math.max(10, ceilSteps(stepsWithPct + flat));
 
             // Calculate steps per reward roll (keep as number for calculations)
             const stepsPerRewardRoll = stepsPerSingleAction / ((1 + dr) * (1 + da));
@@ -1579,7 +1579,7 @@ class DropsSection extends Component {
             const totalEfficiency = Math.max(1 + cappedWE, 0.01);  // floor total efficiency at 1% (game rule)
             const baseOverEff = baseSteps / totalEfficiency;
             const withPct = baseOverEff * (1 + pct);
-            const stepsPerSingleAction = Math.max(Math.ceil(withPct + flat), 10);
+            const stepsPerSingleAction = Math.max(ceilSteps(withPct + flat), 10);
 
             // Apply DR and DA — reward rolls work the same for secondary drops
             const stepsPerRewardRoll = stepsPerSingleAction / ((1 + dr) * (1 + da));

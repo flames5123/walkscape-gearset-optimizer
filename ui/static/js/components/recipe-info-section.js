@@ -25,7 +25,7 @@ import { getInstantActionsPet, SMELTING_RECIPE_NAMES } from '../utils/pet-utils.
 import { getPetIconPath } from '../utils/pet-utils.js';
 import { wireInfoIcons } from '../info-popover.js';
 
-import { formatFixed } from '../utils/number-format.js';
+import { ceilSteps, formatFixed } from '../utils/number-format.js';
 import { wikiDarkModeSuffix, walkpediaLinkHtml } from '../utils/wiki-link.js';
 
 const SKILL_ICON_FALLBACK = {
@@ -1026,7 +1026,7 @@ class RecipeInfoSection extends Component {
         const totalEfficiency = Math.max(1 + cappedWE, 0.01);  // floor total efficiency at 1% (game rule: negative/zero -> 1% min)
         const baseOverEff = baseSteps / totalEfficiency;
         const withPct = baseOverEff * (1 + pct);
-        const stepsPerSingleAction = Math.max(Math.ceil(withPct + flat), 10);
+        const stepsPerSingleAction = Math.max(ceilSteps(withPct + flat), 10);
 
         // Apply DA (keep as number for calculations)
         const expectedStepsPerAction = (1 / (1 + da)) * stepsPerSingleAction;

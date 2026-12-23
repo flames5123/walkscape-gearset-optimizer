@@ -30,6 +30,7 @@ import itertools
 import re
 from collections import defaultdict
 import util.walkscape_constants as wc
+from util.item_utils import STEP_NOISE
 
 
 class _It:
@@ -235,10 +236,6 @@ def _unrolled_vec_add(nax):
         fn = _SCANS[key] = ns["vec_add"]
     return fn
 
-
-# Step counts are rounded up, and equal gearsets can sum their stats to
-# 0.7999999999999999 or 0.8. This keeps the noise from costing a step.
-STEP_NOISE = 1e-9
 
 _OBJECTIVES = {}
 _STEPS_BODY = """

@@ -231,6 +231,7 @@ def _rewrite_to_fine(item_ref: str, use_fine: bool) -> str:
 
 
 from util.fine_inputs import FINE_CRAFT_XP_BONUS  # noqa: E402
+from util.item_utils import STEP_NOISE  # noqa: E402
 
 
 def _uses_fine_inputs(input_refs, use_fine: bool) -> bool:
@@ -3671,7 +3672,7 @@ def _calculate_steps_per_action(
     steps_with_pct = steps_after_min * (1.0 + pct)
     steps_with_flat = steps_with_pct + flat
     # Single ceil at the end, with the 10-step floor applied before the ceil.
-    return float(max(math.ceil(steps_with_flat), 10))
+    return float(max(math.ceil(steps_with_flat - STEP_NOISE), 10))
 
 
 def _resolve_best_service_for_recipe(

@@ -26,7 +26,7 @@ Fewer relevant find-axes than coins (usually just chest_finding, or
 find_collectibles), so the frontiers are smaller and it runs faster than coins.
 """
 
-from util.exact_gearset_optimizer import STEP_NOISE
+from util.item_utils import STEP_NOISE
 from util.exact_coins_optimizer import (
     ExactCoinsOptimizer, _PROBE,
     _EXACT_NODE_BUDGET, _MITM_ENABLED, _DEDUP_RING_ORDER,

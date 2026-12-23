@@ -15,6 +15,8 @@ Functions:
 import math
 from typing import Dict, Optional
 
+from util.item_utils import STEP_NOISE
+
 # Game rule (Work Efficiency mechanics): the TOTAL efficiency multiplier
 # (base 100% + added WE, after the max cap) is floored at 1%. Per the wiki:
 # "These bonuses are then added to the base 100% efficiency... If your
@@ -128,7 +130,7 @@ def calculate_activity_metrics(
     steps_with_flat = steps_with_pct + steps_add
     # Single ceil at the end. Apply the minimum-10 floor before the ceil so the
     # result is always an integer >= 10.
-    steps_per_single_action = max(math.ceil(steps_with_flat), 10)
+    steps_per_single_action = max(math.ceil(steps_with_flat - STEP_NOISE), 10)
     
     # Calculate expected steps with double action
     expected_paid_actions = 1.0 / (1 + double_action)
@@ -262,7 +264,7 @@ def calculate_crafting_metrics(
     # the goals report (Recipes for Chests) under-count steps ~5x for high
     # step-reduction gearsets vs the activity view (bug c61d7623: mud pie showed
     # 2 steps/craft -> ~110 steps/chest instead of the real 10 steps/craft -> 550).
-    current_steps = max(math.ceil(steps_with_flat), 10)
+    current_steps = max(math.ceil(steps_with_flat - STEP_NOISE), 10)
     
     # Calculate expected steps with double action (no ceil - keep as float for accurate XP/step)
     expected_paid_actions = 1.0 / (1 + double_action)

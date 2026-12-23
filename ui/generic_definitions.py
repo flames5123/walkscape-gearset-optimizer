@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from util.item_utils import STEP_NOISE
 from util.stats_mixin import StatsMixin
 
 
@@ -109,7 +110,7 @@ class GenericActivityInfo:
         steps_after_min = max(steps_with_efficiency, min_steps)
         steps_with_pct = steps_after_min * (1 + pct)
         steps_with_flat = steps_with_pct + flat
-        steps_per_single_action = max(math.ceil(steps_with_flat), 10)
+        steps_per_single_action = max(math.ceil(steps_with_flat - STEP_NOISE), 10)
 
         # DA and DR each cap at 100% (1.0) — excess is wasted (game rule, like
         # the WE max cap). The double_action_pct/double_rewards_pct display

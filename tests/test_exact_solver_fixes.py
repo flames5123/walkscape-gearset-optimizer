@@ -207,3 +207,11 @@ def test_one_solve_covers_every_set_tool_count(monkeypatch, bonus, wins):
         assert ("Set tool 1" in {it.name for it in gear.values() if it is not None}) == wins
         assert len(runs) == (1 if mitm else 3)
         monkeypatch.undo()
+
+
+def test_scorer_steps_ignore_float_noise():
+    """68 steps at 36% work efficiency take exactly 50, but the bonuses sum to 1.3599999999999999."""
+    from util.activity_metrics import calculate_activity_metrics
+
+    got = calculate_activity_metrics(68, 25, 0.7, {"work_efficiency": 0.25 + 0.11})
+    assert got["displayed_steps_per_action"] == 50
