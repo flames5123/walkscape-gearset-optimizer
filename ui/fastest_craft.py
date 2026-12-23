@@ -2754,7 +2754,8 @@ def fc_solved_tree(output_ref: str, session_data: dict,
             gs['_fc_gather_reuse'] = gather_reuse
             gs['_fc_skip_pinned_gather_solve'] = True
         optimize_tree_exact('fastest-craft-save', nodes, gs, session_data or {},
-                            ui_config or {}, log=log)
+                            ui_config or {}, log=log,
+                            compute_alternatives=attach_alternatives)
     # fc-preopt A: pin gather leaves to the native target-items steps so the
     # opened crafting tree shows the SAME gather numbers as the FC grid + the
     # Fastest Target Items report (not the crafting-tree's own gather formula).
