@@ -288,6 +288,8 @@ class XpContext:
         # MITM frontiers per recipe node: they depend on items and base stats
         # only, not on R, so every round and every craft in the run reuses them.
         self.mitm_memo: Dict = {}
+        # The same per gather node; these also depend on the activity and target.
+        self.gather_mitm: Dict[tuple, Dict] = {}
         # Node shapes (hull-design.md 4-6): node key -> Shape.
         self.shapes: Dict[tuple, 'Shape'] = {}
         self.saved_recs: Dict[tuple, list] = {}
@@ -514,10 +516,13 @@ def _solve_gather(n, R, ctx, floor=None) -> Optional[object]:
     ctx.solve_log.append((n.get('item_id'), R, None))
     import util.exact_craft_xp_optimizer as _xo
     _xo.LAST_SCORE[0] = None
+    cache = ctx.gather_mitm.setdefault(
+        (_uid(n), str(loc), tgt, is_fine, tuple(sorted((ov or {}).items())),
+         pp is not None, pc is not None), {})
     gear = exact_gather_xp_optimize(
         act, ctx.character, tgt, fine=is_fine, alpha=alpha, beta=beta,
         skill=skill, location=loc, base_stats=ov or None, pets=pets,
-        consumables=cons, node_budget=_ORACLE_BUDGET, score_floor=floor)
+        consumables=cons, node_budget=_ORACLE_BUDGET, score_floor=floor, mitm_cache=cache)
     if gear is None:
         if floor is not None:
             ctx.warm_hits += 1

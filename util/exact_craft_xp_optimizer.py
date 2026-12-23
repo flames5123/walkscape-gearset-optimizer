@@ -397,9 +397,12 @@ def exact_gather_xp_optimize(activity, character, target_items, *, fine=False,
                              alpha, beta, skill=None, location=None,
                              base_stats=None, pets=None, consumables=None,
                              input_item=None, node_budget=None, score_floor=None,
-                             _force_two_way=False):
+                             mitm_cache=None, _force_two_way=False):
     """Return {slot: Item|None} maximizing a gather leaf's linearized XP value
-    (alpha*xp - beta*steps per item), or None."""
+    (alpha*xp - beta*steps per item), or None.
+
+    `mitm_cache` keeps the frontiers, which don't depend on alpha and beta, so
+    share it only between calls that differ in nothing else."""
     from util.exact_target_rate_optimizer import (ExactTargetRateOptimizer,
                                                   ExactFineRateOptimizer)
     cls = _gather_xp_class(ExactFineRateOptimizer if fine else ExactTargetRateOptimizer)
@@ -415,7 +418,7 @@ def exact_gather_xp_optimize(activity, character, target_items, *, fine=False,
         LAST_SCORE[0] = None
         g = opt.optimize(activity, character, skill=skill, location=location,
                          base_stats=base_stats, pets=pets, consumables=consumables,
-                         input_item=input_item)
+                         input_item=input_item, mitm_cache=mitm_cache)
         LAST_EXHAUSTED[0] = bool(getattr(opt, "last_run_budget_exhausted", False))
         return g
 
