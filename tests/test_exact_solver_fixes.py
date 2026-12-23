@@ -80,6 +80,8 @@ def test_float_noise_does_not_cost_a_step():
 
 def test_two_levels_of_one_pet_stay_apart():
     pets = [MockItem("Pet", "pet", {"bonus_xp_percent": v}) for v in (0.3, 0.1)]
+    for level, pet in enumerate(pets, 1):
+        pet.level = level
     gear = ExactXpOptimizer().optimize(ACTIVITY, MockCharacter([]), skill="mining", pets=pets)
     assert gear["pet"] is pets[0]
 
@@ -107,7 +109,6 @@ def test_fine_finding_counts_for_items_that_only_drop_from_finds():
 
     opt = ExactFineRateOptimizer("Mock (Fine)")
     opt._pool_cache = SimpleNamespace(stat_keys=lambda *a: ((), ()))
-    opt._pets = opt._consumables = ()
     opt.prepare(Finds(), None, "mining", None, 100.0, 1000.0, 1.0, 0.0)
     assert opt._k_fmf == pytest.approx(1.0)
 

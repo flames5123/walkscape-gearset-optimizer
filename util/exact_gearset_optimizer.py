@@ -63,6 +63,9 @@ def _item_id(it):
     # the worse, while rings keep both qualities available for pairing.
     base = getattr(it, "uuid", None) or getattr(it, "name", None) or str(id(it))
     name = getattr(it, "name", None)
+    level = getattr(it, "level", None)
+    if name and level is not None:
+        return (base, name, level)  # one pet at two levels
     return (base, name) if name else base
 
 
@@ -219,6 +222,7 @@ class ExactPoolCache:
             for lst in self.by_slot.values():
                 for it in lst:
                     for name in (getattr(it, "gated_stats", None) or {}).get("set_pieces") or ():
+                        name = str(name).lower()
                         if name not in self.item_kws_tokens(it)[0]:
                             out.setdefault(name, []).append(it)
             self._tool_sets = {
@@ -341,6 +345,8 @@ class ExactGearsetOptimizer:
     # costs fewer than 10 steps). Per-solve override via attribute on the
     # activity/adapter (step_floor). Default matches both.
     STEP_FLOOR = 10
+    _pets = _consumables = ()
+    _tool_set_counts = {}
 
     # Safety valve: hard cap on B&B nodes per activity. Best-first ordering finds
     # a near-optimal incumbent fast, so past this budget we keep that incumbent
@@ -2054,10 +2060,7 @@ class ExactGearsetOptimizer:
                 keep = [k for k in kws if k in reqs] if reqs else []
                 if not force and not self._rel(v) and not keep and id(it) not in _set_fillers:
                     continue
-                iid = _item_id(it)
-                if refs_single.get(iid, it) is not it:
-                    iid = (*iid, len(refs_single))  # e.g. one pet at two levels
-                refs_single[iid] = it
+                iid = _item_id(it); refs_single[iid] = it
                 out.append(_It(iid, v, keep, toks, tb, owned_qty.get(iid, 1)))
             return out
 
@@ -2364,7 +2367,7 @@ class ExactGearsetOptimizer:
                 if not isinstance(gs, dict) or not gs.get("set_pieces"):
                     continue
                 for sname, ths in gs["set_pieces"].items():
-                    if sname in _tool_sets:
+                    if sname.lower() in _tool_sets:
                         continue
                     mapped_sl = SLOTMAP.get(it.slot, it.slot)
                     if mapped_sl == "tool0":

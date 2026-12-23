@@ -272,10 +272,11 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         # it so any future mechanic change is picked up automatically.
         # An item with no base drop chance needs some find before F shows.
         self._k_fmf = 0.0
-        at = {} if C0 > 0 else {next(iter(k)): _PROBE} if k else None
-        if at is not None:
+        at = {} if C0 > 0 or not k else {next(iter(k)): _PROBE}
+        base = target_step(at) if at else C0
+        if base > 0:
             vf = target_step({**at, "fine_material_finding": _PROBE})
-            self._k_fmf = max(0.0, (vf / target_step(at) - 1.0) / _PROBE)
+            self._k_fmf = max(0.0, (vf / base - 1.0) / _PROBE)
 
         # F is a SEPARATE beneficial frontier axis (not folded into A_coins).
         self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins", "F")
