@@ -207,6 +207,7 @@ class ExactPoolCache:
         self._item_stats_by_ctx = {}  # (skill, loc_key) -> (location, {id(it): stats})
         self._coll_stats_by_ctx = {}  # (skill, loc_key) -> (location, tuple(coll_stats))
         self._axes_by_ctx = {}        # (skill, loc_key) -> (location, all_keys, if_axes)
+        self.solutions = {}           # _solution_key -> (gearset, budget_exhausted, key objects, score)
 
     def tool_sets(self):
         """{set name: (items whose bonus grows with it, how many different tools
@@ -430,6 +431,24 @@ class ExactGearsetOptimizer:
         Called once in _run after the activity params are resolved, before the
         search. Default: no-op (XP needs nothing per-activity)."""
         pass
+
+    def _objective_key(self):
+        """Hashable form of the prepared objective, equal for objectives that
+        rank every gearset the same way, or None when solves can't be shared."""
+        return None
+
+    def _solution_key(self, activity, skill, location, base_stats, pets, consumables, input_item):
+        """(key, objects whose ids the key uses), or (None, None)."""
+        obj = self._objective_key()
+        if (obj is None or self._frontier_cache is not None or getattr(self, "PINNED", None)
+                or getattr(self, "_ESTIMATE_ONLY", False)):
+            return None, None
+        pets = tuple(pets or ()); consumables = tuple(consumables or ())
+        refs = (activity, location, input_item, pets, consumables)
+        return (obj, id(activity), id(location), id(input_item), tuple(map(id, pets)),
+                tuple(map(id, consumables)), str(skill).lower(),
+                tuple(sorted((base_stats or {}).items())), bool(self.GREEDY_SEED_ONLY),
+                tuple(sorted(self._tool_set_counts.items()))), refs
 
     def _saturation_caps(self, kappa, base_axis):
         """{axis: objective upper-cap C_a} for the MAX axes that UPPER-SATURATE,
@@ -1749,10 +1768,14 @@ class ExactGearsetOptimizer:
                                 else ExactPoolCache(character))
             best = None; exhausted = False
             for self._tool_set_counts in self._tool_set_levels(activity, character, skill, location):
+                self._sol_key = None
                 self.last_run_budget_exhausted = False
                 self._solved_r = float("-inf")
                 gearset = self._run(activity, character, skill, location, base_stats or {},
                                     pets, consumables, input_item)
+                if self._sol_key is not None and gearset:
+                    self._pool_cache.solutions[self._sol_key] = (
+                        dict(gearset), self.last_run_budget_exhausted, self._sol_refs, self._solved_r)
                 exhausted = exhausted or self.last_run_budget_exhausted
                 if gearset and (best is None or self._solved_r > best[0] + 1e-12 * abs(best[0])):
                     best = (self._solved_r, gearset, self._solve_state())
@@ -1845,6 +1868,15 @@ class ExactGearsetOptimizer:
         self._pets = tuple(pets or ())
         self._consumables = tuple(consumables or ())
         self.prepare(activity, character, skill, location, X0, S0, kappa, WE_level)
+        key, self._sol_refs = self._solution_key(
+            activity, skill, location, base_stats, pets, consumables, input_item)
+        if key is not None:
+            hit = self._pool_cache.solutions.get(key)
+            if hit is not None:
+                self.last_run_budget_exhausted = hit[1]
+                self._solved_r = hit[3]
+                return dict(hit[0])
+            self._sol_key = key
         # Capture the axis model AFTER prepare() — a category's prepare() (e.g.
         # coins) may extend AXES/AXIS_MAP with per-activity numerator axes.
         AXES = self.AXES; AXIS_MAP = self.AXIS_MAP

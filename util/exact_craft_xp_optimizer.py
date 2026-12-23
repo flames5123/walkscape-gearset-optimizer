@@ -258,6 +258,9 @@ def _gather_xp_class(rate_cls):
             if not self._steps0 or self._steps0 <= 0:
                 self._steps0 = 1.0
 
+        def _objective_key(self):
+            return None  # the score also depends on alpha, beta and the find mode
+
         def _vec(self, stats):
             v = super()._vec(stats)
             v["A_xp"] = float(stats.get("bonus_xp_add", 0.0) or 0.0)

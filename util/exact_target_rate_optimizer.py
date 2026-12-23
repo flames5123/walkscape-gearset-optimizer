@@ -281,6 +281,10 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins", "F")
         self.MAX_AXES = ("W", "B", "dr", "A_coins", "F")
 
+    def _objective_key(self):
+        key = super()._objective_key()
+        return None if key is None else (*key, float("%.12g" % self._k_fmf))
+
     def _vec(self, stats):
         # super()._vec (ExactCoinsOptimizer) gives W,S_add,S_pct,B,dr + A_coins
         # (= base-find only, since self._k excludes fine_material_finding). Add F.

@@ -108,6 +108,15 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
         self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins")
         self.MAX_AXES = ("W", "B", "dr", "A_coins")
 
+    def _objective_key(self):
+        # The numerator is (1+dr)*(C0 + sum k[a]*s[a]), so only the ratios
+        # between C0 and the k[a] decide which gearset wins.
+        ref = self._C0 if self._C0 > 0 else max(self._k.values(), default=0.0)
+        if not ref > 0:
+            return None
+        return (self._C0 > 0, tuple(sorted((a, float("%.12g" % (kv / ref)))
+                                           for a, kv in self._k.items())))
+
     def _vec(self, stats):
         # Base step/dr axes via AXIS_MAP, then fold the linear find-axes into a
         # single aggregated coin axis A_coins = sum_a k[a]*s[a]. Keeps the axis
