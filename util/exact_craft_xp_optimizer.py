@@ -13,7 +13,7 @@ returns a gearset strictly better than the floor, else None.
 """
 from __future__ import annotations
 
-from util.exact_gearset_optimizer import ExactGearsetOptimizer
+from util.exact_gearset_optimizer import _STEPS_BODY, ExactGearsetOptimizer, inline_objective
 from util.exact_craft_steps_optimizer import RecipeAdapter
 
 _NODE_BUDGET = 400_000
@@ -127,6 +127,24 @@ class ExactCraftXpOptimizer(ExactGearsetOptimizer):
         if self._has_mat:
             caps["nmc"] = 0.99
         return caps
+
+    def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
+        body = _STEPS_BODY + "p = -beta * st\n"
+        if self._count_xp:
+            body += "p += alpha * ((X0 + A_xp) * (1.0 + P_xp))\n"
+        if self._K >= 0:
+            body += "p += K\n"
+        else:
+            nmc = "(0.0 if nmc < 0.0 else 0.99 if nmc > 0.99 else nmc)" if self._has_mat else "0.0"
+            body += f"p += (1.0 - {nmc}) * K\n"
+        body += ("if p < 0:\n"
+                 "    r = p / (oq * (1.0 + (0.0 if dr < 0.0 else 1.0 if dr > 1.0 else dr)))\n"
+                 "else:\n"
+                 "    r = p / oq\n")
+        make = inline_objective(self.AXES, body, (
+            "alpha", "beta", "K", "oq", "X0", "S0", "kappa", "WE_level", "step_floor"))
+        return make(alpha=self._alpha, beta=self._beta, K=self._K, oq=self._oq, X0=X0, S0=S0,
+                    kappa=kappa, WE_level=WE_level, step_floor=self.STEP_FLOOR, s0v=s0v)
 
     def _optimize(self, *a, **k):
         r, load, s = super()._optimize(*a, **k)
@@ -258,6 +276,9 @@ def _gather_xp_class(rate_cls):
             if not self._steps0 or self._steps0 <= 0:
                 self._steps0 = 1.0
 
+        def _product_factors(self):
+            return None, {}  # XP minus steps, divided by items: not a product
+
         def _objective_key(self):
             return None  # the score also depends on alpha, beta and the find mode
 
@@ -326,26 +347,25 @@ def _gather_xp_class(rate_cls):
             return p / d0 if d0 > 0 else float("inf")
 
         def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
-            AXES = self.AXES
-            rng = range(len(AXES))
-            ub = self._ub_score
-
-            def _sc(sv):
-                return ub(X0, S0, kappa, WE_level, dict(zip(AXES, sv)))
-
-            def pair_ub(a, b):
-                return _sc(tuple(s0v[j] + a[j] + b[j] for j in rng))
-
-            def gear(gv):
-                gbase = tuple(s0v[j] + gv[j] for j in rng)
-
-                def block_ub(box):
-                    return _sc(tuple(gbase[j] + box[j] for j in rng))
-
-                def scores(avs):
-                    return [_sc(tuple(gbase[j] + av[j] for j in rng)) for av in avs]
-                return block_ub, scores
-            return pair_ub, gear
+            """_ub_score, written out inline."""
+            def items(a, f):
+                return f"(C0 + {a})" + (f" * (1.0 + kf * {f})" if "F" in self._rate_axes else "")
+            loss = "p"
+            if not self._find_min:
+                loss = (f"p / d if (d := (1.0 + (dr if dr < 1.0 else 1.0)) * {items('A_coins', 'F')}"
+                        " * steps0) > 0 else -inf")
+            fewest = items("-A_coins_n", "-F_n") if self._find_mirror else items("A_coins", "F")
+            body = _STEPS_BODY + (
+                "p = alpha * ((X0 + A_xp) * (1.0 + P_xp)) - beta * st\n"
+                "if p < 0:\n"
+                f"    r = {loss}\n"
+                "else:\n"
+                f"    r = p / d if (d := {fewest} * steps0) > 0 else inf\n")
+            make = inline_objective(self.AXES, body, (
+                "alpha", "beta", "C0", "kf", "steps0", "X0", "S0", "kappa", "WE_level", "step_floor", "inf"))
+            return make(alpha=self._alpha, beta=self._beta, C0=self._C0, kf=getattr(self, "_k_fmf", 0.0),
+                        steps0=self._steps0, X0=X0, S0=S0, kappa=kappa, WE_level=WE_level,
+                        step_floor=self.STEP_FLOOR, inf=float("inf"), s0v=s0v)
 
         def _combine_best(self, *a, **k):
             r, load, s = super()._combine_best(*a, **k)

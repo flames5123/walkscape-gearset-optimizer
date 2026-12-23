@@ -27,13 +27,9 @@ bound or the B&B will prune the optimum.
 import math
 import operator
 import itertools
+import re
 from collections import defaultdict
 import util.walkscape_constants as wc
-
-
-# Step counts are rounded up, and equal gearsets can sum their stats to
-# 0.7999999999999999 or 0.8. This keeps the noise from costing a step.
-STEP_NOISE = 1e-9
 
 
 class _It:
@@ -43,10 +39,18 @@ class _It:
         self.tokens = tokens; self.tb = tb; self.qty = qty
 
 
+class _Headroom(dict):
+    """{axis: saturation headroom} plus `box`, {axis: (lo, hi)} of what the base
+    stats and the slots outside a group can add to it (None when the objective
+    has no product factors)."""
+    box = None
+
+
 class _Meta:
-    __slots__ = ("id", "slots", "stats", "keywords", "component_ids", "tb")
-    def __init__(self, id, slots, stats, keywords, component_ids, tb=0.0):
+    __slots__ = ("id", "slots", "stats", "keywords", "component_ids", "tb", "gain")
+    def __init__(self, id, slots, stats, keywords, component_ids, tb=0.0, gain=None):
         self.id = id; self.slots = slots; self.stats = stats
+        self.gain = stats if gain is None else gain  # stats beyond the pieces' own
         self.keywords = keywords; self.component_ids = component_ids; self.tb = tb
 
 
@@ -73,49 +77,104 @@ _SCANS = {}
 _NEG_INF = float("-inf")
 
 
-def _unrolled_scan(dlen):
+def _dominance_src(ncoord, tails):
+    """(quick, full): source for "k can dominate / dominates (s0, s1, ...)".
+
+    The first `ncoord` entries of a dominance tuple compare one by one. The rest
+    are the logs of the objective's product factors, `tails` giving how many
+    each factor has: its value at every corner of the range the unfilled slots
+    can still add. A ratio of two such values is monotone in what gets added, so
+    the smallest corner difference is the least a factor's log can favour k by
+    in any completion, and k wins them all when those sum to more than 0."""
+    coords = [f"k[{j}] >= s{j}" for j in range(ncoord)]
+    if not tails:
+        full = " and ".join(coords) or "True"
+        return full, full
+    mins = []; j = ncoord
+    for n in tails:
+        diffs = [f"k[{x}] - s{x}" for x in range(j, j + n)]
+        if n == 2:
+            mins.append(f"(p if (p := {diffs[0]}) < (q := {diffs[1]}) else q)")
+        else:
+            mins.append(f"min({', '.join(diffs)})")
+        j += n
+    total = f"(t := {' + '.join(mins)})"
+    # Without a clear lead, ask for every factor, so equal scores keep both.
+    each = " and ".join(f"k[{x}] >= s{x}" for x in range(ncoord, j))
+    lead = " and ".join(coords + [""])
+    return f"{lead}{total} >= 0.0", f"{lead}({total} > 1e-12 or (t >= 0.0 and {each}))"
+
+
+def _sum_key(ncoord, tails):
+    """A sum over a dominance tuple that never ranks a state above one that
+    dominates it (each factor enters with the same number of corners)."""
+    if all(n == 2 for n in tails):
+        return math.fsum
+    idx = list(range(ncoord)); j = ncoord
+    for n in tails:
+        idx += [j, j + n - 1]
+        j += n
+    pick = operator.itemgetter(*idx)
+    return lambda dt: math.fsum(pick(dt))
+
+
+def _unrolled_scan(ncoord, tails=()):
     """dominated(blocks, sdt): whether some dt in `blocks` (a list of
-    [bmax, [dt, ...]]) is >= sdt on every coordinate. Generated once per
-    length so the comparisons are unrolled: several times faster in CPython
-    than a loop or map() over the coordinates."""
-    fn = _SCANS.get(dlen)
+    [bmax, [dt, ...]]) dominates sdt. Generated once per shape so the
+    comparisons are unrolled: several times faster in CPython than a loop or
+    map() over the coordinates."""
+    key = ("scan", ncoord, tails)
+    fn = _SCANS.get(key)
     if fn is None:
-        r = range(dlen)
+        quick, full = _dominance_src(ncoord, tails)
         src = ("def dominated(blocks, sdt):\n"
-               f"    ({''.join(f's{j}, ' for j in r)}) = sdt\n"
-               "    for bmax, bdts in blocks:\n"
-               f"        if {' or '.join(f'bmax[{j}] < s{j}' for j in r) or 'False'}:\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + sum(tails)))}) = sdt\n"
+               "    for k, bdts in blocks:\n"
+               f"        if not ({quick}):\n"
                "            continue\n"
                "        for k in bdts:\n"
-               f"            if {' and '.join(f'k[{j}] >= s{j}' for j in r) or 'True'}:\n"
+               f"            if {full}:\n"
                "                return True\n"
                "    return False\n")
         ns = {}
         exec(src, ns)
-        fn = _SCANS[dlen] = ns["dominated"]
+        fn = _SCANS[key] = ns["dominated"]
     return fn
 
 
-def _unrolled_pool_scan(dlen, K):
+def _unrolled_pair_dom(ncoord, tails=()):
+    """dominates(k, sdt) for one pair, by the rule _unrolled_scan uses."""
+    key = ("pair", ncoord, tails)
+    fn = _SCANS.get(key)
+    if fn is None:
+        src = ("def dominates(k, sdt):\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + sum(tails)))}) = sdt\n"
+               f"    return {_dominance_src(ncoord, tails)[1]}\n")
+        ns = {}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["dominates"]
+    return fn
+
+
+def _unrolled_pool_scan(ncoord, K, tails=()):
     """dominated(s, lst, lo): whether a tool-bundle state in `lst` dominates s
     (the rule _dom in pool_frontier states), scanning `lst` in order and stopping
     at the first state whose dt_sum is below `lo`. Unrolled like _unrolled_scan."""
-    key = ("pool", dlen, K)
+    key = ("pool", ncoord, K, tails)
     fn = _SCANS.get(key)
     if fn is None:
-        r = range(dlen)
         src = ("def dominated(s, lst, lo):\n"
                "    sdt = s[0]; sban = s[1]; ssz = s[2]; stb = s[6]\n"
-               f"    ({''.join(f's{j}, ' for j in r)}) = sdt\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + sum(tails)))}) = sdt\n"
                "    open_ = ssz < K\n"
-               "    for k in lst:\n"
-               "        if k[7] < lo:\n"
+               "    for st in lst:\n"
+               "        if st[7] < lo:\n"
                "            return False\n"
-               "        if open_ and (k[2] > ssz or (k[1] & ~sban)):\n"
+               "        if open_ and (st[2] > ssz or (st[1] & ~sban)):\n"
                "            continue\n"
-               "        kdt = k[0]\n"
-               f"        if {' and '.join(f'kdt[{j}] >= s{j}' for j in r) or 'True'}:\n"
-               "            if k[6] < stb and kdt == sdt:\n"
+               "        k = st[0]\n"
+               f"        if {_dominance_src(ncoord, tails)[1]}:\n"
+               "            if st[6] < stb and k == sdt:\n"
                "                continue\n"
                "            return True\n"
                "    return False\n")
@@ -125,11 +184,13 @@ def _unrolled_pool_scan(dlen, K):
     return fn
 
 
-def _unrolled_dt_maker(max_idxs, min_idxs, kw_idxs, has_caps):
-    """Build an unrolled make_dt(vt, kwt, caps) function for this axis/kw layout."""
-    key = ("dt", max_idxs, min_idxs, kw_idxs, has_caps)
-    fn = _SCANS.get(key)
-    if fn is None:
+def _unrolled_dt_maker(max_idxs, min_idxs, kw_idxs, has_caps, logs=(), consts=None):
+    """Build an unrolled make_dt(vt, kwt, caps) function for this axis/kw layout.
+    `logs` are expressions of vt and the names in `consts` whose logs end the tuple."""
+    names = tuple(sorted(consts or ()))
+    key = ("dt", max_idxs, min_idxs, kw_idxs, has_caps, logs, names)
+    make = _SCANS.get(key)
+    if make is None:
         parts = []
         if has_caps:
             for p, ax in enumerate(max_idxs):
@@ -141,12 +202,15 @@ def _unrolled_dt_maker(max_idxs, min_idxs, kw_idxs, has_caps):
             parts.append(f"-vt[{ax}]")
         for j in kw_idxs:
             parts.append(f"kwt[{j}]")
+        for e in logs:
+            parts.append(f"(log(x) if (x := {e}) > 1e-30 else {math.log(1e-30)!r})")
         body = "(" + ", ".join(parts) + ("," if len(parts) == 1 else "") + ")"
-        src = f"def make_dt(vt, kwt, caps):\n    return {body}\n"
-        ns = {}
+        src = (f"def make({', '.join(names)}):\n"
+               f"    def make_dt(vt, kwt, caps):\n        return {body}\n    return make_dt\n")
+        ns = {"log": math.log}
         exec(src, ns)
-        fn = _SCANS[key] = ns["make_dt"]
-    return fn
+        make = _SCANS[key] = ns["make"]
+    return make(**(consts or {}))
 
 
 def _unrolled_vec_add(nax):
@@ -161,6 +225,58 @@ def _unrolled_vec_add(nax):
         exec(src, ns)
         fn = _SCANS[key] = ns["vec_add"]
     return fn
+
+
+# Step counts are rounded up, and equal gearsets can sum their stats to
+# 0.7999999999999999 or 0.8. This keeps the noise from costing a step.
+STEP_NOISE = 1e-9
+
+_OBJECTIVES = {}
+_STEPS_BODY = """
+eff = WE_level + W
+if eff > kappa:
+    eff = kappa
+stp = ceil((S0 / (1.0 + eff)) * (1.0 + S_pct) + S_add - STEP_NOISE)
+if stp < step_floor:
+    stp = step_floor
+st = stp / (1.0 + (1.0 if B > 1.0 else B))
+"""
+
+
+def inline_objective(axes, body, consts):
+    """Build a _combine_objective result from `body`, statements that set `r`
+    from variables named after the axes plus `consts`, with every function call
+    the generic version makes per score written out inline."""
+    names = tuple(sorted(consts))
+    key = (axes, body, names)
+    make = _OBJECTIVES.get(key)
+    if make is None:
+        def block(pad, expr):
+            lines = [f"{a} = {expr.format(j=j, a=a)}" for j, a in enumerate(axes)]
+            return "".join(" " * pad + ln + "\n" for ln in lines + body.strip().split("\n"))
+        src = (f"def make({', '.join(names + ('s0v',))}):\n"
+               + "".join(f"    s_{a} = s0v[{j}]\n" for j, a in enumerate(axes))
+               + "    def pair_ub(a, b):\n" + block(8, "s_{a} + a[{j}] + b[{j}]")
+               + "        return r\n"
+               + "    def gear(gv):\n"
+               + "".join(f"        g_{a} = s_{a} + gv[{j}]\n" for j, a in enumerate(axes))
+               + "        def block_ub(b):\n" + block(12, "g_{a} + b[{j}]")
+               + "            return r\n"
+               + "        def scores(avs):\n            out = []\n            for b in avs:\n"
+               + block(16, "g_{a} + b[{j}]")
+               + "                out.append(r)\n            return out\n"
+               + "        def scan_hits(items, thresh):\n            hits = None\n"
+               + "            for x in items:\n                b = x[0]\n"
+               + block(16, "g_{a} + b[{j}]")
+               + "                if r >= thresh:\n                    if hits is None:\n"
+               + "                        hits = [(x, r)]\n                    else:\n"
+               + "                        hits.append((x, r))\n            return hits\n"
+               + "        scores._scan_hits = scan_hits\n"
+               + "        return block_ub, scores\n    return pair_ub, gear\n")
+        ns = {"ceil": math.ceil, "STEP_NOISE": STEP_NOISE}
+        exec(src, ns)
+        make = _OBJECTIVES[key] = ns["make"]
+    return make
 
 
 class ExactPoolCache:
@@ -473,6 +589,45 @@ class ExactGearsetOptimizer:
         """Admissible UPPER bound on the numerator over remaining slots.
         R is the per-axis suffix reserve dict at the current slot index."""
         raise NotImplementedError
+
+    def _product_factors(self):
+        """[(expression, axes)] when score = product of the expressions (each
+        written with its axes' names, above 0 and nondecreasing in them) * g,
+        with g nondecreasing in the other MAX axes and nonincreasing in the MIN
+        axes; else None. Plus the constants the expressions use."""
+        return None, {}
+
+    def _dominance_axes(self, box):
+        """(MAX axes compared one by one, corner counts, make_dt options)."""
+        factors, consts = self._product_factors() if box is not None else (None, {})
+        if not factors:
+            return self.MAX_AXES, (), {}
+        consts = dict(consts); logs = []; used = set()
+        for expr, axes in factors:
+            used.update(axes)
+            for a in axes:
+                consts[f"lo_{a}"], consts[f"hi_{a}"] = box[a]
+            for corner in itertools.product(("lo", "hi"), repeat=len(axes)):
+                sub = {a: f"(vt[{self.AXES.index(a)}] + {end}_{a})" for a, end in zip(axes, corner)}
+                logs.append(re.sub(r"[A-Za-z_]\w*", lambda m: sub.get(m[0], m[0]), expr))
+        return (tuple(a for a in self.MAX_AXES if a not in used),
+                tuple(2 ** len(axes) for _, axes in factors), {"logs": tuple(logs), "consts": consts})
+
+    def _axis_box(self, slot_lists, metas, picks=()):
+        """{axis: (lo, hi)} over one optional pick per slot list and any set
+        metas; `picks` lists (items, how many can be picked)."""
+        box = {}
+        for a in self.AXES:
+            lo = hi = 0.0
+            for items, n in (*((lst, 1) for lst in slot_lists), *picks):
+                vals = sorted(it.stats.get(a, 0.0) for it in items)
+                lo += sum(v for v in vals[:n] if v < 0.0)
+                hi += sum(v for v in vals[-n:] if v > 0.0) if n else 0.0
+            for m in metas:
+                lo += min(0.0, m.stats.get(a, 0.0))
+                hi += max(0.0, m.gain.get(a, 0.0))
+            box[a] = (lo, hi)
+        return box
 
     # ── shared steps denominator (identical across categories) ─────────────
     def steps(self, S0, kappa, WE_level, s):
@@ -945,9 +1100,12 @@ class ExactGearsetOptimizer:
         in the group with raw axis value >= H_a is guaranteed to saturate C_a in
         EVERY completion, so capping its dominance key at H_a is provably exact."""
         sat_caps = self._saturation_caps(kappa, base)
+        hv = _Headroom()
+        if self._product_factors()[0]:
+            hv.box = {a: (lo + base.get(a, 0.0), hi + base.get(a, 0.0))
+                      for a, (lo, hi) in self._axis_box(comp_slot_lists, comp_metas).items()}
         if not sat_caps:
-            return {}
-        hv = {}
+            return hv
         cap_axis = self.CAP_AXIS
         for ax, cap in sat_caps.items():
             if cap is None:
@@ -969,9 +1127,10 @@ class ExactGearsetOptimizer:
         return hv
 
     @staticmethod
-    def _sfs_prune_tuples(items):
+    def _sfs_prune_tuples(items, tails=()):
         """Pareto prune of tuples whose indices 0, 3 and 4 are (dt, comp, tb),
-        where higher is better on every coordinate of `dt`. Of states with equal
+        where higher is better on every coordinate of `dt` (see _dominance_src
+        for its last sum(tails) entries). Of states with equal
         `dt` it keeps the highest tb, then the fewest pieces.
 
         Sorting by (fsum(dt), dt) descending puts every dominator before the
@@ -990,10 +1149,11 @@ class ExactGearsetOptimizer:
         uniq = list(by_dt.values())
         if len(uniq) <= 1:
             return uniq
-        _fsum = math.fsum
-        uniq.sort(key=lambda s: (_fsum(s[0]), s[0]), reverse=True)
+        ncoord = len(uniq[0][0]) - sum(tails)
+        _dt_sum = _sum_key(ncoord, tails)
+        uniq.sort(key=lambda s: (_dt_sum(s[0]), s[0]), reverse=True)
 
-        dominated = _unrolled_scan(len(uniq[0][0]))
+        dominated = _unrolled_scan(ncoord, tails)
         kept = []
         blocks = []
         for s in uniq:
@@ -1152,12 +1312,13 @@ class ExactGearsetOptimizer:
             active_kw_idxs = ()
         has_min_req = any(x > 0 for x in min_req_t)
 
-        max_idxs = tuple(AXES.index(a) for a in self.MAX_AXES)
-        min_idxs = tuple(AXES.index(a) for a in self.MIN_AXES)
         hv = headroom or {}
-        max_caps = tuple(hv.get(a, None) for a in self.MAX_AXES)
+        box = getattr(headroom, "box", None)
+        max_axes, tails, _ = self._dominance_axes(box)
+        max_idxs = tuple(AXES.index(a) for a in max_axes)
+        min_idxs = tuple(AXES.index(a) for a in self.MIN_AXES)
+        max_caps = tuple(hv.get(a, None) for a in max_axes)
         has_caps = any(c is not None for c in max_caps)
-        n_akw = len(active_kw_idxs)
 
         # `headroom` covers the other groups only. A partial state can still lose
         # value to this group's later slots and metas, so the cap after slot i is
@@ -1176,13 +1337,24 @@ class ExactGearsetOptimizer:
                             lo += mv[ax]
                     drag[p] += lo
         cur_caps = max_caps
-        _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps)
+
+        def _dt_after(i):
+            """make_dt for states with slots before i filled."""
+            if not tails:
+                return _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps)
+            rest = self._axis_box(cands[i:], [m for ms in metas_at[i:] for m, _ in ms])
+            _, _, opts = self._dominance_axes(
+                {a: (box[a][0] + lo, box[a][1] + hi) for a, (lo, hi) in rest.items()})
+            return _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps, **opts)
+
+        _dt_fn = _dt_after(0)
         _vec_add = _unrolled_vec_add(nax)
 
         def _make_dt(vt, kwt):
             return _dt_fn(vt, kwt, cur_caps)
 
-        _prune_sfs = self._sfs_prune_tuples
+        def _prune_sfs(sts):
+            return self._sfs_prune_tuples(sts, tails)
 
         # States are (dt, vt, kwt, comp, tb, used, mask).
         def _prune_grouped(sts):
@@ -1225,8 +1397,10 @@ class ExactGearsetOptimizer:
             cp = cands_prep[i]
             mp = metas_prep[i]
             rem_after = rem_kw[i + 1] if has_min_req else None
-            recap = has_caps and step_caps[i + 1] != cur_caps
+            recap = tails or (has_caps and step_caps[i + 1] != cur_caps)
             cur_caps = step_caps[i + 1]
+            if tails:
+                _dt_fn = _dt_after(i + 1)
             if recap:
                 states = [_recap(st) for st in states]
             if not cp and not mp:
@@ -1326,10 +1500,11 @@ class ExactGearsetOptimizer:
             else:
                 cross.append(m)
 
-        if cross:
+        ring_side = getattr(self, "_ring_side", ())
+        if cross or ring_side:
             # Handle cross-group armor+ring set metas (e.g. Adventuring amulet
             # neck + Adventuring ring) by moving the armor slot(s) into R_slots.
-            move_to_r = set()
+            move_to_r = set(ring_side)
             for m in cross:
                 ms = set(m.slots)
                 if ms <= (g_set | r_set):
@@ -1367,7 +1542,7 @@ class ExactGearsetOptimizer:
         return self._combine_best(F1, F2, reqs, X0, S0, kappa, WE_level, base_stats)
 
     def _mitm_frontiers(self, slots, metas, reqs, kappa=None, WE_level=0.0,
-                        base_stats=None, part=None):
+                        base_stats=None, part=None, joint=None):
         """Build the MITM Pareto frontiers for `slots` + `metas`. When `kappa`
         and `base_stats` are provided, applies exact per-group saturation
         headroom caps and dynamically merges the smallest pair among (FG, FT, FR).
@@ -1383,7 +1558,9 @@ class ExactGearsetOptimizer:
         use_hr = (kappa is not None and base_stats is not None)
         g_lists = [slots.get(sl, []) for sl in g_slots]
         t_lists = [slots.get(sl, []) for sl in t_slots]
-        r_lists = [slots.get(sl, []) for sl in r_slots]
+        top, variants, boosted_ids = joint or ({}, (), ())
+        r_lists = [[*slots.get(sl, []), *(it for _, v in variants for it in v.get(sl, ()))]
+                   for sl in r_slots]
 
         hr_g = self._compute_headroom(kappa, base_stats, WE_level, t_lists + r_lists, t_metas + r_metas) if use_hr else None
         hr_t = self._compute_headroom(kappa, base_stats, WE_level, g_lists + r_lists, g_metas + r_metas) if use_hr else None
@@ -1396,12 +1573,13 @@ class ExactGearsetOptimizer:
             mk_g = {k: self._max_kw_supply(k, g_lists, g_metas) for k in reqs}
             mk_t = {k: self._max_kw_supply(k, t_lists, t_metas) for k in reqs}
             mk_r = {k: self._max_kw_supply(k, r_lists, r_metas) for k in reqs}
+            mk_r.update(top)
             for k, need in reqs.items():
                 if mk_g[k] + mk_t[k] + mk_r[k] < need:
                     return None
             min_req_g = {k: max(0, reqs[k] - mk_t[k] - mk_r[k]) for k in reqs}
             min_req_t = {k: max(0, reqs[k] - mk_g[k] - mk_r[k]) for k in reqs}
-            min_req_r = {k: max(0, reqs[k] - mk_g[k] - mk_t[k]) for k in reqs}
+            min_req_r = {k: 0 if k in top else max(0, reqs[k] - mk_g[k] - mk_t[k]) for k in reqs}
 
         FG = self._group_collapse([(sl, slots.get(sl, [])) for sl in g_slots], g_metas, reqs, headroom=hr_g, min_req=min_req_g)
         if not FG:
@@ -1409,7 +1587,17 @@ class ExactGearsetOptimizer:
         FT = self._group_collapse([(sl, slots.get(sl, [])) for sl in t_slots], t_metas, reqs, headroom=hr_t, min_req=min_req_t)
         if not FT:
             return None
-        FR = self._group_collapse([(sl, slots.get(sl, [])) for sl in r_slots], r_metas, reqs, headroom=hr_r, min_req=min_req_r)
+        FR = []
+        for supply, vslots in ((top, {}), *variants):
+            part_r = self._group_collapse([(sl, vslots.get(sl, slots.get(sl, []))) for sl in r_slots],
+                                          r_metas, reqs, headroom=hr_r, min_req=min_req_r)
+            if vslots:
+                part_r = [st for st in part_r if any(iid in boosted_ids for _, iid in st["comp"])]
+            if joint:
+                part_r = [{**st, "kw": {**st["kw"], **supply},
+                           "kwt": tuple(supply.get(k, n) for k, n in zip(reqs, st["kwt"]))}
+                          for st in part_r]
+            FR += part_r
         if not FR:
             return None
 
@@ -1439,7 +1627,8 @@ class ExactGearsetOptimizer:
         recipe's base_steps/kappa/WE_level/base_stats (combine-time). Character
         is fixed within a run (keyed by identity), and the pet/consumable pools
         are skill-scoped, so (char, skill, location, reqs, pet-sig, consumable-sig)
-        uniquely identifies the frontier build. The cache is run-scoped (cleared
+        uniquely identifies the frontier build, except for the headroom that
+        callers prune the tools with. The cache is run-scoped (cleared
         per run) so character identity never collides across runs."""
         if isinstance(location, str):
             loc_id = location
@@ -1705,10 +1894,11 @@ class ExactGearsetOptimizer:
         rk = tuple(reqs)
         nrk = len(rk)
         req_caps = tuple(reqs[k] for k in rk)
-        max_idxs = tuple(AXES.index(a) for a in self.MAX_AXES)
-        min_idxs = tuple(AXES.index(a) for a in self.MIN_AXES)
         hv = headroom or {}
-        max_caps = tuple(hv.get(a, None) for a in self.MAX_AXES)
+        max_axes, tails, dt_opts = self._dominance_axes(getattr(headroom, "box", None))
+        max_idxs = tuple(AXES.index(a) for a in max_axes)
+        min_idxs = tuple(AXES.index(a) for a in self.MIN_AXES)
+        max_caps = tuple(hv.get(a, None) for a in max_axes)
         has_caps = any(c is not None for c in max_caps)
         rng_ax = range(nax)
         rng_rk = range(nrk)
@@ -1733,7 +1923,7 @@ class ExactGearsetOptimizer:
         append = cand.append
         z_kw = ()
         _vec_add = _unrolled_vec_add(nax)
-        _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps)
+        _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps, **dt_opts)
         if nrk:
             for vT, kT, cT, tbT in pT:
                 for vR, kR, cR, tbR in pR:
@@ -1746,7 +1936,7 @@ class ExactGearsetOptimizer:
                     nv = _vec_add(vT, vR)
                     append((_dt_fn(nv, z_kw, max_caps), nv, z_kw, cT + cR, tbT + tbR))
 
-        kept = self._sfs_prune_tuples(cand)
+        kept = self._sfs_prune_tuples(cand, tails)
         return [
             {
                 "v": dict(zip(AXES, s[1])),
@@ -1772,30 +1962,24 @@ class ExactGearsetOptimizer:
             self._pool_cache = (pool_cache if pool_cache is not None and pool_cache.character is character
                                 else ExactPoolCache(character))
             self._sol_key = None; self._sol_hit = False
-            if self._tool_frontier_cache is None:
-                self._tool_frontier_cache = {}
+            self._fixed_stats = (base_stats or {}, input_item)
             best = None; exhausted = False
-            levels = self._tool_set_levels(activity, character, skill, location)
-            pending = [next(levels)]
-            while pending:
-                counts = pending.pop(0)
-                gearset = self._solve_level(counts, True, activity, character, skill, location,
-                                            base_stats, pets, consumables, input_item)
+            # One solve for all tool set counts at once if the groups allow it,
+            # else one solve per count.
+            self._joint = (getattr(self, "_MITM_ENABLED", False)
+                           and not getattr(self, "_MITM_VALIDATE", True)
+                           and not getattr(self, "PINNED", None))
+            self._joint_failed = False
+            for self._tool_set_counts in self._tool_set_solves(activity, character, skill, location):
+                self.last_run_budget_exhausted = False
+                self._solved_r = float("-inf")
+                gearset = self._run(activity, character, skill, location, base_stats or {},
+                                    pets, consumables, input_item)
                 if self._sol_hit:
                     return gearset
                 exhausted = exhausted or self.last_run_budget_exhausted
                 if gearset and (best is None or self._solved_r > best[0] + 1e-12 * abs(best[0])):
                     best = (self._solved_r, gearset, self._solve_state())
-                if not counts:
-                    pending = list(levels)
-                    # Set bonuses only grow with the count, so the highest one
-                    # without its tools bounds every other solve.
-                    if pending and best is not None and not exhausted:
-                        self._solve_level(pending[-1], False, activity, character, skill, location,
-                                          base_stats, pets, consumables, input_item)
-                        if (not self.last_run_budget_exhausted
-                                and self._solved_r <= best[0] + 1e-12 * abs(best[0])):
-                            break
             self.last_run_budget_exhausted = exhausted
             if best is None:
                 return None
@@ -1806,15 +1990,13 @@ class ExactGearsetOptimizer:
         except Exception:
             return None
 
-    def _solve_level(self, counts, need_tools, activity, character, skill, location,
-                     base_stats, pets, consumables, input_item):
-        """Solve with the set bonuses of `counts`, requiring that many set tools
-        only if `need_tools`."""
-        self._tool_set_counts, self._need_set_tools = counts, need_tools
-        self.last_run_budget_exhausted = False
-        self._solved_r = float("-inf")
-        return self._run(activity, character, skill, location, base_stats or {},
-                         pets, consumables, input_item)
+    def _tool_set_solves(self, activity, character, skill, location):
+        if self._joint:
+            yield {}
+            if not self._joint_failed:
+                return
+            self._joint = False
+        yield from self._tool_set_levels(activity, character, skill, location)
 
     def _solve_state(self):
         """What a solve leaves behind besides its gearset, for subclasses."""
@@ -1913,9 +2095,25 @@ class ExactGearsetOptimizer:
                     for ii in (getattr(activity, "input_items", []) or [])
                     if getattr(ii, "type", None) == "keyword"}
         reqs = {k.lower(): v for k, v in kc.items() if k.lower() not in input_kw}
-        if self._need_set_tools:
-            for name, n in self._tool_set_counts.items():
-                reqs[name] = max(n, reqs.get(name, 0))
+        for name, n in self._tool_set_counts.items():
+            reqs[name] = max(n, reqs.get(name, 0))
+        # A joint solve needs the highest count of each set. Ring-side states
+        # supply whatever part of it their own bonuses don't need, so a pair
+        # meets it when the tools have the count the ring side was scored with.
+        _levels = (list(self._tool_set_levels(activity, character, skill, location))[1:]
+                   if self._joint else [])
+        _top = {}
+        for counts in _levels:
+            for name, n in counts.items():
+                _top[name] = max(n, _top.get(name, 0))
+        _boosted_slots = {sl for sl, lst in self._pool_cache.by_slot.items() for it in lst
+                          if any(any(it is p for p in self._pool_cache.tool_sets()[name][0]) for name in _top)}
+        if any(name in reqs for name in _top) or not _boosted_slots <= {"ring", *self.SINGLE}:
+            self._joint_failed = True
+            return None
+        reqs.update(_top)
+        self._ring_side = tuple(sorted(_boosted_slots - {"ring"})) if _levels else ()
+        _level_sig = tuple(tuple(sorted(c.items())) for c in _levels)
         excl = {"primary", "secondary"}
         _excluded_kw = {str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())}
         _kwlr = tuple(sorted(
@@ -1957,9 +2155,7 @@ class ExactGearsetOptimizer:
         # already built the frontiers for this (skill, location, reqs, pools),
         # skip the whole expensive build (make / pool_frontier / group_collapse)
         # and go straight to the combine on the cached frontiers, rescaling the
-        # A_coins numerator axis for this recipe's k. Cached frontiers are built
-        # WITHOUT saturation headroom (pool-only; kappa/WE_level/base_stats enter
-        # the combine), so reuse across recipes with different caps is exact.
+        # A_coins numerator axis for this recipe's k.
         _fcache = getattr(self, "_frontier_cache", None)
         _fkey = None
         if (_fcache is not None and not getattr(self, "_ESTIMATE_ONLY", False)
@@ -1968,12 +2164,18 @@ class ExactGearsetOptimizer:
             # weights must stand in the same proportion to C0 as the build's.
             _k_sig = tuple(sorted((a, round(float(v) / self._C0, 8))
                                   for a, v in (getattr(self, "_k", None) or {}).items()))
+            # The tool frontier is pruned with the efficiency cap and base stats,
+            # so only recipes that agree on them can share it.
+            _base = self._build_base_axis(base_stats, character, skill, location, input_item)
             _fkey = (
                 self._frontier_key(character, skill, location, reqs, pets, consumables),
                 tuple(self.AXES), tuple(self.MAX_AXES), tuple(self.MIN_AXES),
-                _kwlr,
+                _kwlr, _level_sig,
                 bool(self._one_time),
                 _k_sig,
+                round(kappa, 8), round(float(WE_level), 8),
+                tuple(round(v / self._C0 if a == "A_coins" else v, 8)
+                      for a, v in sorted(_base.items())),
             )
             _hit = _fcache.get(_fkey)
             if _hit is not None:
@@ -1981,7 +2183,6 @@ class ExactGearsetOptimizer:
                 _f = self._C0 / _C0b
                 _FGr = self._rescale_acoins(_FG, _f)
                 _FAr = self._rescale_acoins(_FA, _f)
-                _base = self._build_base_axis(base_stats, character, skill, location, input_item)
                 _r, _load, _s = self._combine_best(_FGr, _FAr, reqs, X0, S0, kappa, WE_level, _base)
                 if _load is None:
                     return None
@@ -2005,7 +2206,7 @@ class ExactGearsetOptimizer:
                 tuple(self.AXES), tuple(self.MAX_AXES), tuple(self.MIN_AXES),
                 round(float(kappa), 8), round(float(WE_level), 8),
                 tuple((a, round(float(_base_pre.get(a, 0.0)), 8)) for a in AXES),
-                _kwlr,
+                _kwlr, _level_sig,
                 bool(self._one_time),
             )
             _mhit = _mcache.get(_mkey)
@@ -2049,14 +2250,13 @@ class ExactGearsetOptimizer:
         _ctx_item_stats = _pc.item_stats_map(skill, location, activity)
 
         refs_single = {}; refs_meta = {}; refs_pool = {}
-
         _tool_sets = _pc.tool_sets()
-        _set_boosted = {id(it) for name in self._tool_set_counts for it in _tool_sets[name][0]}
+        _set_boosted = {id(it) for name in (*self._tool_set_counts, *_top) for it in _tool_sets[name][0]}
         # Offered even when none of their stats score, so that they fill a slot
         # that would otherwise stay empty.
         _set_fillers = {id(it) for pieces, _ in _tool_sets.values() for it in pieces}
 
-        def make(data_items, force=False):
+        def make(data_items, force=False, counts=self._tool_set_counts):
             out = []
             for it in data_items:
                 stats = _ctx_item_stats.get(id(it)) if id(it) not in _set_boosted else None
@@ -2064,7 +2264,7 @@ class ExactGearsetOptimizer:
                     try:
                         stats = it.get_stats_for_skill(skill=skill, location=location, activity=activity,
                                                        character=character,
-                                                       set_piece_counts=self._tool_set_counts or None)
+                                                       set_piece_counts=counts or None)
                     except Exception:
                         continue
                     if id(it) not in _set_boosted:
@@ -2082,7 +2282,10 @@ class ExactGearsetOptimizer:
                 keep = [k for k in kws if k in reqs] if reqs else []
                 if not force and not self._rel(v) and not keep and id(it) not in _set_fillers:
                     continue
-                iid = _item_id(it); refs_single[iid] = it
+                iid = _item_id(it)
+                if refs_single.get(iid, it) is not it:
+                    iid = (*iid, len(refs_single))  # e.g. one pet at two levels
+                refs_single[iid] = it
                 out.append(_It(iid, v, keep, toks, tb, owned_qty.get(iid, 1)))
             return out
 
@@ -2106,13 +2309,17 @@ class ExactGearsetOptimizer:
               4. Flat-tuple SFS (Sort-Filter-Skyline) Pareto merge.
               5. Final ban-free & size-free Pareto prune with empty output
                  tokens (tool tokens never affect any non-tool slot)."""
-            _PMAXA = self.MAX_AXES; _PMINA = self.MIN_AXES; _PRK = tuple(reqs)
+            _HV = headroom or {}
+            _box = getattr(headroom, "box", None)
+            _dp_box = _box and {a: (_box[a][0] + lo, _box[a][1] + hi) for a, (lo, hi) in
+                                self._axis_box((), (), [(items, K)]).items()}
+            _PMAXA, tails, _dt_opts = self._dominance_axes(_dp_box)
+            _PMINA = self.MIN_AXES; _PRK = tuple(reqs)
             nax = len(AXES)
             nrk = len(_PRK)
             req_caps = tuple(reqs[k] for k in _PRK)
             max_idxs = tuple(AXES.index(a) for a in _PMAXA)
             min_idxs = tuple(AXES.index(a) for a in _PMINA)
-            _HV = headroom or {}
             max_caps = tuple(_HV.get(a, None) for a in _PMAXA)
             has_caps = any(c is not None for c in max_caps)
             rng_ax = range(nax)
@@ -2188,17 +2395,18 @@ class ExactGearsetOptimizer:
                             drag[p] += itv[ax]
             cur_caps = step_caps[1] if n_items else max_caps
 
-            _fsum = math.fsum
-            _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps)
+            _ncoord = len(max_idxs) + len(min_idxs) + nrk
+            _dt_sum = _sum_key(_ncoord, tails)
+            _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps, **_dt_opts)
 
             def _make_dt(vt, kwt):
                 dt = _dt_fn(vt, kwt, cur_caps)
-                return dt, _fsum(dt)
+                return dt, _dt_sum(dt)
 
             # States are (dt, ban, size, vt, kwt, comp, tb, dt_sum), kept sorted by
             # dt_sum descending; fsum rounds monotonically so a dominator's dt_sum
             # is never below the state it dominates.
-            _ge = operator.ge
+            _covers = _unrolled_pair_dom(_ncoord, tails)
 
             def _dom(k, s):
                 """k makes s redundant: at least as good on every dt coordinate
@@ -2207,11 +2415,11 @@ class ExactGearsetOptimizer:
                 if s[2] < K and (k[2] > s[2] or (k[1] & ~s[1])):
                     return False
                 kdt = k[0]; sdt = s[0]
-                if not all(map(_ge, kdt, sdt)):
+                if not _covers(kdt, sdt):
                     return False
                 return not (k[6] < s[6] and kdt == sdt)
 
-            _dominated = _unrolled_pool_scan(len(max_idxs) + len(min_idxs) + nrk, K)
+            _dominated = _unrolled_pool_scan(_ncoord, K, tails)
 
             def _drop_tail(lst, s):
                 thr = s[7]
@@ -2304,8 +2512,12 @@ class ExactGearsetOptimizer:
 
             # Final ban-free & size-free Pareto prune (no more tools can be added,
             # and tool tokens never conflict with any non-tool slot).
+            if tails:
+                _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps,
+                                            **self._dominance_axes(_box)[2])
+                fr = [(_dt_fn(s[3], s[4], cur_caps), *s[1:]) for s in fr]
             final_tups = [(s[0], s[3], s[4], s[5], s[6]) for s in fr]
-            final_tups = self._sfs_prune_tuples(final_tups)
+            final_tups = self._sfs_prune_tuples(final_tups, tails)
 
             _merge_ms = (_pt.perf_counter() - _t0) * 1000.0
             if _peak > 50000:
@@ -2372,6 +2584,15 @@ class ExactGearsetOptimizer:
         # swallowed to None -> every job (coins/xp/chests/new_items) silently
         # fell back to greedy. The gear/tool quality-dedup (the Wanderlust fix)
         # lives on by_slot above and is unaffected. (regression from 35a18bf1)
+        _variants = []
+        for counts in _levels:
+            ring = make(by_slot.get("ring", []), counts=counts)
+            _variants.append(({name: n - counts.get(name, 0) for name, n in _top.items()},
+                              {"ring1": ring, "ring2": ring,
+                               **{sl: self._prune(make(by_slot.get(sl, []), counts=counts), reqs)
+                                  for sl in self._ring_side}}))
+        _boosted_ids = {iid for iid, it in refs_single.items() if id(it) in _set_boosted}
+
         slots["pet"] = self._prune(make(pets or []), reqs)
         slots["consumable"] = self._prune(make(consumables or []), reqs)
         base = (_base_pre if _base_pre is not None
@@ -2450,8 +2671,11 @@ class ExactGearsetOptimizer:
                         if pin_ring is not None and "ring1" in combo:
                             continue
                         mid = f"{sname}|{r}|" + "/".join(combo)
+                        if mid in refs_meta:
+                            mid += f"#{len(metas)}"
                         refs_meta[mid] = [(combo[j], chosen[j]) for j in range(len(combo))]
-                        metas.append(_Meta(mid, list(combo), tot, meta_kws, [_item_id(x) for x in chosen], meta_tb))
+                        metas.append(_Meta(mid, list(combo), tot, meta_kws, [_item_id(x) for x in chosen], meta_tb,
+                                           {a: v - base_tot.get(a, 0.) for a, v in tot.items()}))
 
         # ── tool frontier build with saturation-headroom caps (fc-preopt Step 2)
         # Now that base (incl service + level + collectibles + input), every
@@ -2468,9 +2692,9 @@ class ExactGearsetOptimizer:
         # terms <= 0 so L_a is a true lower bound (conservative; extra negative
         # terms only relax the cap, never over-clip). W keeps max(.,0) so the cap
         # never goes below the old kappa-WE_level ceiling on normal stations.
-        _nontool_slot_lists = [slots[sl] for sl in self.SINGLE] + \
-            [slots.get("ring1", []), slots.get("ring2", []),
-             slots.get("pet", []), slots.get("consumable", [])]
+        _nontool_slot_lists = [
+            [*slots.get(sl, []), *(it for _, v in _variants for it in v.get(sl, ()))]
+            for sl in (*self.SINGLE, "ring1", "ring2", "pet", "consumable")]
 
         # Early global keyword-feasibility check: if even the conservative upper
         # bound across all non-tool slots + metas + top-n_tools tools cannot
@@ -2479,6 +2703,8 @@ class ExactGearsetOptimizer:
         if reqs:
             _nt_cap = int(n_tools)
             for _rk, _rneed in reqs.items():
+                if _rk in _top:
+                    continue
                 _max_sup = self._max_kw_supply(_rk, _nontool_slot_lists, metas)
                 if _nt_cap > 0 and _tool_its:
                     _tks = sorted((it.keywords.count(_rk) for it in _tool_its), reverse=True)
@@ -2500,29 +2726,23 @@ class ExactGearsetOptimizer:
         # cache stores BOTH the frontier list AND its refs_pool entries, and a hit
         # restores both; otherwise reconstruction sees empty tool slots and the
         # objective silently changes (the bug the earlier hoist attempts hit).
-        # Frontiers stored in _frontier_cache are reused across recipes with
-        # other caps, so they are built without headroom.
-        _tool_hv = None if _fkey is not None else _HV
         _tfc = getattr(self, "_tool_frontier_cache", None)
         _tfkey = None
         _cached = None
         if _tfc is not None:
-            _hv_sig = (tuple(sorted((a, round(float(h), 6)) for a, h in _tool_hv.items()))
-                       if _tool_hv is not None else None)
             _tfkey = (skill, str(location), int(n_tools),
                       tuple(sorted((it.id, it.qty) for it in _tool_its)),
                       frozenset(reqs.items()),
                       tuple(self.MAX_AXES), tuple(self.MIN_AXES),
-                      _hv_sig,
-                      tuple(sorted(self._tool_set_counts.items()))
-                      if any(id(refs_single[it.id]) in _set_boosted for it in _tool_its) else ())
+                      tuple(sorted((a, round(float(h), 6)) for a, h in _HV.items())),
+                      tuple(sorted(_HV.box.items())) if _HV.box else None)
             _cached = _tfc.get(_tfkey)
         if _cached is not None:
             _cf, _crefs = _cached
             slots["tools"] = list(_cf)
             refs_pool.update(_crefs)
         else:
-            slots["tools"] = pool_frontier(_tool_its, n_tools, headroom=_tool_hv)
+            slots["tools"] = pool_frontier(_tool_its, n_tools, headroom=_HV)
             if _tfkey is not None:
                 _tfc[_tfkey] = (list(slots["tools"]),
                                 {it.id: refs_pool[it.id]
@@ -2548,6 +2768,10 @@ class ExactGearsetOptimizer:
                       and not getattr(self, "GREEDY_SEED_ONLY", False))
         _mitm_part = self._partition_mitm_groups(slots, metas) if _want_mitm else None
         _use_mitm = _mitm_part is not None
+        if _levels and not _use_mitm:
+            self._joint_failed = True
+            return None
+        _joint = (_top, _variants, _boosted_ids) if _levels else None
         if _want_mitm and not _use_mitm:
             print(f"[MITM-SKIP] {getattr(activity, 'name', '?')} reqs={len(reqs)} "
                   f"metas={len(metas)} partition=None")
@@ -2555,7 +2779,12 @@ class ExactGearsetOptimizer:
             # Recipe frontier cache MISS: build the frontiers once and store them
             # (plus the reference maps needed to reconstruct the gearset) so the
             # sibling recipes at this (skill, location, reqs, pools) reuse them.
-            _fr = self._mitm_frontiers(slots, metas, reqs, part=_mitm_part)
+            _fr = self._mitm_frontiers(slots, metas, reqs, kappa=kappa,
+                                       WE_level=WE_level, base_stats=base,
+                                       part=_mitm_part, joint=_joint)
+            if _levels and _fr is None:
+                self._joint_failed = True
+                return None
             if _fr is not None:
                 _FG, _FT, _FR, _FA = _fr
                 _fcache[_fkey] = (_FG, _FT, _FR, _FA, refs_single, refs_meta, refs_pool,
@@ -2569,7 +2798,10 @@ class ExactGearsetOptimizer:
             _t0 = _t.perf_counter()
             _fr_m = self._mitm_frontiers(slots, metas, reqs, kappa=kappa,
                                          WE_level=WE_level, base_stats=base,
-                                         part=_mitm_part)
+                                         part=_mitm_part, joint=_joint)
+            if _levels and _fr_m is None:
+                self._joint_failed = True
+                return None
             if _fr_m is not None:
                 _F1m, _FTm, _FRm, _F2m = _fr_m
                 if _mkey is not None:
@@ -2616,9 +2848,9 @@ class ExactGearsetOptimizer:
             r, load, _sw = self._optimize(slots, metas, X0, S0, kappa, WE_level, reqs, excl, base)
         if self._dump_active:
             self._run_slot_order_ab(slots, metas, X0, S0, kappa, WE_level, reqs, excl, base, r)
-        self._solved_r = r
         if load is None:
             return None
+        self._solved_r = r
         gearset = self._reconstruct_gearset(load, refs_single, refs_meta, refs_pool, n_tools)
         if self.debug:
             self._debug_log(activity, character, skill, location, gearset, slots, refs_single,

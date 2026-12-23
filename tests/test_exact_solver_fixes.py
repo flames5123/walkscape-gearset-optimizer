@@ -158,7 +158,7 @@ def count_runs(monkeypatch, cls):
     run = cls._run
 
     def counted(self, *args, **kwargs):
-        runs.append((dict(self._tool_set_counts), getattr(self, "_need_set_tools", True)))
+        runs.append(dict(self._tool_set_counts))
         return run(self, *args, **kwargs)
 
     monkeypatch.setattr(cls, "_run", counted)
@@ -196,11 +196,14 @@ def test_unfinished_solves_are_not_reused(monkeypatch):
 
 
 @pytest.mark.parametrize("bonus, wins", [(0.1, False), (0.8, True)])
-def test_set_tool_solves_are_skipped_when_they_cannot_win(monkeypatch, bonus, wins):
-    runs = count_runs(monkeypatch, ExactXpOptimizer)
+def test_one_solve_covers_every_set_tool_count(monkeypatch, bonus, wins):
     rings = [MockItem(f"Plain ring {i}", "ring", {"bonus_xp_percent": 0.3}) for i in (1, 2)]
-    gear = ExactXpOptimizer().optimize(
-        ACTIVITY, MockCharacter(set_items(bonus) + rings, tool_slots=2), skill="mining")
-    assert runs[:2] == [({}, True), ({SET: 2}, False)]
-    assert runs[2:] == ([({SET: 1}, True), ({SET: 2}, True)] if wins else [])
-    assert ("Set tool 1" in {it.name for it in gear.values() if it is not None}) == wins
+    character = MockCharacter(set_items(bonus) + rings, tool_slots=2)
+    for mitm in (False, True):
+        runs = count_runs(monkeypatch, ExactXpOptimizer)
+        opt = ExactXpOptimizer()
+        opt._MITM_ENABLED, opt._MITM_VALIDATE = mitm, False
+        gear = opt.optimize(ACTIVITY, character, skill="mining")
+        assert ("Set tool 1" in {it.name for it in gear.values() if it is not None}) == wins
+        assert len(runs) == (1 if mitm else 3)
+        monkeypatch.undo()

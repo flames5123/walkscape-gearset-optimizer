@@ -3476,28 +3476,11 @@ def run_optimizer_for_job(job: ReportJob, character,
                     import util.exact_activity_xp_optimizer as _exmod
                 else:
                     import util.exact_target_rate_optimizer as _exmod
-                # 2026-08-14 (jwbail): ALWAYS run the greedy-comparison valve for
-                # target_items, even when the exact solve is "proven optimal" on
-                # ITS objective. The exact objective (get_expected_drop_rate rate
-                # / currency value) can diverge from the report's DISPLAY metric
-                # for fine variants and currency aggregates, so a proven-optimal
-                # exact gearset was landing WORSE than greedy on the shown metric
-                # (the prod-vs-testing regression). Forcing the valve + scoring
-                # _xps on the true display metric keeps exact ONLY when it beats
-                # greedy on what the user sees. Other categories keep the fast path.
-                # 2026-08-14 (jwbail): force the greedy-comparison valve ONLY for
-                # target_items CURRENCY (AGT/Sea Shells) — its value model is still
-                # a linear approximation (the AGT regression) pending the per-drop
-                # fine extension. MATERIAL scopes (fine now via the exact
-                # multiplicative-FMF optimizer, non-fine via exact_target_rate) are
-                # exact and trust the proven-optimal fast path; they only fall to
-                # the standard budget-cut valve if the B&B exhausts its node budget
-                # (same safety net every exact category uses). Finding stays greedy
-                # (gated above). No forced greedy for material.
-                _ti_force_valve = (_exact_cat == 'target_items'
-                                   and (getattr(job, 'extras', None) or {}).get('metric_kind') == 'per_1k')
-                if (not _ti_force_valve) and (
-                        getattr(_exmod, '_USE_DINKELBACH', False)
+                # Trust the exact solve on every category. It reports itself as
+                # budget-cut when the B&B runs out of nodes, and also when a
+                # coin / currency value isn't linear in the find stats (a drop
+                # chance that gear can push to 100%); both take the valve below.
+                if (getattr(_exmod, '_USE_DINKELBACH', False)
                         or not getattr(_exmod, 'last_run_budget_exhausted', False)):
                     # Proven global optimum -> use it directly.
                     # (Dinkelbach mode: trust the engine result even if a
