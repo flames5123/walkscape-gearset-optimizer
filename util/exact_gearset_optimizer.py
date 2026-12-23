@@ -1772,17 +1772,30 @@ class ExactGearsetOptimizer:
             self._pool_cache = (pool_cache if pool_cache is not None and pool_cache.character is character
                                 else ExactPoolCache(character))
             self._sol_key = None; self._sol_hit = False
+            if self._tool_frontier_cache is None:
+                self._tool_frontier_cache = {}
             best = None; exhausted = False
-            for self._tool_set_counts in self._tool_set_levels(activity, character, skill, location):
-                self.last_run_budget_exhausted = False
-                self._solved_r = float("-inf")
-                gearset = self._run(activity, character, skill, location, base_stats or {},
-                                    pets, consumables, input_item)
+            levels = self._tool_set_levels(activity, character, skill, location)
+            pending = [next(levels)]
+            while pending:
+                counts = pending.pop(0)
+                gearset = self._solve_level(counts, True, activity, character, skill, location,
+                                            base_stats, pets, consumables, input_item)
                 if self._sol_hit:
                     return gearset
                 exhausted = exhausted or self.last_run_budget_exhausted
                 if gearset and (best is None or self._solved_r > best[0] + 1e-12 * abs(best[0])):
                     best = (self._solved_r, gearset, self._solve_state())
+                if not counts:
+                    pending = list(levels)
+                    # Set bonuses only grow with the count, so the highest one
+                    # without its tools bounds every other solve.
+                    if pending and best is not None and not exhausted:
+                        self._solve_level(pending[-1], False, activity, character, skill, location,
+                                          base_stats, pets, consumables, input_item)
+                        if (not self.last_run_budget_exhausted
+                                and self._solved_r <= best[0] + 1e-12 * abs(best[0])):
+                            break
             self.last_run_budget_exhausted = exhausted
             if best is None:
                 return None
@@ -1792,6 +1805,16 @@ class ExactGearsetOptimizer:
             return best[1]
         except Exception:
             return None
+
+    def _solve_level(self, counts, need_tools, activity, character, skill, location,
+                     base_stats, pets, consumables, input_item):
+        """Solve with the set bonuses of `counts`, requiring that many set tools
+        only if `need_tools`."""
+        self._tool_set_counts, self._need_set_tools = counts, need_tools
+        self.last_run_budget_exhausted = False
+        self._solved_r = float("-inf")
+        return self._run(activity, character, skill, location, base_stats or {},
+                         pets, consumables, input_item)
 
     def _solve_state(self):
         """What a solve leaves behind besides its gearset, for subclasses."""
@@ -1890,8 +1913,9 @@ class ExactGearsetOptimizer:
                     for ii in (getattr(activity, "input_items", []) or [])
                     if getattr(ii, "type", None) == "keyword"}
         reqs = {k.lower(): v for k, v in kc.items() if k.lower() not in input_kw}
-        for name, n in self._tool_set_counts.items():
-            reqs[name] = max(n, reqs.get(name, 0))
+        if self._need_set_tools:
+            for name, n in self._tool_set_counts.items():
+                reqs[name] = max(n, reqs.get(name, 0))
         excl = {"primary", "secondary"}
         _excluded_kw = {str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())}
         _kwlr = tuple(sorted(
@@ -2489,7 +2513,9 @@ class ExactGearsetOptimizer:
                       tuple(sorted((it.id, it.qty) for it in _tool_its)),
                       frozenset(reqs.items()),
                       tuple(self.MAX_AXES), tuple(self.MIN_AXES),
-                      _hv_sig)
+                      _hv_sig,
+                      tuple(sorted(self._tool_set_counts.items()))
+                      if any(id(refs_single[it.id]) in _set_boosted for it in _tool_its) else ())
             _cached = _tfc.get(_tfkey)
         if _cached is not None:
             _cf, _crefs = _cached

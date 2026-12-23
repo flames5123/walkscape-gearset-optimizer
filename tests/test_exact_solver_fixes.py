@@ -193,3 +193,14 @@ def test_unfinished_solves_are_not_reused(monkeypatch):
     opt.optimize(ACTIVITY, character, skill="mining", pool_cache=pool)
     assert opt.last_run_budget_exhausted
     assert not pool.solutions
+
+
+@pytest.mark.parametrize("bonus, wins", [(0.1, False), (0.8, True)])
+def test_set_tool_solves_are_skipped_when_they_cannot_win(monkeypatch, bonus, wins):
+    runs = count_runs(monkeypatch, ExactXpOptimizer)
+    rings = [MockItem(f"Plain ring {i}", "ring", {"bonus_xp_percent": 0.3}) for i in (1, 2)]
+    gear = ExactXpOptimizer().optimize(
+        ACTIVITY, MockCharacter(set_items(bonus) + rings, tool_slots=2), skill="mining")
+    assert runs[:2] == [({}, True), ({SET: 2}, False)]
+    assert runs[2:] == ([({SET: 1}, True), ({SET: 2}, True)] if wins else [])
+    assert ("Set tool 1" in {it.name for it in gear.values() if it is not None}) == wins
