@@ -1939,7 +1939,10 @@ class ExactGearsetOptimizer:
                 keep = [k for k in kws if k in reqs] if reqs else []
                 if not force and not self._rel(v) and not keep:
                     continue
-                iid = _item_id(it); refs_single[iid] = it
+                iid = _item_id(it)
+                if refs_single.get(iid, it) is not it:
+                    iid = (*iid, len(refs_single))  # e.g. one pet at two levels
+                refs_single[iid] = it
                 out.append(_It(iid, v, keep, toks, tb, owned_qty.get(iid, 1)))
             return out
 
