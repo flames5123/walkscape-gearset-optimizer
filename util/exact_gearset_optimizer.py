@@ -172,6 +172,7 @@ class ExactPoolCache:
             str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())
         )
         from util.optimization_utils import filter_items_by_quality
+        self._tool_sets = None
 
         by_slot = defaultdict(list)
         owned_qty = {}
@@ -206,6 +207,24 @@ class ExactPoolCache:
         self._item_stats_by_ctx = {}  # (skill, loc_key) -> (location, {id(it): stats})
         self._coll_stats_by_ctx = {}  # (skill, loc_key) -> (location, tuple(coll_stats))
         self._axes_by_ctx = {}        # (skill, loc_key) -> (location, all_keys, if_axes)
+
+    def tool_sets(self):
+        """{set name: (items whose bonus grows with it, how many different tools
+        count towards it)}. A set's count is the number of different worn items
+        with its name as a keyword, so for these sets the boosted items don't
+        count themselves."""
+        if self._tool_sets is None:
+            out = {}
+            for lst in self.by_slot.values():
+                for it in lst:
+                    for name in (getattr(it, "gated_stats", None) or {}).get("set_pieces") or ():
+                        if name not in self.item_kws_tokens(it)[0]:
+                            out.setdefault(name, []).append(it)
+            self._tool_sets = {
+                name: (pieces, len({t.uuid for t in self.by_slot.get("tools", ())
+                                    if name in self.item_kws_tokens(t)[0]}))
+                for name, pieces in out.items()}
+        return self._tool_sets
 
     def item_kws_tokens(self, it):
         iid = id(it)
@@ -1406,7 +1425,7 @@ class ExactGearsetOptimizer:
             f"{getattr(p, 'species', getattr(p, 'name', ''))}:{getattr(p, 'level', '')}"
             for p in (pets or [])))
         con_sig = tuple(sorted(getattr(c, "name", str(c)) for c in (consumables or [])))
-        return (id(character), str(skill).lower(), str(loc_id).lower(),
+        return (id(character), tuple(sorted(self._tool_set_counts.items())), str(skill).lower(), str(loc_id).lower(),
                 tuple(sorted(reqs.items())), pet_sig, con_sig)
 
     def _rescale_acoins(self, states, factor):
@@ -1728,10 +1747,61 @@ class ExactGearsetOptimizer:
         try:
             self._pool_cache = (pool_cache if pool_cache is not None and pool_cache.character is character
                                 else ExactPoolCache(character))
-            return self._run(activity, character, skill, location, base_stats or {},
-                             pets, consumables, input_item)
+            best = None; exhausted = False
+            for self._tool_set_counts in self._tool_set_levels(activity, character, skill, location):
+                self.last_run_budget_exhausted = False
+                self._solved_r = float("-inf")
+                gearset = self._run(activity, character, skill, location, base_stats or {},
+                                    pets, consumables, input_item)
+                exhausted = exhausted or self.last_run_budget_exhausted
+                if gearset and (best is None or self._solved_r > best[0] + 1e-12 * abs(best[0])):
+                    best = (self._solved_r, gearset, self._solve_state())
+            self.last_run_budget_exhausted = exhausted
+            if best is None:
+                return None
+            self._restore_solve_state(best[2])
+            return best[1]
         except Exception:
             return None
+
+    def _solve_state(self):
+        """What a solve leaves behind besides its gearset, for subclasses."""
+        return None
+
+    def _restore_solve_state(self, state):
+        pass
+
+    def _tool_set_levels(self, activity, character, skill, location):
+        """Yield {set name: count} for each solve needed. Sets counted by tools
+        strengthen the rings and amulet that name them, by how many different
+        tools of the set are worn. Solving for "at least n such tools" with the
+        bonuses of exactly n, for every n, covers every gearset at its true
+        score."""
+        yield {}
+        if getattr(self, "GREEDY_SEED_ONLY", False) or getattr(self, "_ESTIMATE_ONLY", False):
+            return
+        skill = skill or getattr(activity, "primary_skill", None)
+        if location is None:
+            location = next(iter(getattr(activity, "locations", None) or ()), None)
+        n_tools = character.get_tool_slots()
+        sets = self._pool_cache.tool_sets()
+
+        def vecs(counts):
+            return [self._vec(it.get_stats_for_skill(skill=skill, location=location, activity=activity,
+                                                     character=character, set_piece_counts=counts))
+                    for pieces, _ in sets.values() for it in pieces]
+
+        seen = {name: 0 for name in sets}
+        last = vecs(seen) if sets else None
+        ranges = [range(min(n, n_tools) + 1) for _, n in sets.values()]
+        for ns in itertools.product(*ranges):
+            counts = dict(zip(sets, ns))
+            if not any(ns):
+                continue
+            now = vecs(counts)
+            if len(sets) > 1 or now != last:
+                yield {name: n for name, n in counts.items() if n}
+            last = now
 
     def _run(self, activity, character, skill, location, base_stats,
              pets=None, consumables=None, input_item=None):
@@ -1784,6 +1854,8 @@ class ExactGearsetOptimizer:
                     for ii in (getattr(activity, "input_items", []) or [])
                     if getattr(ii, "type", None) == "keyword"}
         reqs = {k.lower(): v for k, v in kc.items() if k.lower() not in input_kw}
+        for name, n in self._tool_set_counts.items():
+            reqs[name] = max(n, reqs.get(name, 0))
         excl = {"primary", "secondary"}
         _excluded_kw = {str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())}
         _kwlr = tuple(sorted(
@@ -1853,6 +1925,7 @@ class ExactGearsetOptimizer:
                 _r, _load, _s = self._combine_best(_FGr, _FAr, reqs, X0, S0, kappa, WE_level, _base)
                 if _load is None:
                     return None
+                self._solved_r = _r
                 return self._reconstruct_gearset(_load, _rs, _rm, _rp, _nt)
 
         # ── generic MITM frontier cache fast-path (e.g. craft quality re-solves)
@@ -1885,6 +1958,7 @@ class ExactGearsetOptimizer:
                 # With no feasible pair, rebuild so the branch-and-bound
                 # fallback runs exactly as on a cache miss.
                 if _load is not None:
+                    self._solved_r = _r
                     return self._reconstruct_gearset(_load, _rs, _rm, _rp, _nt)
 
         _pc = self._pool_cache
@@ -1916,16 +1990,25 @@ class ExactGearsetOptimizer:
 
         refs_single = {}; refs_meta = {}; refs_pool = {}
 
+        _tool_sets = _pc.tool_sets()
+        _set_boosted = {id(it) for name in self._tool_set_counts for it in _tool_sets[name][0]}
+        # Offered even when none of their stats score, so that they fill a slot
+        # that would otherwise stay empty.
+        _set_fillers = {id(it) for pieces, _ in _tool_sets.values() for it in pieces}
+
         def make(data_items, force=False):
             out = []
             for it in data_items:
-                stats = _ctx_item_stats.get(id(it))
+                stats = _ctx_item_stats.get(id(it)) if id(it) not in _set_boosted else None
                 if stats is None:
                     try:
-                        stats = it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
+                        stats = it.get_stats_for_skill(skill=skill, location=location, activity=activity,
+                                                       character=character,
+                                                       set_piece_counts=self._tool_set_counts or None)
                     except Exception:
                         continue
-                    _ctx_item_stats[id(it)] = stats
+                    if id(it) not in _set_boosted:
+                        _ctx_item_stats[id(it)] = stats
                 v = self._vec(stats)
                 tb = 0.0
                 for _sk, _sv in stats.items():
@@ -1937,7 +2020,7 @@ class ExactGearsetOptimizer:
                         pass
                 kws, toks = _pc.item_kws_tokens(it)
                 keep = [k for k in kws if k in reqs] if reqs else []
-                if not force and not self._rel(v) and not keep:
+                if not force and not self._rel(v) and not keep and id(it) not in _set_fillers:
                     continue
                 iid = _item_id(it)
                 if refs_single.get(iid, it) is not it:
@@ -2249,6 +2332,8 @@ class ExactGearsetOptimizer:
                 if not isinstance(gs, dict) or not gs.get("set_pieces"):
                     continue
                 for sname, ths in gs["set_pieces"].items():
+                    if sname in _tool_sets:
+                        continue
                     mapped_sl = SLOTMAP.get(it.slot, it.slot)
                     if mapped_sl == "tool0":
                         continue
@@ -2472,6 +2557,7 @@ class ExactGearsetOptimizer:
             r, load, _sw = self._optimize(slots, metas, X0, S0, kappa, WE_level, reqs, excl, base)
         if self._dump_active:
             self._run_slot_order_ab(slots, metas, X0, S0, kappa, WE_level, reqs, excl, base, r)
+        self._solved_r = r
         if load is None:
             return None
         gearset = self._reconstruct_gearset(load, refs_single, refs_meta, refs_pool, n_tools)

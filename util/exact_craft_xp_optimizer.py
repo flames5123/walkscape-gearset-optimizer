@@ -145,6 +145,12 @@ class ExactCraftXpOptimizer(ExactGearsetOptimizer):
             self._below_floor = fl is not None and not (r > float(fl))
         return r, load, s
 
+    def _solve_state(self):
+        return self.last_best_s, LAST_SCORE[0], self._below_floor
+
+    def _restore_solve_state(self, state):
+        self.last_best_s, LAST_SCORE[0], self._below_floor = state
+
     def optimize(self, *a, **k):
         self._below_floor = False
         g = super().optimize(*a, **k)
@@ -346,6 +352,12 @@ def _gather_xp_class(rate_cls):
                 fl = self.SCORE_FLOOR
                 self._below_floor = fl is not None and not (r > float(fl))
             return r, load, s
+
+        def _solve_state(self):
+            return self.last_best_s, LAST_SCORE[0], self._below_floor
+
+        def _restore_solve_state(self, state):
+            self.last_best_s, LAST_SCORE[0], self._below_floor = state
 
         def optimize(self, *a, **k):
             self._below_floor = False
