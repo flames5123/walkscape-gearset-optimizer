@@ -471,6 +471,7 @@ class ExactGearsetOptimizer:
     # activity/adapter (step_floor). Default matches both.
     STEP_FLOOR = 10
     _pets = _consumables = ()
+    _fixed_stats = ({}, None)
     _tool_set_counts = {}
     _share_caps = False
 
@@ -2178,7 +2179,8 @@ class ExactGearsetOptimizer:
         _fcache = getattr(self, "_frontier_cache", None)
         _fkey = None
         if (_fcache is not None and not getattr(self, "_ESTIMATE_ONLY", False)
-                and getattr(self, "_C0", None)):
+                and getattr(self, "_C0", None)
+                and getattr(self, "_form", "linear") == "linear"):
             # A hit rescales A_coins by C0 / (the build's C0), so the find-axis
             # weights must stand in the same proportion to C0 as the build's.
             _k_sig = tuple(sorted((a, round(float(v) / self._C0, 8))
@@ -2302,8 +2304,6 @@ class ExactGearsetOptimizer:
                 if not force and not self._rel(v) and not keep and id(it) not in _set_fillers:
                     continue
                 iid = _item_id(it)
-                if refs_single.get(iid, it) is not it:
-                    iid = (*iid, len(refs_single))  # e.g. one pet at two levels
                 refs_single[iid] = it
                 out.append(_It(iid, v, keep, toks, tb, owned_qty.get(iid, 1)))
             return out
