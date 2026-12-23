@@ -4180,6 +4180,12 @@ def _decode_gearset_stats(export_string: str, node: dict,
                                     if cid == item_id:
                                         locked_item = cons
                                         break
+                        if (locked_item is not None and slot_info.get('is_fine')
+                                and not locked_item.name.endswith('(Fine)')):
+                            _fine = f'{locked_item.name} (Fine)'
+                            locked_item = next(
+                                (c for c in vars(Consumable).values()
+                                 if getattr(c, 'name', None) == _fine), locked_item)
                     except Exception:
                         locked_item = None
                 else:
