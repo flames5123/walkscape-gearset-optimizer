@@ -21,7 +21,7 @@ coins/1k via calculate_gearset_metrics, so a constant scale on the numerator is
 irrelevant.)
 """
 
-from util.exact_gearset_optimizer import ExactGearsetOptimizer
+from util.exact_gearset_optimizer import STEP_NOISE, ExactGearsetOptimizer
 
 _EXACT_NODE_BUDGET = 5_000_000
 last_run_budget_exhausted = False
@@ -146,7 +146,7 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
             eff = WE_level + (s0W + a[iW] + b[iW])
             if eff > kappa:
                 eff = kappa
-            stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (s0Sp + a[iSp] + b[iSp])) + (s0Sa + a[iSa] + b[iSa]))
+            stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (s0Sp + a[iSp] + b[iSp])) + (s0Sa + a[iSa] + b[iSa]) - STEP_NOISE)
             if stp < step_floor:
                 stp = step_floor
             bv = s0B + a[iB] + b[iB]
@@ -162,7 +162,7 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
                 eff = WE_level + (gW + b[iW])
                 if eff > kappa:
                     eff = kappa
-                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + b[iSp])) + (gSa + b[iSa]))
+                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + b[iSp])) + (gSa + b[iSa]) - STEP_NOISE)
                 if stp < step_floor:
                     stp = step_floor
                 bv = gB + b[iB]
@@ -182,7 +182,7 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
                     eff = WE_level + (gW + av[iW])
                     if eff > kappa:
                         eff = kappa
-                    stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + av[iSp])) + (gSa + av[iSa]))
+                    stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + av[iSp])) + (gSa + av[iSa]) - STEP_NOISE)
                     if stp < step_floor:
                         stp = step_floor
                     bv = gB + av[iB]

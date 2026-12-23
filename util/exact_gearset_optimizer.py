@@ -31,6 +31,11 @@ from collections import defaultdict
 import util.walkscape_constants as wc
 
 
+# Step counts are rounded up, and equal gearsets can sum their stats to
+# 0.7999999999999999 or 0.8. This keeps the noise from costing a step.
+STEP_NOISE = 1e-9
+
+
 class _It:
     __slots__ = ("id", "stats", "keywords", "tokens", "tb", "qty")
     def __init__(self, id, stats, keywords, tokens=frozenset(), tb=0.0, qty=1):
@@ -430,7 +435,7 @@ class ExactGearsetOptimizer:
     def steps(self, S0, kappa, WE_level, s):
         eff = min(WE_level + s[self.CAP_AXIS], kappa)
         base = S0 / (1.0 + eff)
-        st = max(math.ceil(base * (1.0 + s["S_pct"]) + s["S_add"]), self.STEP_FLOOR)
+        st = max(math.ceil(base * (1.0 + s["S_pct"]) + s["S_add"] - STEP_NOISE), self.STEP_FLOOR)
         # Double action reduces EXPECTED steps fractionally (no ceil) — matches
         # activities.get_expected_drop_rate. A second ceil rounds small DA away.
         return st / (1.0 + min(s["B"], 1.0))  # DA caps at 100% (1.0)
@@ -441,7 +446,7 @@ class ExactGearsetOptimizer:
         # so sub-cap branches get a much tighter (still admissible) bound.
         eff = min(WE_level + s[self.CAP_AXIS] + R[self.CAP_AXIS], kappa)
         b = S0 / (1.0 + eff)
-        st = max(math.ceil(b * (1.0 + s["S_pct"] + R["S_pct"]) + s["S_add"] + R["S_add"]), self.STEP_FLOOR)
+        st = max(math.ceil(b * (1.0 + s["S_pct"] + R["S_pct"]) + s["S_add"] + R["S_add"] - STEP_NOISE), self.STEP_FLOOR)
         return st / (1.0 + min(s["B"] + R["B"], 1.0))  # DA caps at 100% (admissible: capped <= reserve sum)
 
     def score(self, X0, S0, kappa, WE_level, s):
@@ -1489,7 +1494,7 @@ class ExactGearsetOptimizer:
                 eff = WE_level + w
                 if eff > kappa:
                     eff = kappa
-                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + sp) + sa)
+                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + sp) + sa - STEP_NOISE)
                 if stp < step_floor:
                     stp = step_floor
                 st = stp / (1.0 + min(b, 1.0))  # DA caps at 100% (1.0)
