@@ -251,6 +251,7 @@ def _gather_xp_class(rate_cls):
 
         def prepare(self, activity, character, skill, location, X0, S0, kappa, WE_level):
             super().prepare(activity, character, skill, location, X0, S0, kappa, WE_level)
+            self._X0 = X0
             rate = tuple(a for a in _RATE_AXES if a in self.AXES)
             self._rate_axes = rate
             # Finds are not disposable. When the gather beats R on its own
@@ -276,8 +277,23 @@ def _gather_xp_class(rate_cls):
             if not self._steps0 or self._steps0 <= 0:
                 self._steps0 = 1.0
 
-        def _product_factors(self):
-            return None, {}  # XP minus steps, divided by items: not a product
+        def _factor_groups(self):
+            """The score rises with XP and falls with steps. It rises with items per
+            action below 0 ('max' mode), and falls with finds above 0 ('min')."""
+            groups = [[("X0 + A_xp", ("A_xp",)), ("1.0 + P_xp", ("P_xp",))]]
+            consts = {"X0": self._X0}
+            if self._mode != "two":
+                items, more = rate_cls._product_factors(self)
+                items = [(e, axes) for e, axes in items or () if axes != ("B",)]
+                if self._mode == "min":
+                    # Double rewards don't count above 0, but break ties: gear for
+                    # one rate is also tried at others.
+                    items = [("1.0 + 1e-9 * dr", axes) if axes == ("dr",)
+                             else (f"1.0 / max({e}, 1e-30)", axes) for e, axes in items]
+                if items:
+                    groups.append(items)
+                    consts.update(more)
+            return groups, consts
 
         def _objective_key(self):
             return None  # the score also depends on alpha, beta and the find mode

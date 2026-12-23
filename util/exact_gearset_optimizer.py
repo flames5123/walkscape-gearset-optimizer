@@ -81,37 +81,46 @@ def _dominance_src(ncoord, tails):
     """(quick, full): source for "k can dominate / dominates (s0, s1, ...)".
 
     The first `ncoord` entries of a dominance tuple compare one by one. The rest
-    are the logs of the objective's product factors, `tails` giving how many
-    each factor has: its value at every corner of the range the unfilled slots
-    can still add. A ratio of two such values is monotone in what gets added, so
-    the smallest corner difference is the least a factor's log can favour k by
-    in any completion, and k wins them all when those sum to more than 0."""
+    are the logs of the factors of each product the objective is made of, `tails`
+    giving, per product, how many each factor has: its value at every corner of
+    the range the unfilled slots can still add. A ratio of two such values is
+    monotone in what gets added, so the smallest corner difference is the least a
+    factor's log can favour k by in any completion, and k has the larger product
+    in all of them when those sum to more than 0."""
     coords = [f"k[{j}] >= s{j}" for j in range(ncoord)]
     if not tails:
         full = " and ".join(coords) or "True"
         return full, full
-    mins = []; j = ncoord
-    for n in tails:
-        diffs = [f"k[{x}] - s{x}" for x in range(j, j + n)]
-        if n == 2:
-            mins.append(f"(p if (p := {diffs[0]}) < (q := {diffs[1]}) else q)")
-        else:
-            mins.append(f"min({', '.join(diffs)})")
-        j += n
-    total = f"(t := {' + '.join(mins)})"
-    # Without a clear lead, ask for every factor, so equal scores keep both.
-    each = " and ".join(f"k[{x}] >= s{x}" for x in range(ncoord, j))
-    lead = " and ".join(coords + [""])
-    return f"{lead}{total} >= 0.0", f"{lead}({total} > 1e-12 or (t >= 0.0 and {each}))"
+    quick = list(coords); exact = list(coords); j = ncoord
+    for g, group in enumerate(tails):
+        mins = []; start = j
+        for n in group:
+            diffs = [f"k[{x}] - s{x}" for x in range(j, j + n)]
+            if n == 2:
+                mins.append(f"(p if (p := {diffs[0]}) < (q := {diffs[1]}) else q)")
+            else:
+                mins.append(f"min({', '.join(diffs)})")
+            j += n
+        total = f"(t{g} := {' + '.join(mins)})"
+        # Without a clear lead, ask for every factor, so equal scores keep both.
+        each = " and ".join(f"k[{x}] >= s{x}" for x in range(start, j))
+        quick.append(f"{total} >= 0.0")
+        exact.append(f"({total} > 1e-12 or (t{g} >= 0.0 and {each}))")
+    return " and ".join(quick), " and ".join(exact)
+
+
+def _tail_len(tails):
+    return sum(map(sum, tails))
 
 
 def _sum_key(ncoord, tails):
     """A sum over a dominance tuple that never ranks a state above one that
     dominates it (each factor enters with the same number of corners)."""
-    if all(n == 2 for n in tails):
+    counts = [n for group in tails for n in group]
+    if all(n == 2 for n in counts):
         return math.fsum
     idx = list(range(ncoord)); j = ncoord
-    for n in tails:
+    for n in counts:
         idx += [j, j + n - 1]
         j += n
     pick = operator.itemgetter(*idx)
@@ -128,7 +137,7 @@ def _unrolled_scan(ncoord, tails=()):
     if fn is None:
         quick, full = _dominance_src(ncoord, tails)
         src = ("def dominated(blocks, sdt):\n"
-               f"    ({''.join(f's{j}, ' for j in range(ncoord + sum(tails)))}) = sdt\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
                "    for k, bdts in blocks:\n"
                f"        if not ({quick}):\n"
                "            continue\n"
@@ -148,7 +157,7 @@ def _unrolled_pair_dom(ncoord, tails=()):
     fn = _SCANS.get(key)
     if fn is None:
         src = ("def dominates(k, sdt):\n"
-               f"    ({''.join(f's{j}, ' for j in range(ncoord + sum(tails)))}) = sdt\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
                f"    return {_dominance_src(ncoord, tails)[1]}\n")
         ns = {}
         exec(src, ns)
@@ -165,7 +174,7 @@ def _unrolled_pool_scan(ncoord, K, tails=()):
     if fn is None:
         src = ("def dominated(s, lst, lo):\n"
                "    sdt = s[0]; sban = s[1]; ssz = s[2]; stb = s[6]\n"
-               f"    ({''.join(f's{j}, ' for j in range(ncoord + sum(tails)))}) = sdt\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
                "    open_ = ssz < K\n"
                "    for st in lst:\n"
                "        if st[7] < lo:\n"
@@ -597,13 +606,20 @@ class ExactGearsetOptimizer:
         axes; else None. Plus the constants the expressions use."""
         return None, {}
 
+    def _factor_groups(self):
+        """[[(expression, axes)], ...], like _product_factors, for a score that is
+        nondecreasing in each of several products, plus the constants. A factor
+        may also be nonincreasing in its axes, when those are MIN axes."""
+        factors, consts = self._product_factors()
+        return ([factors] if factors else []), consts
+
     def _dominance_axes(self, box):
-        """(MAX axes compared one by one, corner counts, make_dt options)."""
-        factors, consts = self._product_factors() if box is not None else (None, {})
-        if not factors:
-            return self.MAX_AXES, (), {}
+        """(MAX axes, MIN axes compared one by one, corner counts, make_dt options)."""
+        groups, consts = self._factor_groups() if box is not None else ((), {})
+        if not groups:
+            return self.MAX_AXES, self.MIN_AXES, (), {}
         consts = dict(consts); logs = []; used = set()
-        for expr, axes in factors:
+        for expr, axes in itertools.chain(*groups):
             used.update(axes)
             for a in axes:
                 consts[f"lo_{a}"], consts[f"hi_{a}"] = box[a]
@@ -611,7 +627,8 @@ class ExactGearsetOptimizer:
                 sub = {a: f"(vt[{self.AXES.index(a)}] + {end}_{a})" for a, end in zip(axes, corner)}
                 logs.append(re.sub(r"[A-Za-z_]\w*", lambda m: sub.get(m[0], m[0]), expr))
         return (tuple(a for a in self.MAX_AXES if a not in used),
-                tuple(2 ** len(axes) for _, axes in factors), {"logs": tuple(logs), "consts": consts})
+                tuple(a for a in self.MIN_AXES if a not in used),
+                tuple(tuple(2 ** len(axes) for _, axes in g) for g in groups), {"logs": tuple(logs), "consts": consts})
 
     def _axis_box(self, slot_lists, metas, picks=()):
         """{axis: (lo, hi)} over one optional pick per slot list and any set
@@ -1101,7 +1118,7 @@ class ExactGearsetOptimizer:
         EVERY completion, so capping its dominance key at H_a is provably exact."""
         sat_caps = self._saturation_caps(kappa, base)
         hv = _Headroom()
-        if self._product_factors()[0]:
+        if self._factor_groups()[0]:
             hv.box = {a: (lo + base.get(a, 0.0), hi + base.get(a, 0.0))
                       for a, (lo, hi) in self._axis_box(comp_slot_lists, comp_metas).items()}
         if not sat_caps:
@@ -1130,7 +1147,7 @@ class ExactGearsetOptimizer:
     def _sfs_prune_tuples(items, tails=()):
         """Pareto prune of tuples whose indices 0, 3 and 4 are (dt, comp, tb),
         where higher is better on every coordinate of `dt` (see _dominance_src
-        for its last sum(tails) entries). Of states with equal
+        for its last _tail_len(tails) entries). Of states with equal
         `dt` it keeps the highest tb, then the fewest pieces.
 
         Sorting by (fsum(dt), dt) descending puts every dominator before the
@@ -1149,7 +1166,7 @@ class ExactGearsetOptimizer:
         uniq = list(by_dt.values())
         if len(uniq) <= 1:
             return uniq
-        ncoord = len(uniq[0][0]) - sum(tails)
+        ncoord = len(uniq[0][0]) - _tail_len(tails)
         _dt_sum = _sum_key(ncoord, tails)
         uniq.sort(key=lambda s: (_dt_sum(s[0]), s[0]), reverse=True)
 
@@ -1314,9 +1331,9 @@ class ExactGearsetOptimizer:
 
         hv = headroom or {}
         box = getattr(headroom, "box", None)
-        max_axes, tails, _ = self._dominance_axes(box)
+        max_axes, min_axes, tails, _ = self._dominance_axes(box)
         max_idxs = tuple(AXES.index(a) for a in max_axes)
-        min_idxs = tuple(AXES.index(a) for a in self.MIN_AXES)
+        min_idxs = tuple(AXES.index(a) for a in min_axes)
         max_caps = tuple(hv.get(a, None) for a in max_axes)
         has_caps = any(c is not None for c in max_caps)
 
@@ -1343,7 +1360,7 @@ class ExactGearsetOptimizer:
             if not tails:
                 return _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps)
             rest = self._axis_box(cands[i:], [m for ms in metas_at[i:] for m, _ in ms])
-            _, _, opts = self._dominance_axes(
+            *_, opts = self._dominance_axes(
                 {a: (box[a][0] + lo, box[a][1] + hi) for a, (lo, hi) in rest.items()})
             return _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps, **opts)
 
@@ -1895,9 +1912,9 @@ class ExactGearsetOptimizer:
         nrk = len(rk)
         req_caps = tuple(reqs[k] for k in rk)
         hv = headroom or {}
-        max_axes, tails, dt_opts = self._dominance_axes(getattr(headroom, "box", None))
+        max_axes, min_axes, tails, dt_opts = self._dominance_axes(getattr(headroom, "box", None))
         max_idxs = tuple(AXES.index(a) for a in max_axes)
-        min_idxs = tuple(AXES.index(a) for a in self.MIN_AXES)
+        min_idxs = tuple(AXES.index(a) for a in min_axes)
         max_caps = tuple(hv.get(a, None) for a in max_axes)
         has_caps = any(c is not None for c in max_caps)
         rng_ax = range(nax)
@@ -2313,8 +2330,8 @@ class ExactGearsetOptimizer:
             _box = getattr(headroom, "box", None)
             _dp_box = _box and {a: (_box[a][0] + lo, _box[a][1] + hi) for a, (lo, hi) in
                                 self._axis_box((), (), [(items, K)]).items()}
-            _PMAXA, tails, _dt_opts = self._dominance_axes(_dp_box)
-            _PMINA = self.MIN_AXES; _PRK = tuple(reqs)
+            _PMAXA, _PMINA, tails, _dt_opts = self._dominance_axes(_dp_box)
+            _PRK = tuple(reqs)
             nax = len(AXES)
             nrk = len(_PRK)
             req_caps = tuple(reqs[k] for k in _PRK)
@@ -2514,7 +2531,7 @@ class ExactGearsetOptimizer:
             # and tool tokens never conflict with any non-tool slot).
             if tails:
                 _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps,
-                                            **self._dominance_axes(_box)[2])
+                                            **self._dominance_axes(_box)[3])
                 fr = [(_dt_fn(s[3], s[4], cur_caps), *s[1:]) for s in fr]
             final_tups = [(s[0], s[3], s[4], s[5], s[6]) for s in fr]
             final_tups = self._sfs_prune_tuples(final_tups, tails)
@@ -2735,7 +2752,7 @@ class ExactGearsetOptimizer:
                       frozenset(reqs.items()),
                       tuple(self.MAX_AXES), tuple(self.MIN_AXES),
                       tuple(sorted((a, round(float(h), 6)) for a, h in _HV.items())),
-                      tuple(sorted(_HV.box.items())) if _HV.box else None)
+                      (tuple(sorted(_HV.box.items())), repr(self._factor_groups())) if _HV.box else None)
             _cached = _tfc.get(_tfkey)
         if _cached is not None:
             _cf, _crefs = _cached
