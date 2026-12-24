@@ -14756,14 +14756,44 @@ async def fastest_craft_categories(request: Request):
     return fastest_craft_taxonomy()
 
 
+# One results build per session at a time. Extra polls wait for the running
+# build and share its answer, so one user can't fill the DB pool.
+_FC_RESULTS_INFLIGHT: dict = {}   # session_uuid -> [Event, result, error]
+_FC_RESULTS_LOCK = threading.Lock()
+
+
 @app.get("/api/fastest-craft/results")
-async def fastest_craft_results(request: Request):
+def fastest_craft_results(request: Request):
     """Stored Fastest Craft rows for the session, grouped by item, with the
     banked step count refreshed on load when an item's owned material counts
     changed (R6). Owned-count mapping for the banked refresh is a follow-up;
     until then banked equals the stored value (empty owned set is a no-op)."""
     session_uuid = request.state.session_uuid
     _require_fastest_craft_goals(session_uuid)
+    with _FC_RESULTS_LOCK:
+        slot = _FC_RESULTS_INFLIGHT.get(session_uuid)
+        leader = slot is None
+        if leader:
+            slot = [threading.Event(), None, None]
+            _FC_RESULTS_INFLIGHT[session_uuid] = slot
+    if not leader:
+        slot[0].wait(timeout=120)
+        if slot[0].is_set() and slot[2] is None:
+            return slot[1]
+        return _fastest_craft_results_build(session_uuid)
+    try:
+        slot[1] = _fastest_craft_results_build(session_uuid)
+        return slot[1]
+    except BaseException as e:
+        slot[2] = e
+        raise
+    finally:
+        with _FC_RESULTS_LOCK:
+            _FC_RESULTS_INFLIGHT.pop(session_uuid, None)
+        slot[0].set()
+
+
+def _fastest_craft_results_build(session_uuid):
     from ui import fastest_craft as _fc
     db = get_db()
     # Live banked (R6): map this session's owned inventory onto every stored

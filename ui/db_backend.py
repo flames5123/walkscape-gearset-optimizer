@@ -783,7 +783,16 @@ def connect(sqlite_path, *, timeout=30):
     """
     if _BACKEND == "postgres":
         pool = _get_pg_pool()
-        return _ParamConn(pool.getconn(), pool)
+        try:
+            return _ParamConn(pool.getconn(), pool)
+        except Exception as e:
+            if type(e).__name__ != "PoolTimeout":
+                raise
+            # Unclosed wrappers caught in reference cycles only go back to the
+            # pool on a GC pass. Force one, then try again.
+            import gc
+            gc.collect()
+            return _ParamConn(pool.getconn(timeout=10), pool)
     conn = sqlite3.connect(sqlite_path, timeout=timeout)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
