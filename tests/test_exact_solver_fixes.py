@@ -219,8 +219,11 @@ def test_scorer_steps_ignore_float_noise():
     assert got["displayed_steps_per_action"] == 50
 
 
-def test_spare_set_tools_do_not_unlock_a_bonus_that_costs_xp():
+@pytest.mark.parametrize("two_way", (False, True))
+@pytest.mark.parametrize("mitm", (False, True))
+def test_spare_set_tools_do_not_unlock_a_bonus_that_costs_xp(monkeypatch, mitm, two_way):
     """More fine finds mean less XP per item, so the third set tool must stay off."""
+    monkeypatch.setattr("util.exact_craft_xp_optimizer.GATHER_MITM", mitm)
     ring = MockItem("Set ring", "ring", set_bonus={1: {"work_efficiency": 0.1},
                                                    3: {"fine_material_finding": 1.0}})
     tools = [MockItem(f"Set tool {i}", "tools", keywords=[SET]) for i in (1, 2, 3)]
@@ -231,7 +234,7 @@ def test_spare_set_tools_do_not_unlock_a_bonus_that_costs_xp():
 
     activity = SimpleNamespace(**vars(ACTIVITY), get_expected_drop_rate=drop_rates)
     gear = exact_gather_xp_optimize(activity, MockCharacter([ring, *tools]), "Mock (Fine)", fine=True,
-                                    alpha=1.0, beta=0.01, skill="mining")
+                                    alpha=1.0, beta=0.01, skill="mining", _force_two_way=two_way)
     names = [it.name for it in gear.values() if it is not None]
     assert "Set ring" in names
     assert 1 <= sum(n.startswith("Set tool") for n in names) <= 2

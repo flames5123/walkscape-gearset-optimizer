@@ -335,8 +335,9 @@ def _gather_xp_class(rate_cls):
             d0 = self._num0(X0, lo)
             return p / d0 if d0 > 0 else float("inf")
 
-        def _optimize(self, *a, **k):
-            r, load, s = super()._optimize(*a, **k)
+        def _optimize(self, slots, metas, X0, S0, kappa, WE_level, reqs, excl, base_stats, *a, **k):
+            self._score_args = X0, S0, kappa, WE_level, base_stats, reqs
+            r, load, s = super()._optimize(slots, metas, X0, S0, kappa, WE_level, reqs, excl, base_stats, *a, **k)
             self.last_best_s = s
             LAST_SCORE[0] = r if load is not None else None
             return r, load, s
@@ -402,8 +403,8 @@ def _gather_xp_class(rate_cls):
 
         def _drop_set_fillers(self, gear, activity, character, skill, location):
             """A solve asks for at least n tools of a set and scores the bonuses
-            of n. More of them can unlock a find bonus, which costs score in
-            'min' mode, so drop those that add nothing themselves."""
+            of n. More of them can unlock a find bonus, which costs score when
+            fewer finds are better, so drop those that add nothing themselves."""
             X0, S0, kappa, WE_level, base, reqs = self._score_args
             sets = self._pool_cache.tool_sets()
             needed = set(reqs) - set(sets)
@@ -423,7 +424,7 @@ def _gather_xp_class(rate_cls):
                 return self.score(X0, S0, kappa, WE_level, vec)
 
             def is_filler(it):
-                words = {str(w).lower() for w in it.keywords}
+                words = set(self._pool_cache.item_kws_tokens(it)[0])
                 return (it.slot == "tools" and not words.isdisjoint(sets) and words.isdisjoint(needed)
                         and not any(self._vec(it.get_stats_for_skill(
                             skill=skill, location=location, activity=activity,
@@ -450,7 +451,7 @@ def _gather_xp_class(rate_cls):
             if g is not None and self._below_floor:
                 LAST_SCORE[0] = None
                 return None
-            if g is not None and self._find_min and self._score_args:
+            if g is not None and self._mode != "max" and self._score_args:
                 g = self._drop_set_fillers(g, activity, character, skill, location)
             return g
 
