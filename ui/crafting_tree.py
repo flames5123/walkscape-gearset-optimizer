@@ -4180,6 +4180,12 @@ def _decode_gearset_stats(export_string: str, node: dict,
                                     if cid == item_id:
                                         locked_item = cons
                                         break
+                        if (locked_item is not None and slot_info.get('is_fine')
+                                and not locked_item.name.endswith('(Fine)')):
+                            _fine = f'{locked_item.name} (Fine)'
+                            locked_item = next(
+                                (c for c in vars(Consumable).values()
+                                 if getattr(c, 'name', None) == _fine), locked_item)
                     except Exception:
                         locked_item = None
                 else:
@@ -4319,11 +4325,14 @@ def _decode_gearset_stats(export_string: str, node: dict,
     # Without it these bonuses silently dropped from the node stats (bug
     # 64eae6fa). Shim, not a real Character (avoids thread-local side effects).
     _char_ctx = _CTCharacterContext(session_data) if isinstance(session_data, dict) else None
+    from util.gearset_utils import _calculate_set_piece_counts_from_items
+    set_piece_counts = _calculate_set_piece_counts_from_items(items)
     total_stats = {}
     for item in items:
         try:
             item_stats = item.get_stats_for_skill(skill_name, location=location,
                                                   activity=activity,
+                                                  set_piece_counts=set_piece_counts,
                                                   achievement_points=_ap,
                                                   character=_char_ctx)
             for stat_name, stat_value in item_stats.items():

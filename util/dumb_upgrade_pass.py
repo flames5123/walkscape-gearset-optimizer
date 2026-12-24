@@ -424,6 +424,13 @@ def _tiebreak_key(stats: dict, item, tier1: tuple, tier2: tuple, tier3: tuple) -
 # Public entry point
 # ============================================================================
 
+def _copy_key(item):
+    """Identifies copies of an item, or None without a uuid. The qualities of a
+    crafted item share a uuid, so the name is part of it."""
+    uuid = getattr(item, 'uuid', None)
+    return (uuid, getattr(item, 'name', None)) if uuid else None
+
+
 class DumbUpgradeCache:
     """Reusable per-character inventory, keyword, unlock, and fixed-stat cache
     for repeated calls to apply_dumb_stat_upgrade on the same character (e.g.
@@ -432,16 +439,16 @@ class DumbUpgradeCache:
 
     def __init__(self, character):
         self.character = character
-        self.owned_qty_by_uuid = {}
+        self.owned_qty = {}  # _copy_key -> copies owned
         self.items_by_raw_slot = {}
         items_iter = getattr(character, 'items', None)
         if items_iter is not None:
             for inv_item, qty in items_iter.items():
                 if qty is None or qty <= 0:
                     continue
-                inv_uuid = getattr(inv_item, 'uuid', None)
-                if inv_uuid:
-                    self.owned_qty_by_uuid[inv_uuid] = self.owned_qty_by_uuid.get(inv_uuid, 0) + qty
+                key = _copy_key(inv_item)
+                if key:
+                    self.owned_qty[key] = self.owned_qty.get(key, 0) + qty
                 inv_slot = getattr(inv_item, 'slot', None)
                 if inv_slot is not None:
                     self.items_by_raw_slot.setdefault(inv_slot, []).append(inv_item)
@@ -621,7 +628,7 @@ def apply_dumb_stat_upgrade(
 
     cache = (pass_cache if pass_cache is not None and pass_cache.character is character
              else DumbUpgradeCache(character))
-    owned_qty_by_uuid = cache.owned_qty_by_uuid
+    owned_qty = cache.owned_qty
     _fixed_stats_cache = cache.fixed_stats(skill, location)
     _get_kws = cache.keywords
     _get_tool_conflict_info = cache.tool_conflict_info
@@ -777,12 +784,12 @@ def apply_dumb_stat_upgrade(
                 other_tool_banned_groups |= og
 
         is_ring_slot = slot in ('ring1', 'ring2')
-        other_ring_uuid = None
+        other_ring_key = None
         if is_ring_slot:
             other_ring_slot = 'ring2' if slot == 'ring1' else 'ring1'
             other_ring = result.get(other_ring_slot)
             if other_ring is not None:
-                other_ring_uuid = getattr(other_ring, 'uuid', None)
+                other_ring_key = _copy_key(other_ring)
 
         log_rings = verbose and is_ring_slot
         # Per-candidate rejection reasons, for diagnostic logging. Keyed by a
@@ -835,10 +842,10 @@ def apply_dumb_stat_upgrade(
             # more copies than the player owns (bug 3437535e: user owns 1
             # Simple ring, dumb pass put it in ring1 AND ring2).
             if is_ring_slot:
-                cu = getattr(cand, 'uuid', None)
-                if cu:
-                    total_after = 2 if cu == other_ring_uuid else 1
-                    if total_after > owned_qty_by_uuid.get(cu, 0):
+                key = _copy_key(cand)
+                if key:
+                    total_after = 2 if key == other_ring_key else 1
+                    if total_after > owned_qty.get(key, 0):
                         if log_rings:
                             cand_name = _item_name_lower(cand) or getattr(cand, 'name', '?')
                             rejections.append((cand_name, "not enough copies owned for both ring slots"))

@@ -941,6 +941,21 @@ class TestRingSlotOwnership:
             f"owns 1, found in: {simple_ring_slots}"
         )
 
+    def test_qualities_of_one_ring_are_counted_separately(self):
+        """Qualities of a crafted ring share a uuid, but owning one of each
+        doesn't allow wearing the better one twice."""
+        good, excellent, plain = (
+            MockItem(name, slot='ring', stats={'chest_finding': value}, keywords=['Ring'], uuid=uuid)
+            for name, value, uuid in (('Gold ring (Good)', 0.02, 'item-gold_ring'),
+                                      ('Gold ring (Excellent)', 0.03, 'item-gold_ring'),
+                                      ('Copper ring', 0.01, 'item-copper_ring')))
+        char = MockCharacter([(good, 1), (excellent, 1), (plain, 1)])
+
+        result = apply_dumb_stat_upgrade(
+            {'ring1': excellent, 'ring2': plain}, char, skill='agility', verbose=False)
+
+        assert (result['ring1'], result['ring2']) == (excellent, good)
+
     def test_duplicate_ring_allowed_when_player_owns_two(self):
         """Counterpart: if the player owns 2 of a ring, the dumb pass is
         free to equip it in both slots. This preserves existing behaviour

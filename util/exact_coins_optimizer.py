@@ -21,7 +21,7 @@ coins/1k via calculate_gearset_metrics, so a constant scale on the numerator is
 irrelevant.)
 """
 
-from util.exact_gearset_optimizer import ExactGearsetOptimizer
+from util.exact_gearset_optimizer import STEP_NOISE, ExactGearsetOptimizer
 
 _EXACT_NODE_BUDGET = 5_000_000
 last_run_budget_exhausted = False
@@ -81,9 +81,10 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
             except Exception:
                 return 0.0
 
-        # Discover ItemFindingCategory.* axes that actually appear on owned gear
-        # for this skill/location (named find axes are always candidates).
-        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location, activity)
+        # Discover ItemFindingCategory.* axes on owned gear, collectibles, pets
+        # and consumables (named find axes are always candidates).
+        _, if_axes_sorted = self._pool_cache.stat_keys(
+            skill, location, activity, self._pets + self._consumables)
 
         C0 = coins_step({})
         self._C0 = C0
@@ -106,6 +107,15 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
         # with their k[a] weights.
         self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins")
         self.MAX_AXES = ("W", "B", "dr", "A_coins")
+
+    def _objective_key(self):
+        # The numerator is (1+dr)*(C0 + sum k[a]*s[a]), so only the ratios
+        # between C0 and the k[a] decide which gearset wins.
+        ref = self._C0 if self._C0 > 0 else max(self._k.values(), default=0.0)
+        if not ref > 0:
+            return None
+        return (self._C0 > 0, tuple(sorted((a, float("%.12g" % (kv / ref)))
+                                           for a, kv in self._k.items())))
 
     def _vec(self, stats):
         # Base step/dr axes via AXIS_MAP, then fold the linear find-axes into a
@@ -145,7 +155,7 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
             eff = WE_level + (s0W + a[iW] + b[iW])
             if eff > kappa:
                 eff = kappa
-            stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (s0Sp + a[iSp] + b[iSp])) + (s0Sa + a[iSa] + b[iSa]))
+            stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (s0Sp + a[iSp] + b[iSp])) + (s0Sa + a[iSa] + b[iSa]) - STEP_NOISE)
             if stp < step_floor:
                 stp = step_floor
             bv = s0B + a[iB] + b[iB]
@@ -161,7 +171,7 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
                 eff = WE_level + (gW + b[iW])
                 if eff > kappa:
                     eff = kappa
-                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + b[iSp])) + (gSa + b[iSa]))
+                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + b[iSp])) + (gSa + b[iSa]) - STEP_NOISE)
                 if stp < step_floor:
                     stp = step_floor
                 bv = gB + b[iB]
@@ -181,7 +191,7 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
                     eff = WE_level + (gW + av[iW])
                     if eff > kappa:
                         eff = kappa
-                    stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + av[iSp])) + (gSa + av[iSa]))
+                    stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + av[iSp])) + (gSa + av[iSa]) - STEP_NOISE)
                     if stp < step_floor:
                         stp = step_floor
                     bv = gB + av[iB]

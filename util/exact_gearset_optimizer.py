@@ -31,6 +31,11 @@ from collections import defaultdict
 import util.walkscape_constants as wc
 
 
+# Step counts are rounded up, and equal gearsets can sum their stats to
+# 0.7999999999999999 or 0.8. This keeps the noise from costing a step.
+STEP_NOISE = 1e-9
+
+
 class _It:
     __slots__ = ("id", "stats", "keywords", "tokens", "tb", "qty")
     def __init__(self, id, stats, keywords, tokens=frozenset(), tb=0.0, qty=1):
@@ -58,6 +63,9 @@ def _item_id(it):
     # the worse, while rings keep both qualities available for pairing.
     base = getattr(it, "uuid", None) or getattr(it, "name", None) or str(id(it))
     name = getattr(it, "name", None)
+    level = getattr(it, "level", None)
+    if name and level is not None:
+        return (base, name, level)  # one pet at two levels
     return (base, name) if name else base
 
 
@@ -167,6 +175,7 @@ class ExactPoolCache:
             str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())
         )
         from util.optimization_utils import filter_items_by_quality
+        self._tool_sets = None
 
         by_slot = defaultdict(list)
         owned_qty = {}
@@ -201,6 +210,26 @@ class ExactPoolCache:
         self._item_stats_by_ctx = {}  # (skill, loc_key) -> (location, {id(it): stats})
         self._coll_stats_by_ctx = {}  # (skill, loc_key) -> (location, tuple(coll_stats))
         self._axes_by_ctx = {}        # (skill, loc_key) -> (location, all_keys, if_axes)
+        self.solutions = {}           # _solution_key -> (gearset, key objects)
+
+    def tool_sets(self):
+        """{set name: (items whose bonus grows with it, how many different tools
+        count towards it)}. A set's count is the number of different worn items
+        with its name as a keyword, so for these sets the boosted items don't
+        count themselves."""
+        if self._tool_sets is None:
+            out = {}
+            for lst in self.by_slot.values():
+                for it in lst:
+                    for name in (getattr(it, "gated_stats", None) or {}).get("set_pieces") or ():
+                        name = str(name).lower()
+                        if name not in self.item_kws_tokens(it)[0]:
+                            out.setdefault(name, []).append(it)
+            self._tool_sets = {
+                name: (pieces, len({t.uuid for t in self.by_slot.get("tools", ())
+                                    if name in self.item_kws_tokens(t)[0]}))
+                for name, pieces in out.items()}
+        return self._tool_sets
 
     def item_kws_tokens(self, it):
         iid = id(it)
@@ -241,54 +270,64 @@ class ExactPoolCache:
         if entry is not None and (entry[0] is location or entry[0] == location):
             return entry[1]
         coll_stats = []
-        for col in (getattr(self.character, "collectibles", None) or ()):
+        character = self.character
+        for col in (getattr(character, "collectibles", None) or ()):
             if not hasattr(col, "get_stats_for_skill"):
                 continue
             try:
-                coll_stats.append(col.get_stats_for_skill(skill, location=location))
+                coll_stats.append(col.get_stats_for_skill(skill, location=location, character=character))
             except Exception:
                 continue
         res = tuple(coll_stats)
         self._coll_stats_by_ctx[key] = (location, res)
         return res
 
-    def stat_keys(self, skill, location, activity=None):
+    def stat_keys(self, skill, location, activity=None, extra_items=()):
         """Return (all_keys, if_axes): every stat key, and the sorted
         ItemFindingCategory keys, of every item and collectible the character
-        has, candidate or not."""
+        has, candidate or not, plus those of extra_items (pets/consumables)."""
         key = self._ctx_key(skill, location, activity)
         entry = self._axes_by_ctx.get(key)
         if entry is not None and (entry[0] is location or entry[0] == location):
-            return entry[1], entry[2]
-        item_stats = self.item_stats_map(skill, location, activity)
-        character = self.character
-        all_keys = set()
-        if_axes = set()
-        for it in character.items:
-            if not hasattr(it, "get_stats_for_skill"):
-                continue
-            st = item_stats.get(id(it))
-            if st is None:
+            all_keys, if_axes = entry[1], entry[2]
+        else:
+            item_stats = self.item_stats_map(skill, location, activity)
+            character = self.character
+            keys = set()
+            for it in character.items:
+                if not hasattr(it, "get_stats_for_skill"):
+                    continue
+                st = item_stats.get(id(it))
+                if st is None:
+                    try:
+                        st = it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
+                    except Exception:
+                        continue
+                    item_stats[id(it)] = st
+                keys.update(st)
+            for col in (getattr(character, "collectibles", None) or ()):
+                if not hasattr(col, "get_stats_for_skill"):
+                    continue
                 try:
-                    st = it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
+                    keys.update(col.get_stats_for_skill(
+                        skill=skill, location=location, activity=activity, character=character))
                 except Exception:
                     continue
-                item_stats[id(it)] = st
-            for k in st:
-                all_keys.add(k)
-                if k.startswith("ItemFindingCategory."):
-                    if_axes.add(k)
-        for col in (getattr(character, "collectibles", None) or ()):
-            if not hasattr(col, "get_stats_for_skill"):
-                continue
+            all_keys = frozenset(keys)
+            if_axes = tuple(sorted(k for k in keys if k.startswith("ItemFindingCategory.")))
+            self._axes_by_ctx[key] = (location, all_keys, if_axes)
+
+        extra = set()
+        for it in extra_items:
             try:
-                all_keys.update(col.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character))
+                extra.update(it.get_stats_for_skill(
+                    skill=skill, location=location, activity=activity, character=self.character))
             except Exception:
                 continue
-        fk = frozenset(all_keys)
-        fa = tuple(sorted(if_axes))
-        self._axes_by_ctx[key] = (location, fk, fa)
-        return fk, fa
+        if extra <= all_keys:
+            return all_keys, if_axes
+        all_keys = all_keys | extra
+        return all_keys, tuple(sorted(k for k in all_keys if k.startswith("ItemFindingCategory.")))
 
 
 class ExactGearsetOptimizer:
@@ -306,6 +345,8 @@ class ExactGearsetOptimizer:
     # costs fewer than 10 steps). Per-solve override via attribute on the
     # activity/adapter (step_floor). Default matches both.
     STEP_FLOOR = 10
+    _pets = _consumables = ()
+    _tool_set_counts = {}
 
     # Safety valve: hard cap on B&B nodes per activity. Best-first ordering finds
     # a near-optimal incumbent fast, so past this budget we keep that incumbent
@@ -397,6 +438,23 @@ class ExactGearsetOptimizer:
         search. Default: no-op (XP needs nothing per-activity)."""
         pass
 
+    def _objective_key(self):
+        """Hashable form of the prepared objective, equal for objectives that
+        rank every gearset the same way, or None when solves can't be shared."""
+        return None
+
+    def _solution_key(self, activity, skill, location, base_stats, pets, consumables, input_item):
+        """(key, objects whose ids the key uses), or (None, None)."""
+        obj = self._objective_key()
+        if (obj is None or self._frontier_cache is not None or getattr(self, "PINNED", None)
+                or getattr(self, "_ESTIMATE_ONLY", False)):
+            return None, None
+        pets = tuple(pets or ()); consumables = tuple(consumables or ())
+        refs = (activity, location, input_item, pets, consumables)
+        return (obj, id(activity), id(location), id(input_item), tuple(map(id, pets)),
+                tuple(map(id, consumables)), str(skill).lower(),
+                tuple(sorted((base_stats or {}).items())), bool(self.GREEDY_SEED_ONLY)), refs
+
     def _saturation_caps(self, kappa, base_axis):
         """{axis: objective upper-cap C_a} for the MAX axes that UPPER-SATURATE,
         used to compute the per-solve tool-frontier headroom (fc-preopt Step 2).
@@ -420,7 +478,7 @@ class ExactGearsetOptimizer:
     def steps(self, S0, kappa, WE_level, s):
         eff = min(WE_level + s[self.CAP_AXIS], kappa)
         base = S0 / (1.0 + eff)
-        st = max(math.ceil(base * (1.0 + s["S_pct"]) + s["S_add"]), self.STEP_FLOOR)
+        st = max(math.ceil(base * (1.0 + s["S_pct"]) + s["S_add"] - STEP_NOISE), self.STEP_FLOOR)
         # Double action reduces EXPECTED steps fractionally (no ceil) — matches
         # activities.get_expected_drop_rate. A second ceil rounds small DA away.
         return st / (1.0 + min(s["B"], 1.0))  # DA caps at 100% (1.0)
@@ -431,7 +489,7 @@ class ExactGearsetOptimizer:
         # so sub-cap branches get a much tighter (still admissible) bound.
         eff = min(WE_level + s[self.CAP_AXIS] + R[self.CAP_AXIS], kappa)
         b = S0 / (1.0 + eff)
-        st = max(math.ceil(b * (1.0 + s["S_pct"] + R["S_pct"]) + s["S_add"] + R["S_add"]), self.STEP_FLOOR)
+        st = max(math.ceil(b * (1.0 + s["S_pct"] + R["S_pct"]) + s["S_add"] + R["S_add"] - STEP_NOISE), self.STEP_FLOOR)
         return st / (1.0 + min(s["B"] + R["B"], 1.0))  # DA caps at 100% (admissible: capped <= reserve sum)
 
     def score(self, X0, S0, kappa, WE_level, s):
@@ -1391,7 +1449,7 @@ class ExactGearsetOptimizer:
             f"{getattr(p, 'species', getattr(p, 'name', ''))}:{getattr(p, 'level', '')}"
             for p in (pets or [])))
         con_sig = tuple(sorted(getattr(c, "name", str(c)) for c in (consumables or [])))
-        return (id(character), str(skill).lower(), str(loc_id).lower(),
+        return (id(character), tuple(sorted(self._tool_set_counts.items())), str(skill).lower(), str(loc_id).lower(),
                 tuple(sorted(reqs.items())), pet_sig, con_sig)
 
     def _rescale_acoins(self, states, factor):
@@ -1479,7 +1537,7 @@ class ExactGearsetOptimizer:
                 eff = WE_level + w
                 if eff > kappa:
                     eff = kappa
-                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + sp) + sa)
+                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + sp) + sa - STEP_NOISE)
                 if stp < step_floor:
                     stp = step_floor
                 st = stp / (1.0 + min(b, 1.0))  # DA caps at 100% (1.0)
@@ -1713,10 +1771,89 @@ class ExactGearsetOptimizer:
         try:
             self._pool_cache = (pool_cache if pool_cache is not None and pool_cache.character is character
                                 else ExactPoolCache(character))
-            return self._run(activity, character, skill, location, base_stats or {},
-                             pets, consumables, input_item)
+            self._sol_key = None; self._sol_hit = False
+            if self._tool_frontier_cache is None:
+                self._tool_frontier_cache = {}
+            best = None; exhausted = False
+            levels = self._tool_set_levels(activity, character, skill, location)
+            pending = [next(levels)]
+            while pending:
+                counts = pending.pop(0)
+                gearset = self._solve_level(counts, True, activity, character, skill, location,
+                                            base_stats, pets, consumables, input_item)
+                if self._sol_hit:
+                    return gearset
+                exhausted = exhausted or self.last_run_budget_exhausted
+                if gearset and (best is None or self._solved_r > best[0] + 1e-12 * abs(best[0])):
+                    best = (self._solved_r, gearset, self._solve_state())
+                if not counts:
+                    pending = list(levels)
+                    # Set bonuses only grow with the count, so the highest one
+                    # without its tools bounds every other solve.
+                    if pending and best is not None and not exhausted:
+                        self._solve_level(pending[-1], False, activity, character, skill, location,
+                                          base_stats, pets, consumables, input_item)
+                        if (not self.last_run_budget_exhausted
+                                and self._solved_r <= best[0] + 1e-12 * abs(best[0])):
+                            break
+            self.last_run_budget_exhausted = exhausted
+            if best is None:
+                return None
+            if self._sol_key is not None and not exhausted:
+                self._pool_cache.solutions[self._sol_key] = (dict(best[1]), self._sol_refs)
+            self._restore_solve_state(best[2])
+            return best[1]
         except Exception:
             return None
+
+    def _solve_level(self, counts, need_tools, activity, character, skill, location,
+                     base_stats, pets, consumables, input_item):
+        """Solve with the set bonuses of `counts`, requiring that many set tools
+        only if `need_tools`."""
+        self._tool_set_counts, self._need_set_tools = counts, need_tools
+        self.last_run_budget_exhausted = False
+        self._solved_r = float("-inf")
+        return self._run(activity, character, skill, location, base_stats or {},
+                         pets, consumables, input_item)
+
+    def _solve_state(self):
+        """What a solve leaves behind besides its gearset, for subclasses."""
+        return None
+
+    def _restore_solve_state(self, state):
+        pass
+
+    def _tool_set_levels(self, activity, character, skill, location):
+        """Yield {set name: count} for each solve needed. Sets counted by tools
+        strengthen the rings and amulet that name them, by how many different
+        tools of the set are worn. Solving for "at least n such tools" with the
+        bonuses of exactly n, for every n, covers every gearset at its true
+        score."""
+        yield {}
+        if getattr(self, "GREEDY_SEED_ONLY", False) or getattr(self, "_ESTIMATE_ONLY", False):
+            return
+        skill = skill or getattr(activity, "primary_skill", None)
+        if location is None:
+            location = next(iter(getattr(activity, "locations", None) or ()), None)
+        n_tools = character.get_tool_slots()
+        sets = self._pool_cache.tool_sets()
+
+        def vecs(counts):
+            return [self._vec(it.get_stats_for_skill(skill=skill, location=location, activity=activity,
+                                                     character=character, set_piece_counts=counts))
+                    for pieces, _ in sets.values() for it in pieces]
+
+        seen = {name: 0 for name in sets}
+        last = vecs(seen) if sets else None
+        ranges = [range(min(n, n_tools) + 1) for _, n in sets.values()]
+        for ns in itertools.product(*ranges):
+            counts = dict(zip(sets, ns))
+            if not any(ns):
+                continue
+            now = vecs(counts)
+            if len(sets) > 1 or now != last:
+                yield {name: n for name, n in counts.items() if n}
+            last = now
 
     def _run(self, activity, character, skill, location, base_stats,
              pets=None, consumables=None, input_item=None):
@@ -1757,7 +1894,16 @@ class ExactGearsetOptimizer:
         if _sf is not None:
             self.STEP_FLOOR = int(_sf)
         n_tools = character.get_tool_slots()
+        self._pets = tuple(pets or ())
+        self._consumables = tuple(consumables or ())
         self.prepare(activity, character, skill, location, X0, S0, kappa, WE_level)
+        if not self._tool_set_counts:
+            self._sol_key, self._sol_refs = self._solution_key(
+                activity, skill, location, base_stats, pets, consumables, input_item)
+            hit = self._pool_cache.solutions.get(self._sol_key)
+            if hit is not None:
+                self._sol_hit = True
+                return dict(hit[0])
         # Capture the axis model AFTER prepare() — a category's prepare() (e.g.
         # coins) may extend AXES/AXIS_MAP with per-activity numerator axes.
         AXES = self.AXES; AXIS_MAP = self.AXIS_MAP
@@ -1767,8 +1913,15 @@ class ExactGearsetOptimizer:
                     for ii in (getattr(activity, "input_items", []) or [])
                     if getattr(ii, "type", None) == "keyword"}
         reqs = {k.lower(): v for k, v in kc.items() if k.lower() not in input_kw}
+        if self._need_set_tools:
+            for name, n in self._tool_set_counts.items():
+                reqs[name] = max(n, reqs.get(name, 0))
         excl = {"primary", "secondary"}
         _excluded_kw = {str(x).lower() for x in getattr(wc, "EXCLUDED_TOOL_KEYWORDS", set())}
+        _kwlr = tuple(sorted(
+            (str(r.get("keyword", "")).lower(), str(r.get("skill", "")).lower(), int(r.get("level", 0) or 0))
+            for r in ((getattr(activity, "requirements", {}) or {}).get("keyword_level_requirements") or [])
+        ))
 
         # Locked items (column-3 exact seed). Locked tools leave the tool pool:
         # their stats join the base, their keywords count toward reqs, and they
@@ -1804,24 +1957,35 @@ class ExactGearsetOptimizer:
         # already built the frontiers for this (skill, location, reqs, pools),
         # skip the whole expensive build (make / pool_frontier / group_collapse)
         # and go straight to the combine on the cached frontiers, rescaling the
-        # A_coins numerator axis for this recipe's k. Frontiers are pool-only
-        # (base_steps/kappa/WE_level/base_stats enter the combine), so reuse is
-        # exact. (Thread 2026-07-27.)
+        # A_coins numerator axis for this recipe's k. Cached frontiers are built
+        # WITHOUT saturation headroom (pool-only; kappa/WE_level/base_stats enter
+        # the combine), so reuse across recipes with different caps is exact.
         _fcache = getattr(self, "_frontier_cache", None)
         _fkey = None
         if (_fcache is not None and not getattr(self, "_ESTIMATE_ONLY", False)
-                and getattr(self, "_C0", None) is not None):
-            _fkey = self._frontier_key(character, skill, location, reqs, pets, consumables)
+                and getattr(self, "_C0", None)):
+            # A hit rescales A_coins by C0 / (the build's C0), so the find-axis
+            # weights must stand in the same proportion to C0 as the build's.
+            _k_sig = tuple(sorted((a, round(float(v) / self._C0, 8))
+                                  for a, v in (getattr(self, "_k", None) or {}).items()))
+            _fkey = (
+                self._frontier_key(character, skill, location, reqs, pets, consumables),
+                tuple(self.AXES), tuple(self.MAX_AXES), tuple(self.MIN_AXES),
+                _kwlr,
+                bool(self._one_time),
+                _k_sig,
+            )
             _hit = _fcache.get(_fkey)
             if _hit is not None:
                 _FG, _FT, _FR, _FA, _rs, _rm, _rp, _nt, _C0b = _hit
-                _f = (self._C0 / _C0b) if _C0b else 1.0
+                _f = self._C0 / _C0b
                 _FGr = self._rescale_acoins(_FG, _f)
                 _FAr = self._rescale_acoins(_FA, _f)
                 _base = self._build_base_axis(base_stats, character, skill, location, input_item)
                 _r, _load, _s = self._combine_best(_FGr, _FAr, reqs, X0, S0, kappa, WE_level, _base)
                 if _load is None:
                     return None
+                self._solved_r = _r
                 return self._reconstruct_gearset(_load, _rs, _rm, _rp, _nt)
 
         # ── generic MITM frontier cache fast-path (e.g. craft quality re-solves)
@@ -1835,10 +1999,6 @@ class ExactGearsetOptimizer:
                 and not getattr(self, "GREEDY_SEED_ONLY", False)
                 and not getattr(self, "_ESTIMATE_ONLY", False)):
             _base_pre = self._build_base_axis(base_stats, character, skill, location, input_item)
-            _kwlr = tuple(sorted(
-                (str(r.get("keyword", "")).lower(), str(r.get("skill", "")).lower(), int(r.get("level", 0) or 0))
-                for r in ((getattr(activity, "requirements", {}) or {}).get("keyword_level_requirements") or [])
-            ))
             _mkey = (
                 self._frontier_key(character, skill, location, reqs, pets, consumables),
                 int(n_tools),
@@ -1846,6 +2006,7 @@ class ExactGearsetOptimizer:
                 round(float(kappa), 8), round(float(WE_level), 8),
                 tuple((a, round(float(_base_pre.get(a, 0.0)), 8)) for a in AXES),
                 _kwlr,
+                bool(self._one_time),
             )
             _mhit = _mcache.get(_mkey)
             if _mhit is not None:
@@ -1857,6 +2018,7 @@ class ExactGearsetOptimizer:
                 # With no feasible pair, rebuild so the branch-and-bound
                 # fallback runs exactly as on a cache miss.
                 if _load is not None:
+                    self._solved_r = _r
                     return self._reconstruct_gearset(_load, _rs, _rm, _rp, _nt)
 
         _pc = self._pool_cache
@@ -1888,16 +2050,25 @@ class ExactGearsetOptimizer:
 
         refs_single = {}; refs_meta = {}; refs_pool = {}
 
+        _tool_sets = _pc.tool_sets()
+        _set_boosted = {id(it) for name in self._tool_set_counts for it in _tool_sets[name][0]}
+        # Offered even when none of their stats score, so that they fill a slot
+        # that would otherwise stay empty.
+        _set_fillers = {id(it) for pieces, _ in _tool_sets.values() for it in pieces}
+
         def make(data_items, force=False):
             out = []
             for it in data_items:
-                stats = _ctx_item_stats.get(id(it))
+                stats = _ctx_item_stats.get(id(it)) if id(it) not in _set_boosted else None
                 if stats is None:
                     try:
-                        stats = it.get_stats_for_skill(skill=skill, location=location, activity=activity, character=character)
+                        stats = it.get_stats_for_skill(skill=skill, location=location, activity=activity,
+                                                       character=character,
+                                                       set_piece_counts=self._tool_set_counts or None)
                     except Exception:
                         continue
-                    _ctx_item_stats[id(it)] = stats
+                    if id(it) not in _set_boosted:
+                        _ctx_item_stats[id(it)] = stats
                 v = self._vec(stats)
                 tb = 0.0
                 for _sk, _sv in stats.items():
@@ -1909,7 +2080,7 @@ class ExactGearsetOptimizer:
                         pass
                 kws, toks = _pc.item_kws_tokens(it)
                 keep = [k for k in kws if k in reqs] if reqs else []
-                if not force and not self._rel(v) and not keep:
+                if not force and not self._rel(v) and not keep and id(it) not in _set_fillers:
                     continue
                 iid = _item_id(it); refs_single[iid] = it
                 out.append(_It(iid, v, keep, toks, tb, owned_qty.get(iid, 1)))
@@ -2218,6 +2389,8 @@ class ExactGearsetOptimizer:
                 if not isinstance(gs, dict) or not gs.get("set_pieces"):
                     continue
                 for sname, ths in gs["set_pieces"].items():
+                    if sname.lower() in _tool_sets:
+                        continue
                     mapped_sl = SLOTMAP.get(it.slot, it.slot)
                     if mapped_sl == "tool0":
                         continue
@@ -2327,22 +2500,29 @@ class ExactGearsetOptimizer:
         # cache stores BOTH the frontier list AND its refs_pool entries, and a hit
         # restores both; otherwise reconstruction sees empty tool slots and the
         # objective silently changes (the bug the earlier hoist attempts hit).
+        # Frontiers stored in _frontier_cache are reused across recipes with
+        # other caps, so they are built without headroom.
+        _tool_hv = None if _fkey is not None else _HV
         _tfc = getattr(self, "_tool_frontier_cache", None)
         _tfkey = None
         _cached = None
         if _tfc is not None:
+            _hv_sig = (tuple(sorted((a, round(float(h), 6)) for a, h in _tool_hv.items()))
+                       if _tool_hv is not None else None)
             _tfkey = (skill, str(location), int(n_tools),
                       tuple(sorted((it.id, it.qty) for it in _tool_its)),
                       frozenset(reqs.items()),
                       tuple(self.MAX_AXES), tuple(self.MIN_AXES),
-                      tuple(sorted((a, round(float(h), 6)) for a, h in _HV.items())))
+                      _hv_sig,
+                      tuple(sorted(self._tool_set_counts.items()))
+                      if any(id(refs_single[it.id]) in _set_boosted for it in _tool_its) else ())
             _cached = _tfc.get(_tfkey)
         if _cached is not None:
             _cf, _crefs = _cached
             slots["tools"] = list(_cf)
             refs_pool.update(_crefs)
         else:
-            slots["tools"] = pool_frontier(_tool_its, n_tools, headroom=_HV)
+            slots["tools"] = pool_frontier(_tool_its, n_tools, headroom=_tool_hv)
             if _tfkey is not None:
                 _tfc[_tfkey] = (list(slots["tools"]),
                                 {it.id: refs_pool[it.id]
@@ -2436,6 +2616,7 @@ class ExactGearsetOptimizer:
             r, load, _sw = self._optimize(slots, metas, X0, S0, kappa, WE_level, reqs, excl, base)
         if self._dump_active:
             self._run_slot_order_ab(slots, metas, X0, S0, kappa, WE_level, reqs, excl, base, r)
+        self._solved_r = r
         if load is None:
             return None
         gearset = self._reconstruct_gearset(load, refs_single, refs_meta, refs_pool, n_tools)

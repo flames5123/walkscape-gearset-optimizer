@@ -26,6 +26,7 @@ Fewer relevant find-axes than coins (usually just chest_finding, or
 find_collectibles), so the frontiers are smaller and it runs faster than coins.
 """
 
+from util.exact_gearset_optimizer import STEP_NOISE
 from util.exact_coins_optimizer import (
     ExactCoinsOptimizer, _PROBE,
     _EXACT_NODE_BUDGET, _MITM_ENABLED, _DEDUP_RING_ORDER,
@@ -102,7 +103,8 @@ class ExactTargetRateOptimizer(ExactCoinsOptimizer):
             cand_axes = set(_fixed_axes)
         else:
             cand_axes = set(_TARGET_FIND_AXES)
-            _all_keys, _ = self._pool_cache.stat_keys(skill, location, activity)
+            _all_keys, _ = self._pool_cache.stat_keys(
+                skill, location, activity, self._pets + self._consumables)
             for key in _all_keys:
                 if key not in _ENGINE_STAT_KEYS:
                     cand_axes.add(key)
@@ -167,10 +169,11 @@ class ExactCurrencyValueOptimizer(ExactCoinsOptimizer):
             except Exception:
                 return 0.0
 
-        # Discover ItemFindingCategory.* axes present on owned gear for this
-        # skill/location (the named superset is always probed). An irrelevant
+        # Discover ItemFindingCategory.* axes present on owned gear, collectibles,
+        # pets, or consumables for this skill/location/activity. An irrelevant
         # axis yields a zero marginal and is dropped, so over-inclusion is safe.
-        _, if_axes_sorted = self._pool_cache.stat_keys(skill, location, activity)
+        _, if_axes_sorted = self._pool_cache.stat_keys(
+            skill, location, activity, self._pets + self._consumables)
 
         C0 = currency_step({})
         self._C0 = C0
@@ -250,7 +253,8 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         # (handled multiplicatively below), plus any ItemFindingCategory.* stat
         # actually present on owned gear. Irrelevant axes probe to ~0 and drop.
         cand_axes = set(a for a in _TARGET_FIND_AXES if a != "fine_material_finding")
-        _all_keys, _ = self._pool_cache.stat_keys(skill, location, activity)
+        _all_keys, _ = self._pool_cache.stat_keys(
+            skill, location, activity, self._pets + self._consumables)
         for key in _all_keys:
             if key != "fine_material_finding" and key not in _ENGINE_STAT_KEYS:
                 cand_axes.add(key)
@@ -266,14 +270,21 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         # Multiplicative fine coefficient: fine_rate = base * (1 + k_fmf * FMF).
         # From live data k_fmf == 1.0 (fine_chance_multiplier = 1 + FMF), but probe
         # it so any future mechanic change is picked up automatically.
+        # An item with no base drop chance needs some find before F shows.
         self._k_fmf = 0.0
-        if C0 and C0 > 0:
-            vf = target_step({"fine_material_finding": _PROBE})
-            self._k_fmf = max(0.0, (vf / C0 - 1.0) / _PROBE)
+        at = {} if C0 > 0 or not k else {next(iter(k)): _PROBE}
+        base = target_step(at) if at else C0
+        if base > 0:
+            vf = target_step({**at, "fine_material_finding": _PROBE})
+            self._k_fmf = max(0.0, (vf / base - 1.0) / _PROBE)
 
         # F is a SEPARATE beneficial frontier axis (not folded into A_coins).
         self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins", "F")
         self.MAX_AXES = ("W", "B", "dr", "A_coins", "F")
+
+    def _objective_key(self):
+        key = super()._objective_key()
+        return None if key is None else (*key, float("%.12g" % self._k_fmf))
 
     def _vec(self, stats):
         # super()._vec (ExactCoinsOptimizer) gives W,S_add,S_pct,B,dr + A_coins
@@ -313,7 +324,7 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
             eff = WE_level + (s0W + a[iW] + b[iW])
             if eff > kappa:
                 eff = kappa
-            stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (s0Sp + a[iSp] + b[iSp])) + (s0Sa + a[iSa] + b[iSa]))
+            stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (s0Sp + a[iSp] + b[iSp])) + (s0Sa + a[iSa] + b[iSa]) - STEP_NOISE)
             if stp < step_floor:
                 stp = step_floor
             bv = s0B + a[iB] + b[iB]
@@ -331,7 +342,7 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
                 eff = WE_level + (gW + b[iW])
                 if eff > kappa:
                     eff = kappa
-                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + b[iSp])) + (gSa + b[iSa]))
+                stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + b[iSp])) + (gSa + b[iSa]) - STEP_NOISE)
                 if stp < step_floor:
                     stp = step_floor
                 bv = gB + b[iB]
@@ -353,7 +364,7 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
                     eff = WE_level + (gW + av[iW])
                     if eff > kappa:
                         eff = kappa
-                    stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + av[iSp])) + (gSa + av[iSa]))
+                    stp = _ceil((S0 / (1.0 + eff)) * (1.0 + (gSp + av[iSp])) + (gSa + av[iSa]) - STEP_NOISE)
                     if stp < step_floor:
                         stp = step_floor
                     bv = gB + av[iB]
