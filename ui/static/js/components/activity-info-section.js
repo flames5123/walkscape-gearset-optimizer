@@ -23,7 +23,7 @@ import TravelInfoSection from './travel-info-section.js';
 import { getInstantActionsPet, SMELTING_RECIPE_NAMES } from '../utils/pet-utils.js';
 import { getPetIconPath } from '../utils/pet-utils.js';
 
-import { formatFixed } from '../utils/number-format.js';
+import { ceilSteps, formatFixed } from '../utils/number-format.js';
 import { wikiDarkModeSuffix, walkpediaLinkHtml } from '../utils/wiki-link.js';
 
 const SKILL_ICON_FALLBACK = {
@@ -526,7 +526,7 @@ class ActivityInfoSection extends Component {
         const baseOverEff = baseSteps / totalEfficiency;
         const stepsWithPct = baseOverEff * (1 + pct);
         const stepsWithFlat = stepsWithPct + flat;
-        const stepsPerSingleAction = Math.max(10, Math.ceil(stepsWithFlat));
+        const stepsPerSingleAction = Math.max(10, ceilSteps(stepsWithFlat));
 
         // Apply DA for expected steps (no ceil - keep as float for accurate XP/step)
         const expectedStepsPerAction = (1 / (1 + da)) * stepsPerSingleAction;

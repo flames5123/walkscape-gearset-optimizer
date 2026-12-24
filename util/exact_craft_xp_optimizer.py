@@ -13,8 +13,9 @@ returns a gearset strictly better than the floor, else None.
 """
 from __future__ import annotations
 
-from util.exact_gearset_optimizer import ExactGearsetOptimizer
+from util.exact_gearset_optimizer import _STEPS_BODY, ExactGearsetOptimizer, inline_objective
 from util.exact_craft_steps_optimizer import RecipeAdapter
+from util.gearset_utils import _calculate_set_piece_counts_from_items
 
 _NODE_BUDGET = 400_000
 # Search-model score of the last returned gearset (single-threaded use).
@@ -128,6 +129,24 @@ class ExactCraftXpOptimizer(ExactGearsetOptimizer):
             caps["nmc"] = 0.99
         return caps
 
+    def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
+        body = _STEPS_BODY + "p = -beta * st\n"
+        if self._count_xp:
+            body += "p += alpha * ((X0 + A_xp) * (1.0 + P_xp))\n"
+        if self._K >= 0:
+            body += "p += K\n"
+        else:
+            nmc = "(0.0 if nmc < 0.0 else 0.99 if nmc > 0.99 else nmc)" if self._has_mat else "0.0"
+            body += f"p += (1.0 - {nmc}) * K\n"
+        body += ("if p < 0:\n"
+                 "    r = p / (oq * (1.0 + (0.0 if dr < 0.0 else 1.0 if dr > 1.0 else dr)))\n"
+                 "else:\n"
+                 "    r = p / oq\n")
+        make = inline_objective(self.AXES, body, (
+            "alpha", "beta", "K", "oq", "X0", "S0", "kappa", "WE_level", "step_floor"))
+        return make(alpha=self._alpha, beta=self._beta, K=self._K, oq=self._oq, X0=X0, S0=S0,
+                    kappa=kappa, WE_level=WE_level, step_floor=self.STEP_FLOOR, s0v=s0v)
+
     def _optimize(self, *a, **k):
         r, load, s = super()._optimize(*a, **k)
         self.last_best_s = s
@@ -233,6 +252,7 @@ def _gather_xp_class(rate_cls):
 
         def prepare(self, activity, character, skill, location, X0, S0, kappa, WE_level):
             super().prepare(activity, character, skill, location, X0, S0, kappa, WE_level)
+            self._X0 = X0
             rate = tuple(a for a in _RATE_AXES if a in self.AXES)
             self._rate_axes = rate
             # Finds are not disposable. When the gather beats R on its own
@@ -257,6 +277,24 @@ def _gather_xp_class(rate_cls):
                 self._steps0 = 1.0
             if not self._steps0 or self._steps0 <= 0:
                 self._steps0 = 1.0
+
+        def _factor_groups(self):
+            """The score rises with XP and falls with steps. It rises with items per
+            action below 0 ('max' mode), and falls with finds above 0 ('min')."""
+            groups = [[("X0 + A_xp", ("A_xp",)), ("1.0 + P_xp", ("P_xp",))]]
+            consts = {"X0": self._X0}
+            if self._mode != "two":
+                items, more = rate_cls._product_factors(self)
+                items = [(e, axes) for e, axes in items or () if axes != ("B",)]
+                if self._mode == "min":
+                    # Double rewards don't count above 0, but break ties: gear for
+                    # one rate is also tried at others.
+                    items = [("1.0 + 1e-9 * dr", axes) if axes == ("dr",)
+                             else (f"1.0 / max({e}, 1e-30)", axes) for e, axes in items]
+                if items:
+                    groups.append(items)
+                    consts.update(more)
+            return groups, consts
 
         def _objective_key(self):
             return None  # the score also depends on alpha, beta and the find mode
@@ -297,8 +335,9 @@ def _gather_xp_class(rate_cls):
             d0 = self._num0(X0, lo)
             return p / d0 if d0 > 0 else float("inf")
 
-        def _optimize(self, *a, **k):
-            r, load, s = super()._optimize(*a, **k)
+        def _optimize(self, slots, metas, X0, S0, kappa, WE_level, reqs, excl, base_stats, *a, **k):
+            self._score_args = X0, S0, kappa, WE_level, base_stats, reqs
+            r, load, s = super()._optimize(slots, metas, X0, S0, kappa, WE_level, reqs, excl, base_stats, *a, **k)
             self.last_best_s = s
             LAST_SCORE[0] = r if load is not None else None
             return r, load, s
@@ -326,29 +365,29 @@ def _gather_xp_class(rate_cls):
             return p / d0 if d0 > 0 else float("inf")
 
         def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
-            AXES = self.AXES
-            rng = range(len(AXES))
-            ub = self._ub_score
+            """_ub_score, written out inline."""
+            def items(a, f):
+                return f"(C0 + {a})" + (f" * (1.0 + kf * {f})" if "F" in self._rate_axes else "")
+            loss = "p"
+            if not self._find_min:
+                loss = (f"p / d if (d := (1.0 + (dr if dr < 1.0 else 1.0)) * {items('A_coins', 'F')}"
+                        " * steps0) > 0 else -inf")
+            fewest = items("-A_coins_n", "-F_n") if self._find_mirror else items("A_coins", "F")
+            body = _STEPS_BODY + (
+                "p = alpha * ((X0 + A_xp) * (1.0 + P_xp)) - beta * st\n"
+                "if p < 0:\n"
+                f"    r = {loss}\n"
+                "else:\n"
+                f"    r = p / d if (d := {fewest} * steps0) > 0 else inf\n")
+            make = inline_objective(self.AXES, body, (
+                "alpha", "beta", "C0", "kf", "steps0", "X0", "S0", "kappa", "WE_level", "step_floor", "inf"))
+            return make(alpha=self._alpha, beta=self._beta, C0=self._C0, kf=getattr(self, "_k_fmf", 0.0),
+                        steps0=self._steps0, X0=X0, S0=S0, kappa=kappa, WE_level=WE_level,
+                        step_floor=self.STEP_FLOOR, inf=float("inf"), s0v=s0v)
 
-            def _sc(sv):
-                return ub(X0, S0, kappa, WE_level, dict(zip(AXES, sv)))
-
-            def pair_ub(a, b):
-                return _sc(tuple(s0v[j] + a[j] + b[j] for j in rng))
-
-            def gear(gv):
-                gbase = tuple(s0v[j] + gv[j] for j in rng)
-
-                def block_ub(box):
-                    return _sc(tuple(gbase[j] + box[j] for j in rng))
-
-                def scores(avs):
-                    return [_sc(tuple(gbase[j] + av[j] for j in rng)) for av in avs]
-                return block_ub, scores
-            return pair_ub, gear
-
-        def _combine_best(self, *a, **k):
-            r, load, s = super()._combine_best(*a, **k)
+        def _combine_best(self, F1, F2, reqs, X0, S0, kappa, WE_level, base_stats):
+            self._score_args = X0, S0, kappa, WE_level, base_stats, reqs
+            r, load, s = super()._combine_best(F1, F2, reqs, X0, S0, kappa, WE_level, base_stats)
             if load is not None:
                 self.last_best_s = s
                 LAST_SCORE[0] = r
@@ -362,12 +401,58 @@ def _gather_xp_class(rate_cls):
         def _restore_solve_state(self, state):
             self.last_best_s, LAST_SCORE[0], self._below_floor = state
 
-        def optimize(self, *a, **k):
+        def _drop_set_fillers(self, gear, activity, character, skill, location):
+            """A solve asks for at least n tools of a set and scores the bonuses
+            of n. More of them can unlock a find bonus, which costs score when
+            fewer finds are better, so drop those that add nothing themselves."""
+            X0, S0, kappa, WE_level, base, reqs = self._score_args
+            sets = self._pool_cache.tool_sets()
+            needed = set(reqs) - set(sets)
+            skill = skill or getattr(activity, "primary_skill", None)
+            if location is None:
+                location = next(iter(getattr(activity, "locations", None) or ()), None)
+
+            def score(g):
+                items = [it for it in g.values() if it is not None]
+                counts = _calculate_set_piece_counts_from_items(items)
+                vec = dict(base)
+                for it in items:
+                    for a, v in self._vec(it.get_stats_for_skill(
+                            skill=skill, location=location, activity=activity,
+                            character=character, set_piece_counts=counts)).items():
+                        vec[a] = vec.get(a, 0.0) + v
+                return self.score(X0, S0, kappa, WE_level, vec)
+
+            def is_filler(it):
+                words = set(self._pool_cache.item_kws_tokens(it)[0])
+                return (it.slot == "tools" and not words.isdisjoint(sets) and words.isdisjoint(needed)
+                        and not any(self._vec(it.get_stats_for_skill(
+                            skill=skill, location=location, activity=activity,
+                            character=character)).values()))
+
+            fillers = [sl for sl, it in gear.items()
+                       if it is not None and sl.startswith("tool") and is_filler(it)]
+            if not fillers:
+                return gear
+            best = score(gear)
+            trial = dict(gear)
+            for sl in fillers:
+                trial[sl] = None
+                r = score(trial)
+                if r > best:
+                    best, gear = r, dict(trial)
+            LAST_SCORE[0] = best
+            return gear
+
+        def optimize(self, activity, character, skill=None, location=None, **k):
             self._below_floor = False
-            g = super().optimize(*a, **k)
+            self._score_args = None
+            g = super().optimize(activity, character, skill=skill, location=location, **k)
             if g is not None and self._below_floor:
                 LAST_SCORE[0] = None
                 return None
+            if g is not None and self._mode != "max" and self._score_args:
+                g = self._drop_set_fillers(g, activity, character, skill, location)
             return g
 
     return _GatherXp
@@ -377,9 +462,12 @@ def exact_gather_xp_optimize(activity, character, target_items, *, fine=False,
                              alpha, beta, skill=None, location=None,
                              base_stats=None, pets=None, consumables=None,
                              input_item=None, node_budget=None, score_floor=None,
-                             _force_two_way=False):
+                             mitm_cache=None, _force_two_way=False):
     """Return {slot: Item|None} maximizing a gather leaf's linearized XP value
-    (alpha*xp - beta*steps per item), or None."""
+    (alpha*xp - beta*steps per item), or None.
+
+    `mitm_cache` keeps the frontiers, which don't depend on alpha and beta, so
+    share it only between calls that differ in nothing else."""
     from util.exact_target_rate_optimizer import (ExactTargetRateOptimizer,
                                                   ExactFineRateOptimizer)
     cls = _gather_xp_class(ExactFineRateOptimizer if fine else ExactTargetRateOptimizer)
@@ -395,7 +483,7 @@ def exact_gather_xp_optimize(activity, character, target_items, *, fine=False,
         LAST_SCORE[0] = None
         g = opt.optimize(activity, character, skill=skill, location=location,
                          base_stats=base_stats, pets=pets, consumables=consumables,
-                         input_item=input_item)
+                         input_item=input_item, mitm_cache=mitm_cache)
         LAST_EXHAUSTED[0] = bool(getattr(opt, "last_run_budget_exhausted", False))
         return g
 

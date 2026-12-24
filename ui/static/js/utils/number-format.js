@@ -202,6 +202,15 @@ if (typeof window !== 'undefined') {
     });
 }
 
+/**
+ * Round steps up to a whole number. Stats that make exactly 50 steps can sum to
+ * 50.00000000000001, which would cost a step. Matches STEP_NOISE in
+ * util/item_utils.py.
+ */
+export function ceilSteps(steps) {
+    return Math.ceil(steps - 1e-9);
+}
+
 export default {
     formatNumber,
     formatFixed,

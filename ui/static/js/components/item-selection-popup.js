@@ -29,7 +29,7 @@ import { wikiDarkModeSuffix, walkpediaLinkHtml } from '../utils/wiki-link.js';
 import { ownedCountLabel } from '../utils/owned-quantity.js';
 import { getOwnedCollectiblesCount } from '../utils/collectibles-ownership.js';
 
-import { formatFixed } from '../utils/number-format.js';
+import { ceilSteps, formatFixed } from '../utils/number-format.js';
 import { unhideAlt } from '../utils/unhide-item.js';
 import { tradingButtonsHTML } from '../trading-buttons.js';
 import { consumableDurationHtml } from '../utils/consumable-duration.js';
@@ -5105,7 +5105,7 @@ class ItemSelectionPopup extends Component {
             const eff = 2.00 + cappedWE;
             let perAction = BASE_DISTANCE / eff / 10.0;
             perAction = perAction * (1.0 + pct) + flat;
-            const stepsPerNode = Math.max(10, Math.ceil(perAction));
+            const stepsPerNode = Math.max(10, ceilSteps(perAction));
             const expectedPaidNodes = 10.0 / (1 + da);
             const totalSteps = Math.ceil(expectedPaidNodes * stepsPerNode);
 
@@ -5137,7 +5137,7 @@ class ItemSelectionPopup extends Component {
             const totalEfficiency = 1 + cappedWE;
             const baseOverEff = baseSteps / totalEfficiency;
             const stepsWithPct = baseOverEff * (1 + pct);
-            const stepsPerSingleAction = Math.max(10, Math.ceil(stepsWithPct + flat));
+            const stepsPerSingleAction = Math.max(10, ceilSteps(stepsWithPct + flat));
             const expectedStepsPerAction = (1 / (1 + da)) * stepsPerSingleAction;
             const stepsPerRewardRoll = stepsPerSingleAction / ((1 + dr) * (1 + da));
 
@@ -5199,7 +5199,7 @@ class ItemSelectionPopup extends Component {
             const cappedWE = Math.min(we, maxEfficiency);
             const baseOverEff = baseSteps / (1 + cappedWE);
             const withPct = baseOverEff * (1 + pct);
-            const stepsPerSingleAction = Math.max(Math.ceil(withPct + flat), 10);
+            const stepsPerSingleAction = Math.max(ceilSteps(withPct + flat), 10);
             const expectedStepsPerAction = (1 / (1 + da)) * stepsPerSingleAction;
             const craftsPerMaterial = (1 + dr) / (1 - Math.min(nmc, 0.999));
             const materialsPerCraft = 1 / craftsPerMaterial;

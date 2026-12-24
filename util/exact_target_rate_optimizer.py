@@ -26,7 +26,7 @@ Fewer relevant find-axes than coins (usually just chest_finding, or
 find_collectibles), so the frontiers are smaller and it runs faster than coins.
 """
 
-from util.exact_gearset_optimizer import STEP_NOISE
+from util.item_utils import STEP_NOISE
 from util.exact_coins_optimizer import (
     ExactCoinsOptimizer, _PROBE,
     _EXACT_NODE_BUDGET, _MITM_ENABLED, _DEDUP_RING_ORDER,
@@ -129,9 +129,8 @@ class ExactTargetRateOptimizer(ExactCoinsOptimizer):
 
 class ExactCurrencyValueOptimizer(ExactCoinsOptimizer):
     """Maximize a VALUE-currency (Adventurers' Guild Tokens / Sea Shells) earned
-    per step. Identical exact machinery to ExactCoinsOptimizer -- the numerator
-    ((1+dr)*(C0+A_coins)), the aggregated find-axis A_coins, and the MITM combine
-    are all inherited UNCHANGED. ONLY the per-step VALUE differs: the currency's
+    per step. Identical exact machinery to ExactCoinsOptimizer (including the
+    fine-drop term). ONLY the per-step VALUE differs: the currency's
     special-sell value summed over the activity's drops (base + FMF-boosted fine
     + IF-category direct drops), via the SAME validated
     compute_*_targets_for_activity functions the greedy scorer already uses (so
@@ -169,26 +168,7 @@ class ExactCurrencyValueOptimizer(ExactCoinsOptimizer):
             except Exception:
                 return 0.0
 
-        # Discover ItemFindingCategory.* axes present on owned gear, collectibles,
-        # pets, or consumables for this skill/location/activity. An irrelevant
-        # axis yields a zero marginal and is dropped, so over-inclusion is safe.
-        _, if_axes_sorted = self._pool_cache.stat_keys(
-            skill, location, activity, self._pets + self._consumables)
-
-        C0 = currency_step({})
-        self._C0 = C0
-        k = {}
-        for ax in list(_TARGET_FIND_AXES) + list(if_axes_sorted):
-            v = currency_step({ax: _PROBE})
-            kv = (v - C0) / _PROBE
-            if kv > 1e-12:            # keep only value-positive, monotone axes
-                k[ax] = kv
-        self._k = k
-        # Same aggregated single-axis model as coins: fold all linear find-axes
-        # into A_coins; the numerator depends on them only through this sum, so
-        # Pareto-dominance on (W, S_add, S_pct, B, dr, A_coins) is exact.
-        self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins")
-        self.MAX_AXES = ("W", "B", "dr", "A_coins")
+        self._prepare_value(currency_step, _TARGET_FIND_AXES, activity, character, skill, location)
 
 
 def exact_currency_optimize(activity, character, currency_target, skill=None,
@@ -206,7 +186,7 @@ def exact_currency_optimize(activity, character, currency_target, skill=None,
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
                           input_item=input_item, pool_cache=pool_cache)
-    globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
+    globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted or opt._capped
     return result
 
 
@@ -281,6 +261,10 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
         # F is a SEPARATE beneficial frontier axis (not folded into A_coins).
         self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins", "F")
         self.MAX_AXES = ("W", "B", "dr", "A_coins", "F")
+
+    def _product_factors(self):
+        factors, consts = super()._product_factors()
+        return factors + [("1.0 + kf * F", ("F",))], {**consts, "kf": self._k_fmf}
 
     def _objective_key(self):
         key = super()._objective_key()

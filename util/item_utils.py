@@ -7,6 +7,10 @@ Used by activities, containers, and other systems.
 from typing import Optional, Any
 from dataclasses import dataclass
 
+# Step counts are rounded up, and stats that make exactly 50 steps can sum to
+# 50.00000000000001. Subtract this first, so the noise doesn't cost a step.
+STEP_NOISE = 1e-9
+
 
 @dataclass
 class Quantity:

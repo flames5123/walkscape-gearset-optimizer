@@ -16,7 +16,7 @@
 import Component from './base.js';
 import store from '../state.js';
 
-import { formatFixed } from '../utils/number-format.js';
+import { ceilSteps, formatFixed } from '../utils/number-format.js';
 import { resolveItemIcon } from '../utils/resolve-item-icon.js';
 import { openDropdownUnder, closeGlobalDropdown } from './xy-activity-priority-list.js';
 import { wireInfoIcons } from '../info-popover.js';
@@ -578,7 +578,7 @@ class CalculatorSection extends Component {
             const minSteps = baseSteps / (1 + maxEfficiency);
             const stepsWithWE = Math.max(baseOverEff, minSteps);
             const stepsWithPct = stepsWithWE * (1 + pct);
-            const stepsPerSingleAction = Math.max(10, Math.ceil(stepsWithPct + flat));
+            const stepsPerSingleAction = Math.max(10, ceilSteps(stepsWithPct + flat));
 
             // Apply DA for expected steps per action
             const stepsPerAction = Math.ceil((1 / (1 + da)) * stepsPerSingleAction);
@@ -656,7 +656,7 @@ class CalculatorSection extends Component {
             const totalEfficiency = Math.max(1 + cappedWE, 0.01);  // floor total efficiency at 1% (game rule)
             const baseOverEff = baseSteps / totalEfficiency;
             const withPct = baseOverEff * (1 + pct);
-            const stepsPerSingleAction = Math.max(Math.ceil(withPct + flat), 10);
+            const stepsPerSingleAction = Math.max(ceilSteps(withPct + flat), 10);
 
             // Calculate steps per action (accounting for DA)
             const actionsPerCompletion = 1 + da;
@@ -3210,7 +3210,7 @@ class CalculatorSection extends Component {
             const minSteps = baseSteps / (1 + maxEfficiency);
             const stepsWithWE = Math.max(baseOverEff, minSteps);
             const stepsWithPct = stepsWithWE * (1 + pct);
-            const stepsPerSingleAction = Math.max(10, Math.ceil(stepsWithPct + flat));
+            const stepsPerSingleAction = Math.max(10, ceilSteps(stepsWithPct + flat));
             const stepsPerAction = Math.ceil((1 / (1 + da)) * stepsPerSingleAction);
 
             let totalXP = this.activity.base_xp;
@@ -3248,7 +3248,7 @@ class CalculatorSection extends Component {
             // errors when a pct modifier is applied.
             const baseOverEff = baseSteps / totalEfficiency;
             const withPct = baseOverEff * (1 + pct);
-            const stepsPerSingleAction = Math.max(Math.ceil(withPct + flat), 10);
+            const stepsPerSingleAction = Math.max(ceilSteps(withPct + flat), 10);
             const actionsPerCompletion = 1 + da;
             const stepsPerAction = stepsPerSingleAction / actionsPerCompletion;
             const rewardRollsPerCompletion = (1 + da) * (1 + dr);

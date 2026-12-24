@@ -21,7 +21,7 @@ coins/1k via calculate_gearset_metrics, so a constant scale on the numerator is
 irrelevant.)
 """
 
-from util.exact_gearset_optimizer import STEP_NOISE, ExactGearsetOptimizer
+from util.exact_gearset_optimizer import _STEPS_BODY, STEP_NOISE, ExactGearsetOptimizer, inline_objective
 
 _EXACT_NODE_BUDGET = 5_000_000
 last_run_budget_exhausted = False
@@ -57,6 +57,8 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
         self.include_chests = include_chests
         self._C0 = 0.0
         self._k = {}
+        self._form = "linear"        # which numerator _prepare_value fitted
+        self._capped = False
         # Instance axis model — extended in prepare() with the coin axes.
         self.AXES = ("W", "S_add", "S_pct", "B", "dr")
         self.MAX_AXES = ("W", "B", "dr")
@@ -81,41 +83,124 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
             except Exception:
                 return 0.0
 
-        # Discover ItemFindingCategory.* axes on owned gear, collectibles, pets
-        # and consumables (named find axes are always candidates).
-        _, if_axes_sorted = self._pool_cache.stat_keys(
-            skill, location, activity, self._pets + self._consumables)
+        self._prepare_value(coins_step, _NAMED_FIND_AXES, activity, character, skill, location)
 
-        C0 = coins_step({})
-        self._C0 = C0
-        k = {}
-        for ax in list(_NAMED_FIND_AXES) + list(if_axes_sorted):
-            v = coins_step({ax: _PROBE})
+    def _prepare_value(self, value_step, named_axes, activity, character, skill, location):
+        """Fit value_step(stats), a per-step value summed over an activity's
+        drops. An item's fine drops are 1% * (1 + fine finding) of its drops, so
+        with finds x and fine finding F the value is exactly
+
+            (1 + dr) * (C0 + sum k[a]*x[a] + F * (D0 + sum d[a]*x[a]))
+
+        until a drop chance reaches 100%. The probes give C0, k, D0 and d."""
+        fmf = "fine_material_finding"
+        axes = self._value_axes(named_axes, activity, character, skill, location)
+        axes = [a for a in dict.fromkeys(axes) if a != fmf]
+        self._C0 = C0 = value_step({})
+        D0 = (value_step({fmf: _PROBE}) - C0) / _PROBE
+        k = {}; d = {}
+        for ax in axes:
+            v = value_step({ax: _PROBE})
             kv = (v - C0) / _PROBE
-            if kv > 1e-12:            # keep only coin-positive, monotone axes
+            if kv > 1e-12:            # keep only value-positive, monotone axes
                 k[ax] = kv
-        self._k = k
+                dv = ((value_step({ax: _PROBE, fmf: _PROBE}) - v) / _PROBE - D0) / _PROBE
+                if dv > 1e-9 * kv:
+                    d[ax] = dv
+        self._k = k; self._d = d
+        self._D0 = D0 = D0 if D0 > 1e-12 else 0.0
+        self._rho = 0.0
+        if not d:
+            if D0:
+                k[fmf] = D0
+            self._form = "linear"
+        else:
+            r = [d.get(a, 0.0) / kv for a, kv in k.items()]
+            if max(r) - min(r) <= 1e-9 * max(r):
+                self._form = "ratio"; self._rho = max(r)
+            else:
+                self._form = "split"
 
-        # Collapse ALL linear find-axes into ONE aggregated Pareto axis, A_coins
-        # (= sum_a k[a]*s[a]). The coins numerator depends on the find-axes ONLY
-        # through this weighted sum, so Pareto-dominance on
-        # (W, S_add, S_pct, B, dr, A_coins) is EXACT — while keeping the MITM
-        # per-group frontiers XP-sized. Adding each find axis as its own
-        # dimension (~12+) exploded the frontiers past the MITM combine cap,
-        # forcing a bail to the (slow, ~30s/activity) B&B. Find stats are
-        # deliberately NOT added to AXIS_MAP — _vec() folds them into A_coins
-        # with their k[a] weights.
-        self.AXES = ("W", "S_add", "S_pct", "B", "dr", "A_coins")
-        self.MAX_AXES = ("W", "B", "dr", "A_coins")
+        # The numerator depends on the find axes only through A_coins = sum k*x
+        # and G = sum d*x, so those (and F) are the only axes dominance needs.
+        extra = {"linear": ("A_coins",), "ratio": ("A_coins", "F"),
+                 "split": ("A_coins", "G", "F")}[self._form]
+        self.AXES = ("W", "S_add", "S_pct", "B", "dr") + extra
+        self.MAX_AXES = ("W", "B", "dr") + extra
+        self._capped = self._reaches_cap(value_step, axes + [fmf], character, skill, location, activity)
+
+    def _value_axes(self, named_axes, activity, character, skill, location):
+        """Find stats worth probing: the named ones and every item-finding stat
+        on owned items, pets or consumables."""
+        return [*named_axes, *self._pool_cache.stat_keys(
+            skill, location, activity, self._pets + self._consumables)[1]]
+
+    def _stats_of(self, it, activity, character, skill, location):
+        stats = self._pool_cache.item_stats_map(skill, location, activity)
+        st = stats.get(id(it))
+        if st is None:
+            try:
+                st = it.get_stats_for_skill(skill=skill, location=location,
+                                            activity=activity, character=character)
+            except Exception:
+                return {}
+            stats[id(it)] = st
+        return st
+
+    def _reaches_cap(self, value_step, axes, character, skill, location, activity):
+        """Whether some gearset could push a drop chance to 100%, where the value
+        stops being linear. The value is concave in the finds, so if the fitted
+        formula still holds at more of every find than any gearset can have, it
+        holds everywhere below."""
+        top = {a: 0.0 for a in axes}
+        by_slot = self._pool_cache.by_slot
+        count = {"ring": 2, "tools": character.get_tool_slots()}
+        pools = [(items, count.get(sl, 1)) for sl, items in by_slot.items()] + [(self._pets + self._consumables, 2)]
+        for items, n in pools:
+            stats = [self._stats_of(it, activity, character, skill, location) for it in items]
+            for a in axes:
+                best = sorted((v for st in stats if (v := st.get(a) or 0.0) > 0), reverse=True)
+                if best:
+                    top[a] += sum(best[:n]) if n > 2 else n * best[0]
+        base_stats, input_item = self._fixed_stats
+        fixed = [base_stats, *self._pool_cache.collectible_stats(skill, location)]
+        if hasattr(input_item, "get_stats_for_skill"):
+            fixed.append(input_item.get_stats_for_skill(skill=skill, location=location, character=character))
+        for st in fixed:
+            for a in axes:
+                top[a] += max(0.0, st.get(a) or 0.0)
+        # Set bonuses are not in these per-item stats.
+        top = {a: 1.5 * v for a, v in top.items() if v}
+        want = self.numerator(0.0, {**self._vec(top), "dr": 0.0})
+        return abs(value_step(top) - want) > 1e-9 * max(want, 1e-30)
+
+    def _product_factors(self):
+        factors = [("1.0 + (dr if dr < 1.0 else 1.0)", ("dr",)), ("1.0 + (B if B < 1.0 else 1.0)", ("B",))]
+        if self._form == "linear":
+            factors.append(("C0 + A_coins", ("A_coins",)))
+        elif self._form == "ratio":
+            factors.append(("C0 + A_coins + F * (D0 + rho * A_coins)", ("A_coins", "F")))
+        else:
+            factors.append(("C0 + A_coins + F * (D0 + G)", ("A_coins", "G", "F")))
+        consts = {"C0": self._C0}
+        if self._form != "linear":
+            consts["D0"] = self._D0
+        if self._form == "ratio":
+            consts["rho"] = self._rho
+        return factors, consts
 
     def _objective_key(self):
-        # The numerator is (1+dr)*(C0 + sum k[a]*s[a]), so only the ratios
-        # between C0 and the k[a] decide which gearset wins.
+        # Scaling every coefficient by the same factor scales every score by it,
+        # so only their ratios decide which gearset wins.
         ref = self._C0 if self._C0 > 0 else max(self._k.values(), default=0.0)
         if not ref > 0:
             return None
-        return (self._C0 > 0, tuple(sorted((a, float("%.12g" % (kv / ref)))
-                                           for a, kv in self._k.items())))
+        def scaled(ks):
+            return tuple(sorted((a, float("%.12g" % (kv / ref))) for a, kv in ks.items()))
+        key = (self._C0 > 0, scaled(self._k))
+        if self._form == "linear":
+            return key
+        return (*key, float("%.12g" % (self._D0 / ref)), scaled(self._d))
 
     def _vec(self, stats):
         # Base step/dr axes via AXIS_MAP, then fold the linear find-axes into a
@@ -128,18 +213,38 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
             if val:
                 acoins += kv * float(val)
         v["A_coins"] = acoins
+        if self._form != "linear":
+            v["F"] = float(stats.get("fine_material_finding") or 0.0)
+            v["G"] = (self._rho * acoins if self._form == "ratio"
+                      else sum(dv * float(stats.get(a) or 0.0) for a, dv in self._d.items()))
         return v
 
     def numerator(self, X0, s):
-        return (1.0 + min(s["dr"], 1.0)) * (self._C0 + s.get("A_coins", 0.0))
+        a = s.get("A_coins", 0.0)
+        value = self._C0 + a
+        if self._form != "linear":
+            g = self._rho * a if self._form == "ratio" else s.get("G", 0.0)
+            value += s.get("F", 0.0) * (self._D0 + g)
+        return (1.0 + min(s["dr"], 1.0)) * value
 
     def numerator_bound(self, X0, s, R):
         # Monotone: raise dr and the aggregated coin axis by their reserves.
         # DR caps at 100% (1.0) — min() before the multiply keeps the bound admissible.
+        if self._form != "linear":
+            return self.numerator(X0, {a: s.get(a, 0.0) + R.get(a, 0.0)
+                                       for a in ("dr", "A_coins", "G", "F")})
         return (1.0 + min(s["dr"] + R.get("dr", 0.), 1.0)) * (
             self._C0 + s.get("A_coins", 0.0) + R.get("A_coins", 0.0))
 
     def _combine_objective(self, s0v, X0, S0, kappa, WE_level):
+        if self._form != "linear":
+            fine = "G" if self._form == "split" else "rho * A_coins"
+            make = inline_objective(self.AXES, _STEPS_BODY + (
+                "r = (1.0 + (1.0 if dr > 1.0 else dr)) "
+                f"* (C0 + A_coins + F * (D0 + {fine})) / st"),
+                dict.fromkeys(("S0", "kappa", "WE_level", "step_floor", "C0", "D0", "rho")))
+            return make(C0=self._C0, D0=self._D0, rho=self._rho, S0=S0, kappa=kappa, WE_level=WE_level,
+                        step_floor=self.STEP_FLOOR, s0v=s0v)
         import math
         AXES = self.AXES
         iW = AXES.index("W"); iSa = AXES.index("S_add"); iSp = AXES.index("S_pct")
@@ -223,5 +328,5 @@ def exact_coins_optimize(activity, character, skill=None, location=None, base_st
     result = opt.optimize(activity, character, skill=skill, location=location,
                           base_stats=base_stats, pets=pets, consumables=consumables,
                           input_item=input_item, pool_cache=pool_cache)
-    globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted
+    globals()["last_run_budget_exhausted"] = opt.last_run_budget_exhausted or opt._capped
     return result

@@ -15,7 +15,7 @@ import { getInstantActionsPet, SMELTING_RECIPE_NAMES } from '../utils/pet-utils.
 import { getPetIconPath } from '../utils/pet-utils.js';
 import { wireDropAnchor } from '../drop-item-popover.js';
 
-import { formatFixed } from '../utils/number-format.js';
+import { ceilSteps, formatFixed } from '../utils/number-format.js';
 import { isCollectibleOwned } from '../utils/collectibles-ownership.js';
 
 class GearsetComparisonSection extends Component {
@@ -889,7 +889,7 @@ class GearsetComparisonSection extends Component {
         const totalEfficiency = Math.max(1 + cappedWE, 0.01);  // floor total efficiency at 1% (game rule: negative/zero -> 1% min)
         const baseOverEff = baseSteps / totalEfficiency;
         const stepsWithPct = baseOverEff * (1 + pct);
-        const stepsPerSingleAction = Math.max(10, Math.ceil(stepsWithPct + flat));
+        const stepsPerSingleAction = Math.max(10, ceilSteps(stepsWithPct + flat));
         const expectedStepsPerAction = (1 / (1 + da)) * stepsPerSingleAction;
         const stepsPerRewardRoll = stepsPerSingleAction / ((1 + dr) * (1 + da));
 
@@ -941,7 +941,7 @@ class GearsetComparisonSection extends Component {
         // off-by-one errors (e.g. Flowing pocketwatch -5%).
         const baseOverEff = baseSteps / totalEfficiency;
         const withPct = baseOverEff * (1 + pct);
-        const stepsPerSingleAction = Math.max(Math.ceil(withPct + flat), 10);
+        const stepsPerSingleAction = Math.max(ceilSteps(withPct + flat), 10);
         const expectedStepsPerAction = (1 / (1 + da)) * stepsPerSingleAction;
 
         // Steps per reward roll
@@ -1062,7 +1062,7 @@ class GearsetComparisonSection extends Component {
         const cappedWE = Math.min(we, maxEfficiency);
         const baseOverEff = baseSteps / Math.max(1 + cappedWE, 0.01);  // floor total efficiency at 1% (game rule)
         const stepsWithPct = baseOverEff * (1 + pct);
-        const stepsPerSingleAction = Math.max(10, Math.ceil(stepsWithPct + flat));
+        const stepsPerSingleAction = Math.max(10, ceilSteps(stepsWithPct + flat));
         const stepsPerRewardRoll = stepsPerSingleAction / ((1 + dr) * (1 + da));
 
         // Combine base drops with per-gearset item finding drops
@@ -1231,7 +1231,7 @@ class GearsetComparisonSection extends Component {
         // errors when a pct modifier is applied.
         const baseOverEff = this.recipe.base_steps / Math.max(1 + cappedWE, 0.01);  // floor total efficiency at 1% (game rule)
         const withPct = baseOverEff * (1 + pct);
-        const stepsPerAction = Math.max(Math.ceil(withPct + flat), 10);
+        const stepsPerAction = Math.max(ceilSteps(withPct + flat), 10);
         const calcMPI = (spi) => {
             if (!isFinite(spi) || spi <= 0) return null;
             return materialsPerCraft * spi * (1 + da) / stepsPerAction;
