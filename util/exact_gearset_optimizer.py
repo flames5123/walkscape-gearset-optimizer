@@ -1660,14 +1660,15 @@ class ExactGearsetOptimizer:
         combine with KD-blocked upper-bound pruning."""
         reqs = reqs or {}
         fr = self._mitm_frontiers(slots, metas, reqs, kappa=kappa,
-                                  WE_level=WE_level, base_stats=base_stats)
+                                  WE_level=WE_level, base_stats=base_stats,
+                                  incumbent_ctx=(X0, S0))
         if fr is None:
             return float("-inf"), None, None
         F1, _FT, _FR, F2 = fr
         return self._combine_best(F1, F2, reqs, X0, S0, kappa, WE_level, base_stats)
 
     def _mitm_frontiers(self, slots, metas, reqs, kappa=None, WE_level=0.0,
-                        base_stats=None, part=None, joint=None):
+                        base_stats=None, part=None, joint=None, incumbent_ctx=None):
         """Build the MITM Pareto frontiers for `slots` + `metas`. When `kappa`
         and `base_stats` are provided, applies exact per-group saturation
         headroom caps and dynamically merges the smallest pair among (FG, FT, FR).
@@ -1738,12 +1739,125 @@ class ExactGearsetOptimizer:
             return None
         hr_m = (self._compute_headroom(kappa, base_stats, WE_level, rest_lists, rest_metas)
                 if use_hr else None)
-        FM = self._merge_accessories(Fa, Fb, reqs, headroom=hr_m)
-        F1, F2 = (F_rest, FM) if F_rest is FG else (FM, F_rest)
+
+        ub_filter = None
+        if incumbent_ctx is not None and use_hr and len(Fa) * len(Fb) > 512:
+            Fa, Fb, F_rest, ub_filter = self._incumbent_prune_frontiers(
+                Fa, Fb, F_rest, reqs, base_stats, kappa, WE_level, incumbent_ctx)
+
+        FM = self._merge_accessories(Fa, Fb, reqs, headroom=hr_m, ub_filter=ub_filter)
+        if not FM:
+            return None
+        F1, F2 = (F_rest, FM) if rest_lists is g_lists else (FM, F_rest)
 
         if len(F1) * len(F2) > self._MITM_COMBINE_CAP:
             return None
         return (F1, FT, FR, F2)
+
+    def _incumbent_prune_frontiers(self, Fa, Fb, F_rest, reqs, base_stats,
+                                   kappa, WE_level, incumbent_ctx):
+        """Seed a feasible 3-way incumbent from top candidates and prune each
+        group frontier against the remaining groups' bounding boxes."""
+        X0_i, S0_i = incumbent_ctx
+        AXES = self.AXES
+        nax = len(AXES)
+        max_idxs = tuple(AXES.index(a) for a in self.MAX_AXES)
+        min_idxs = tuple(AXES.index(a) for a in self.MIN_AXES)
+        rk = tuple(reqs)
+        nrk = len(rk)
+        req_caps = tuple(reqs[k] for k in rk)
+        rng_rk = range(nrk)
+        s0v = tuple(float(base_stats.get(a, 0.0)) for a in AXES)
+        _vadd = _unrolled_vec_add(nax)
+
+        def _fbox(fr):
+            b = [0.0] * nax
+            for j in max_idxs:
+                b[j] = max(st["vt"][j] for st in fr)
+            for j in min_idxs:
+                b[j] = min(st["vt"][j] for st in fr)
+            kw = tuple(max(st["kwt"][j] for st in fr) for j in rng_rk) if nrk else ()
+            return tuple(b), kw
+
+        box_a, _ = _fbox(Fa)
+        box_b, _ = _fbox(Fb)
+        box_r, kw_r = _fbox(F_rest)
+        pair_ub, gear = self._combine_objective(s0v, X0_i, S0_i, kappa, WE_level)
+
+        a_ub = [(pair_ub(st["vt"], _vadd(box_b, box_r)), st) for st in Fa]
+        b_ub = [(pair_ub(st["vt"], _vadd(box_a, box_r)), st) for st in Fb]
+        r_ub = [(pair_ub(st["vt"], _vadd(box_a, box_b)), st) for st in F_rest]
+        if nrk:
+            def _top_by_kw(scored, per_kw=4, total_cap=24):
+                by_k = defaultdict(list)
+                for item in scored:
+                    by_k[item[1]["kwt"]].append(item)
+                out = []
+                for lst in by_k.values():
+                    lst.sort(key=lambda x: x[0], reverse=True)
+                    out.extend(lst[:per_kw])
+                if len(out) > total_cap:
+                    out.sort(key=lambda x: x[0], reverse=True)
+                    by_k2 = defaultdict(list)
+                    for item in out:
+                        if len(by_k2[item[1]["kwt"]]) < 2:
+                            by_k2[item[1]["kwt"]].append(item)
+                    out = [x for lst in by_k2.values() for x in lst][:total_cap]
+                return out
+            a_top, b_top, r_top = _top_by_kw(a_ub), _top_by_kw(b_ub), _top_by_kw(r_ub)
+        else:
+            a_top = sorted(a_ub, key=lambda x: x[0], reverse=True)[:16]
+            b_top = sorted(b_ub, key=lambda x: x[0], reverse=True)[:16]
+            r_top = sorted(r_ub, key=lambda x: x[0], reverse=True)[:16]
+
+        ab_seed = []
+        for _, sa in a_top:
+            va = sa["vt"]; ka = sa["kwt"]
+            for _, sb in b_top:
+                if nrk:
+                    kab = tuple(min(ka[j] + sb["kwt"][j], req_caps[j]) for j in rng_rk)
+                    if any(kab[j] + kw_r[j] < req_caps[j] for j in rng_rk):
+                        continue
+                else:
+                    kab = ()
+                vab = _vadd(va, sb["vt"])
+                ab_seed.append((pair_ub(vab, box_r), vab, kab))
+        if nrk:
+            ab_by_k = defaultdict(list)
+            for item in ab_seed:
+                ab_by_k[item[2]].append(item)
+            ab_pick = []
+            for lst in ab_by_k.values():
+                lst.sort(key=lambda x: x[0], reverse=True)
+                ab_pick.extend(lst[:4])
+            ab_pick.sort(key=lambda x: x[0], reverse=True)
+            ab_pick = ab_pick[:32]
+        else:
+            ab_seed.sort(key=lambda x: x[0], reverse=True)
+            ab_pick = ab_seed[:24]
+
+        best_r = float("-inf")
+        r_avs = [sr["vt"] for _, sr in r_top]
+        r_kws = [sr["kwt"] for _, sr in r_top]
+        for _, vab, kab in ab_pick:
+            sc = gear(vab)[1](r_avs)
+            if nrk:
+                for j, rv in enumerate(sc):
+                    if rv > best_r and all(kab[k] + r_kws[j][k] >= req_caps[k] for k in rng_rk):
+                        best_r = rv
+            else:
+                mx = max(sc)
+                if mx > best_r:
+                    best_r = mx
+
+        if best_r <= float("-inf"):
+            return Fa, Fb, F_rest, None
+        eps_r = best_r / (1.0 + 1e-12) if best_r > 0 else best_r * (1.0 + 1e-12)
+        Fa = [st for u, st in a_ub if u >= eps_r]
+        Fb = [st for u, st in b_ub if u >= eps_r]
+        F_rest = [st for u, st in r_ub if u >= eps_r]
+        box_r, kw_r = _fbox(F_rest)
+        return Fa, Fb, F_rest, (gear(box_r)[0], eps_r, kw_r)
 
     # ── frontier reuse cache (recipe-gated) ──────────────────────────────────
     def _frontier_key(self, character, skill, location, reqs, pets, consumables):
@@ -1803,10 +1917,12 @@ class ExactGearsetOptimizer:
         # below-cap gearsets (e.g. proper set inflated at cursed services with
         # negative WE). (Thread 2026-07-28.)
         base = {a: 0.0 for a in self.AXES}
-        for ax, val in self._vec(base_stats or {}).items():
-            base[ax] = base.get(ax, 0.) + val
-        for cst in self._pool_cache.collectible_stats(skill, location):
-            for ax, val in self._vec(cst).items():
+        if base_stats:
+            for ax, val in self._vec(base_stats).items():
+                base[ax] = base.get(ax, 0.) + val
+        coll_tot = self._pool_cache.collectible_total_stats(skill, location)
+        if coll_tot:
+            for ax, val in self._vec(coll_tot).items():
                 base[ax] = base.get(ax, 0.) + val
         if input_item is not None and hasattr(input_item, "get_stats_for_skill"):
             try:
@@ -2010,7 +2126,7 @@ class ExactGearsetOptimizer:
         bsv = tuple(s0v[j] + best_gv[j] + best_av[j] for j in range(nax))
         return best_r, best_load, dict(zip(AXES, bsv))
 
-    def _merge_accessories(self, FT, FR, reqs, headroom=None):
+    def _merge_accessories(self, FT, FR, reqs, headroom=None, ub_filter=None):
         """Pareto-merge two disjoint frontiers FT and FR using flat tuples +
         SFS (Sort-Filter-Skyline) and optional saturation-headroom caps."""
         AXES = self.AXES
@@ -2025,7 +2141,6 @@ class ExactGearsetOptimizer:
         min_idxs = tuple(AXES.index(a) for a in min_axes)
         max_caps = tuple(hv.get(a, None) for a in max_axes)
         has_caps = any(c is not None for c in max_caps)
-        rng_ax = range(nax)
         rng_rk = range(nrk)
 
         def _prep(fr):
@@ -2049,17 +2164,18 @@ class ExactGearsetOptimizer:
         z_kw = ()
         _vec_add = _unrolled_vec_add(nax)
         _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps, **dt_opts)
-        if nrk:
-            for vT, kT, cT, tbT in pT:
-                for vR, kR, cR, tbR in pR:
-                    nv = _vec_add(vT, vR)
+        ub_fn, eps_r, kw_rest = ub_filter or (None, None, req_caps)
+        for vT, kT, cT, tbT in pT:
+            for vR, kR, cR, tbR in pR:
+                nkw = z_kw
+                if nrk:
                     nkw = tuple(min(kT[j] + kR[j], req_caps[j]) for j in rng_rk)
-                    append((_dt_fn(nv, nkw, max_caps), nv, nkw, cT + cR, tbT + tbR))
-        else:
-            for vT, _, cT, tbT in pT:
-                for vR, _, cR, tbR in pR:
-                    nv = _vec_add(vT, vR)
-                    append((_dt_fn(nv, z_kw, max_caps), nv, z_kw, cT + cR, tbT + tbR))
+                    if any(nkw[j] + kw_rest[j] < req_caps[j] for j in rng_rk):
+                        continue
+                nv = _vec_add(vT, vR)
+                if ub_fn is not None and ub_fn(nv) < eps_r:
+                    continue
+                append((_dt_fn(nv, nkw, max_caps), nv, nkw, cT + cR, tbT + tbR))
 
         kept = self._sfs_prune_tuples(cand, tails)
         return [
