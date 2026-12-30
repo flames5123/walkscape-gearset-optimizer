@@ -617,17 +617,31 @@ class ExactGearsetOptimizer:
         groups, consts = self._factor_groups() if box is not None else ((), {})
         if not groups:
             return self.MAX_AXES, self.MIN_AXES, (), {}
-        consts = dict(consts); logs = []; used = set()
-        for expr, axes in itertools.chain(*groups):
-            used.update(axes)
-            for a in axes:
-                consts[f"lo_{a}"], consts[f"hi_{a}"] = box[a]
-            for corner in itertools.product(("lo", "hi"), repeat=len(axes)):
-                sub = {a: f"(vt[{self.AXES.index(a)}] + {end}_{a})" for a, end in zip(axes, corner)}
-                logs.append(re.sub(r"[A-Za-z_]\w*", lambda m: sub.get(m[0], m[0]), expr))
-        return (tuple(a for a in self.MAX_AXES if a not in used),
+        gkey = ("dom", self.AXES, self.MAX_AXES, self.MIN_AXES,
+                tuple(tuple(g) for g in groups))
+        spec = _SCANS.get(gkey)
+        if spec is None:
+            logs = []
+            used = set()
+            for expr, axes in itertools.chain(*groups):
+                used.update(axes)
+                for corner in itertools.product(("lo", "hi"), repeat=len(axes)):
+                    sub = {a: f"(vt[{self.AXES.index(a)}] + {end}_{a})"
+                           for a, end in zip(axes, corner)}
+                    logs.append(re.sub(r"[A-Za-z_]\w*", lambda m: sub.get(m[0], m[0]), expr))
+            spec = (
+                tuple(a for a in self.MAX_AXES if a not in used),
                 tuple(a for a in self.MIN_AXES if a not in used),
-                tuple(tuple(2 ** len(axes) for _, axes in g) for g in groups), {"logs": tuple(logs), "consts": consts})
+                tuple(tuple(2 ** len(axes) for _, axes in g) for g in groups),
+                tuple(used),
+                tuple(logs),
+            )
+            _SCANS[gkey] = spec
+        rem_max, rem_min, tails, used_axes, logs = spec
+        c = dict(consts)
+        for a in used_axes:
+            c[f"lo_{a}"], c[f"hi_{a}"] = box[a]
+        return rem_max, rem_min, tails, {"logs": logs, "consts": c}
 
     def _axis_box(self, slot_lists, metas, picks=()):
         """{axis: (lo, hi)} over one optional pick per slot list and any set
@@ -635,13 +649,21 @@ class ExactGearsetOptimizer:
         box = {}
         for a in self.AXES:
             lo = hi = 0.0
-            for items, n in (*((lst, 1) for lst in slot_lists), *picks):
+            for items in slot_lists:
+                vals = [it.stats.get(a, 0.0) for it in items]
+                lo += min(min(vals, default=0.0), 0.0)
+                hi += max(max(vals, default=0.0), 0.0)
+            for items, n in picks:
                 vals = sorted(it.stats.get(a, 0.0) for it in items)
                 lo += sum(v for v in vals[:n] if v < 0.0)
                 hi += sum(v for v in vals[-n:] if v > 0.0) if n else 0.0
             for m in metas:
-                lo += min(0.0, m.stats.get(a, 0.0))
-                hi += max(0.0, m.gain.get(a, 0.0))
+                v = m.stats.get(a, 0.0)
+                if v < 0.0:
+                    lo += v
+                g = m.gain.get(a, 0.0)
+                if g > 0.0:
+                    hi += g
             box[a] = (lo, hi)
         return box
 
@@ -1354,13 +1376,18 @@ class ExactGearsetOptimizer:
                     drag[p] += lo
         cur_caps = max_caps
 
+        # boxes[i]: what the outside box plus slots i and later can still add.
+        boxes = [box] * (n + 1)
+        if tails:
+            for i in range(n - 1, -1, -1):
+                here = self._axis_box([cands[i]], [m for m, _ in metas_at[i]])
+                boxes[i] = {a: (lo + here[a][0], hi + here[a][1]) for a, (lo, hi) in boxes[i + 1].items()}
+
         def _dt_after(i):
             """make_dt for states with slots before i filled."""
             if not tails:
                 return _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps)
-            rest = self._axis_box(cands[i:], [m for ms in metas_at[i:] for m, _ in ms])
-            *_, opts = self._dominance_axes(
-                {a: (box[a][0] + lo, box[a][1] + hi) for a, (lo, hi) in rest.items()})
+            *_, opts = self._dominance_axes(boxes[i])
             return _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps, **opts)
 
         _dt_fn = _dt_after(0)
