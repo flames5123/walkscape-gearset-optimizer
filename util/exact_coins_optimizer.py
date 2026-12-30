@@ -72,11 +72,11 @@ class ExactCoinsOptimizer(ExactGearsetOptimizer):
         from util.coin_value import compute_coin_targets_for_activity, COIN_TARGET, COIN_NO_CHESTS_TARGET
         target_key = COIN_TARGET if self.include_chests else COIN_NO_CHESTS_TARGET
 
+        probe = self._pool_cache.drop_rate_probe
+
         def coins_step(sd):
             try:
-                dr_rates = activity.get_expected_drop_rate(
-                    sd, location=location, target_item=None, character=character,
-                    include_collectibles_from_character=False)
+                dr_rates = probe(activity, location, sd)
                 ct = compute_coin_targets_for_activity(activity, dr_rates, stats=sd)
                 spc = ct.get(target_key)
                 return (1.0 / spc) if (spc and spc > 0 and spc != float("inf")) else 0.0

@@ -391,6 +391,11 @@ def inline_objective(axes, body, consts):
     return make
 
 
+def _canon_activity(a):
+    """An activity's name in the form gated_stats keys use."""
+    return str(a if isinstance(a, str) else getattr(a, "name", a)).lower().replace(" ", "_").replace("'", "")
+
+
 class ExactPoolCache:
     """Reusable per-character inventory, keyword/token, and (skill, location)
     item-stat cache shared across exact solves in one run (e.g. a goals report).
@@ -435,10 +440,17 @@ class ExactPoolCache:
         self.by_slot = dict(by_slot)
         self.owned_qty = owned_qty
         self._kw_tok_cache = {}
-        self._item_stats_by_ctx = {}  # (skill, loc_key) -> (location, {id(it): stats})
-        self._coll_stats_by_ctx = {}  # (skill, loc_key) -> (location, tuple(coll_stats))
-        self._axes_by_ctx = {}        # (skill, loc_key) -> (location, all_keys, if_axes)
+        self._item_stats_by_ctx = {}  # (skill, loc_key, act_key) -> (location, {id(it): stats})
+        self._coll_stats_by_ctx = {}  # (skill, loc_key, None) -> (location, tuple(coll_stats))
+        self._coll_total_by_ctx = {}  # (skill, loc_key, None) -> (location, {stat: total})
+        self._axes_by_ctx = {}        # (skill, loc_key, act_key) -> (location, all_keys, if_axes)
+        self._drop_probe_cache = {}   # (id(activity), loc_key, sd_key) -> (activity, location, rates)
         self.solutions = {}           # _solution_key -> (gearset, key objects)
+
+        owned = itertools.chain(character.items, getattr(character, "collectibles", None) or ())
+        self._activity_gated_names = frozenset(
+            _canon_activity(k) for it in owned
+            for k in (getattr(it, "gated_stats", None) or {}).get("activity") or ())
 
     def tool_sets(self):
         """{set name: (items whose bonus grows with it, how many different tools
@@ -475,10 +487,11 @@ class ExactPoolCache:
 
     def _ctx_key(self, skill, location, activity=None):
         loc_key = location if (location is None or isinstance(location, str)) else id(location)
-        # Activity is part of the key: get_stats_for_skill resolves activity-gated
-        # finding stats, so the same (skill, location) can yield different stat
-        # key-sets / values per activity. Preserves the private activity=activity fix.
-        act_key = activity.name if hasattr(activity, "name") else (activity if activity else None)
+        act_key = None
+        if activity and self._activity_gated_names:
+            canon = _canon_activity(activity)
+            if canon in self._activity_gated_names:
+                act_key = canon
         return (str(skill).lower(), loc_key, act_key)
 
     def item_stats_map(self, skill, location, activity=None):
@@ -508,6 +521,41 @@ class ExactPoolCache:
                 continue
         res = tuple(coll_stats)
         self._coll_stats_by_ctx[key] = (location, res)
+        return res
+
+    def collectible_total_stats(self, skill, location):
+        key = self._ctx_key(skill, location)
+        entry = self._coll_total_by_ctx.get(key)
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1]
+        tot = {}
+        for cst in self.collectible_stats(skill, location):
+            for k, v in cst.items():
+                try:
+                    fv = float(v)
+                except (TypeError, ValueError):
+                    continue
+                if fv:
+                    tot[k] = tot.get(k, 0.0) + fv
+        self._coll_total_by_ctx[key] = (location, tot)
+        return tot
+
+    def drop_rate_probe(self, activity, location, sd):
+        def rates():
+            return activity.get_expected_drop_rate(
+                sd, location=location, target_item=None, character=self.character,
+                include_collectibles_from_character=False)
+        if len(sd) > 2:
+            return rates()
+        loc_key = location if (location is None or isinstance(location, str)) else id(location)
+        key = (id(activity), loc_key, tuple(sorted(sd.items())))
+        entry = self._drop_probe_cache.get(key)
+        if entry is not None and entry[0] is activity and (entry[1] is location or entry[1] == location):
+            return entry[2]
+        res = rates()
+        if len(self._drop_probe_cache) >= 256:
+            self._drop_probe_cache.clear()
+        self._drop_probe_cache[key] = (activity, location, res)
         return res
 
     def stat_keys(self, skill, location, activity=None, extra_items=()):
@@ -3109,7 +3157,8 @@ class ExactGearsetOptimizer:
             _t0 = _t.perf_counter()
             _fr_m = self._mitm_frontiers(slots, metas, reqs, kappa=kappa,
                                          WE_level=WE_level, base_stats=base,
-                                         part=_mitm_part, joint=_joint)
+                                         part=_mitm_part, joint=_joint,
+                                         incumbent_ctx=(X0, S0) if _mkey is None else None)
             if _levels and _fr_m is None:
                 self._joint_failed = True
                 return None

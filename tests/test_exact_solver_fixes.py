@@ -111,7 +111,10 @@ def test_fine_finding_counts_for_items_that_only_drop_from_finds():
             return {"Mock (Fine)": 1 / found if found else float("inf")}
 
     opt = ExactFineRateOptimizer("Mock (Fine)")
-    opt._pool_cache = SimpleNamespace(stat_keys=lambda *a: ((), ()))
+    opt._pool_cache = SimpleNamespace(
+        stat_keys=lambda *a: ((), ()),
+        drop_rate_probe=lambda act, loc, sd: act.get_expected_drop_rate(sd, location=loc),
+    )
     opt.prepare(Finds(), None, "mining", None, 100.0, 1000.0, 1.0, 0.0)
     assert opt._k_fmf == pytest.approx(1.0)
 
