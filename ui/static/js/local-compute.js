@@ -23,7 +23,7 @@
 // goals-report worker-recycle fix was deployed + served no-store, yet Firefox
 // kept executing the OLD worker, so the OOM persisted). Bump WORKER_BUILD
 // whenever optimize-local-worker.js changes to force a fresh fetch.
-const WORKER_BUILD = 'xp-unit-3';
+const WORKER_BUILD = 'xp-unit-4';
 const WORKER_URL = "/static/js/optimize-local-worker.js?b=" + WORKER_BUILD;
 const _workers = {}; // task -> Worker (one persistent instance each)
 
@@ -556,7 +556,7 @@ export function runStatsReportLocal(payload, onProgress) {
   // Pyodide WASM heap. The recipe optimizer accreted memory across jobs in one
   // interpreter and threw MemoryError after ~150 jobs, storing metric 0 for the
   // rest. Recycling is the hard guarantee a long shard never exhausts the heap.
-  const SR_RECYCLE_CHUNK = 15;
+  const SR_RECYCLE_CHUNK = 50;
   const SR_MAX_CHUNKS = 60; // safety bound vs a pathological non-OOM job looping
 
   // ── Per-category parallelism policy ─────────────────────────────────────
@@ -570,14 +570,8 @@ export function runStatsReportLocal(payload, onProgress) {
   // parallelism; the light categories keep full speed. Tunable per category.
   // 2026-07-06: even 2-wide OOMed (bug 7091473e) once "include consumables"
   // folds the consumable into the recipe search slot (bigger combo space), so
-  // chests_recipes is now fully serial (1 worker) with a small recycle chunk.
+  // chests_recipes is now fully serial (1 worker).
   const SR_CATEGORY_WORKER_CAP = { chests_recipes: 1 };     // default: defaultWorkers
-  // chests_recipes previously used a tiny recycle chunk (4) to bound the GREEDY
-  // optimizer's per-interpreter memory growth. The exact optimizer is
-  // memory-light, and chunk=4 * SR_MAX_CHUNKS(60) = a 240-job HARD CAP that
-  // silently dropped recipes past 240 (e.g. 9 of 249 never ran until a manual
-  // rerun). Match the default chunk so the cap (60*15=900) clears the full set.
-  const SR_CATEGORY_RECYCLE_CHUNK = { chests_recipes: 15 };  // default: SR_RECYCLE_CHUNK
   const defaultWorkers = _statsWorkerCount(payload && payload.jobCountHint);
 
   // Partition the run's categories into groups sharing a worker cap; same-cap
@@ -597,13 +591,11 @@ export function runStatsReportLocal(payload, onProgress) {
   const _hasXP = _allCatsRaw.indexOf('xp_per_recipe') !== -1 && _xpSkills.length > 0;
   const _allCats = _allCatsRaw.filter((c) => c !== 'fastest_craft' && c !== 'xp_per_recipe');
   const _capOf = (c) => Math.max(1, Math.min(SR_CATEGORY_WORKER_CAP[c] || defaultWorkers, defaultWorkers));
-  const _chunkOf = (c) => SR_CATEGORY_RECYCLE_CHUNK[c] || SR_RECYCLE_CHUNK;
   const _groupMap = new Map();
   for (const c of _allCats) {
     const cap = _capOf(c);
     const g = _groupMap.get(cap) || { cats: [], chunk: SR_RECYCLE_CHUNK };
     g.cats.push(c);
-    g.chunk = Math.min(g.chunk, _chunkOf(c));
     _groupMap.set(cap, g);
   }
   let _groups = [..._groupMap.entries()].map(([cap, g]) => ({ workers: cap, cats: g.cats, chunk: g.chunk }));

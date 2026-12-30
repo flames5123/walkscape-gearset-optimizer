@@ -34,7 +34,7 @@ let readyPromise = null;
 function post(m) { self.postMessage(m); }
 // Build stamp so bug-report debug logs prove WHICH worker script actually ran
 // (stale-worker diagnosis). Keep in sync with WORKER_BUILD in local-compute.js.
-const WORKER_BUILD = 'xp-unit-3';
+const WORKER_BUILD = 'xp-unit-4';
 
 // POST JSON with retry/backoff across transient server outages. Local
 // optimization compute is fully client-side, so a brief server blip (a deploy
@@ -681,6 +681,7 @@ def _sr_build(params_json, session_json, completed_json,
         jobs = [j for j in jobs if _bin(j) == shard_index]
 
     _SR["jobs"] = jobs
+    import gc; gc.collect(); gc.freeze()
     return json.dumps({"shard": len(jobs), "global": global_count})
 
 def _sr_run_one(idx):
@@ -728,12 +729,9 @@ def _sr_run_one(idx):
         import gc; gc.collect()
         print("[local-timing] FAIL %s %.0fms" % (_label, (_time.time() - _t0) * 1000), flush=True)
         return json.dumps({"error": str(e)})
-    # Free per-job garbage so the long-lived worker's WASM heap stays flat.
-    # Goals-report OOM fix: the recipe optimizer threw MemoryError after ~150
-    # jobs in one Pyodide interpreter; gc is ms-scale vs the optimization.
-    # Freezing the survivors (the run's caches) keeps the next collection
-    # from rescanning them.
-    import gc; gc.collect(); gc.freeze()
+    # Collect cyclic garbage periodically; static data was frozen in _sr_build.
+    if (idx & 31) == 31:
+        import gc; gc.collect()
     # Per-job timing for diagnosing local-run slowness. fast= reports whether
     # the greedy-only toggle is actually engaged (fast=False => full local
     # search, ~10x slower per job). Forwarded to the page console -> bug report.
