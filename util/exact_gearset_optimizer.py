@@ -152,6 +152,75 @@ def _unrolled_scan(ncoord, tails=()):
     return fn
 
 
+def _unrolled_tree_scan(ncoord, tails=()):
+    """tree_dominated(root, sdt): whether some dt in the KD bounding-box tree
+    `root` dominates sdt. Each node is (box_max, left, right, leaf_dts)."""
+    key = ("tree", ncoord, tails)
+    fn = _SCANS.get(key)
+    if fn is None:
+        quick, full = _dominance_src(ncoord, tails)
+        src = ("def tree_dominated(root, sdt):\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
+               "    k = root[0]\n"
+               f"    if not ({quick}):\n"
+               "        return False\n"
+               "    stack = [root]\n"
+               "    pop = stack.pop\n"
+               "    append = stack.append\n"
+               "    while stack:\n"
+               "        _, left, right, leaf = pop()\n"
+               "        if leaf is not None:\n"
+               "            for k in leaf:\n"
+               f"                if {full}:\n"
+               "                    return True\n"
+               "        else:\n"
+               "            k = right[0]\n"
+               f"            if {quick}:\n"
+               "                append(right)\n"
+               "            k = left[0]\n"
+               f"            if {quick}:\n"
+               "                append(left)\n"
+               "    return False\n")
+        ns = {}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["tree_dominated"]
+    return fn
+
+
+def _build_dom_tree(dts, nd, leaf_size=32):
+    """Build a KD bounding-box tree over dominance tuples for fast pruning."""
+    rng = range(nd)
+
+    def _build(sub):
+        n = len(sub)
+        if n <= leaf_size:
+            bmax = tuple(max(d[j] for d in sub) for j in rng)
+            return (bmax, None, None, sub)
+        best_ax = -1
+        best_spread = 0.0
+        for ax in rng:
+            vals = [d[ax] for d in sub]
+            lo = min(vals)
+            hi = max(vals)
+            sp = hi - lo
+            if sp > 1e-12:
+                norm = sp / (abs(hi) + abs(lo) + 1e-9)
+                if norm > best_spread:
+                    best_spread = norm
+                    best_ax = ax
+        if best_ax < 0:
+            bmax = tuple(max(d[j] for d in sub) for j in rng)
+            return (bmax, None, None, sub)
+        sub.sort(key=operator.itemgetter(best_ax))
+        mid = n >> 1
+        left = _build(sub[:mid])
+        right = _build(sub[mid:])
+        bmax = tuple(map(max, left[0], right[0]))
+        return (bmax, left, right, None)
+
+    return _build(list(dts))
+
+
 def _unrolled_pair_dom(ncoord, tails=()):
     """dominates(k, sdt) for one pair, by the rule _unrolled_scan uses."""
     key = ("pair", ncoord, tails)
@@ -1194,12 +1263,25 @@ class ExactGearsetOptimizer:
         dominated = _unrolled_scan(ncoord, tails)
         kept = []
         blocks = []
+        tree_dominated = _unrolled_tree_scan(ncoord, tails)
+        nd = len(uniq[0][0])
+        tree = None
+        kept_dts = []
+        tail_count = 0
+        rebuild_at = 256
         for s in uniq:
             sdt = s[0]
-            if dominated(blocks, sdt):
+            if (tree is not None and tree_dominated(tree, sdt)) or dominated(blocks, sdt):
                 continue
             kept.append(s)
-            if blocks and len(blocks[-1][1]) < 64:
+            kept_dts.append(sdt)
+            tail_count += 1
+            if tail_count >= rebuild_at:
+                tree = _build_dom_tree(kept_dts, nd)
+                blocks.clear()
+                tail_count = 0
+                rebuild_at = max(256, len(kept_dts) >> 1)
+            elif blocks and len(blocks[-1][1]) < 64:
                 blk = blocks[-1]
                 blk[0] = tuple(map(max, blk[0], sdt))
                 blk[1].append(sdt)
