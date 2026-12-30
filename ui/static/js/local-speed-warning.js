@@ -35,8 +35,11 @@ const SERVER_THRESHOLD = 2000000; // device "faster than server" if Pyodide loop
 // Pyodide), so break-even (device == server speed) = 6.1M / 3.04 ≈ 2.0M. The old
 // 14M was a NATIVE number; this loop is ~8.6x slower in Pyodide, so no device
 // could ever cross it.
+// That reading came from Pyodide 0.26.2. On 314.0.8 the loop counts within 5%
+// and the optimizer runs ~1.1x faster, so true break-even is closer to ~1.7M;
+// keeping 2.0M is intentionally conservative (only under-prompts).
 const BENCH_SECONDS = 2;
-const WORKER_URL = '/static/js/local-speed-bench-worker.js';
+const WORKER_URL = '/static/js/local-speed-bench-worker.js?b=pyodide-314-1';
 
 const LS_BENCH = 'walkscape_local_speed_bench';      // {version, count, faster, ts}
 const LS_PROMPT_SEEN = 'walkscape_local_speed_prompt_seen'; // '1' once shown
@@ -122,7 +125,7 @@ function _runBenchmark() {
 
   let worker;
   try {
-    worker = new Worker(WORKER_URL);
+    worker = new Worker(WORKER_URL, { type: 'module' });
   } catch (e) {
     console.warn('[local-bench] could not start benchmark worker:', e);
     _benchRunning = false;

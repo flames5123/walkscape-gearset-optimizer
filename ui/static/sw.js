@@ -7,7 +7,7 @@
 // ============================================================================
 // PYODIDE RUNTIME CACHE (durable, version-pinned)
 // ============================================================================
-// The local optimizer loads the Pyodide runtime (pyodide.js + pyodide.asm.wasm
+// The local optimizer loads the Pyodide runtime (pyodide.mjs + pyodide.asm.wasm
 // ~9MB + python_stdlib.zip ~3MB) from the jsdelivr CDN. jsdelivr marks those
 // immutable, so the HTTP cache *should* keep them — but they are large,
 // cross-origin entries that mobile browsers (esp. iOS Safari) evict under
@@ -18,7 +18,7 @@
 // heuristics, so we serve the runtime cache-first: downloaded once per Pyodide
 // version, then instant on every later boot. Bump PYODIDE_VERSION (mirror the
 // value in optimize-local-worker.js) and the old cache is purged on activate.
-const PYODIDE_VERSION = 'v0.26.2';
+const PYODIDE_VERSION = 'v314.0.8';
 const PYODIDE_CACHE = 'walkscape-pyodide-' + PYODIDE_VERSION;
 const PYODIDE_CDN_PREFIX = 'https://cdn.jsdelivr.net/pyodide/';
 
@@ -28,7 +28,7 @@ async function cacheFirst(request) {
     if (hit) return hit;
     const resp = await fetch(request);
     // Store successful CORS responses (200) and opaque cross-origin responses
-    // (status 0, e.g. importScripts no-cors). Both replay correctly.
+    // (status 0, e.g. no-cors requests). Both replay correctly.
     if (resp && (resp.status === 200 || resp.type === 'opaque')) {
         try { await cache.put(request, resp.clone()); } catch (e) { /* quota: serve anyway */ }
     }
