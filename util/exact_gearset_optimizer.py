@@ -246,16 +246,53 @@ def _unrolled_pool_scan(ncoord, K, tails=()):
                "    sdt = s[0]; sban = s[1]; ssz = s[2]; stb = s[6]\n"
                f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
                "    open_ = ssz < K\n"
+               "    nsban = ~sban\n"
                "    for st in lst:\n"
                "        if st[7] < lo:\n"
                "            return False\n"
-               "        if open_ and (st[2] > ssz or (st[1] & ~sban)):\n"
+               "        if open_ and (st[2] > ssz or (st[1] & nsban)):\n"
                "            continue\n"
                "        k = st[0]\n"
                f"        if {_dominance_src(ncoord, tails)[1]}:\n"
                "            if st[6] < stb and k == sdt:\n"
                "                continue\n"
                "            return True\n"
+               "    return False\n")
+        ns = {"K": K}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["dominated"]
+    return fn
+
+
+def _unrolled_pool_block_scan(ncoord, K, tails=()):
+    """dominated(s, blocks, lo): blocked version of _unrolled_pool_scan where
+    each block is (bmax_dt, first_sum, min_sz, and_ban, sub_list)."""
+    key = ("pool_blk", ncoord, K, tails)
+    fn = _SCANS.get(key)
+    if fn is None:
+        quick, full = _dominance_src(ncoord, tails)
+        src = ("def dominated(s, blocks, lo):\n"
+               "    sdt = s[0]; sban = s[1]; ssz = s[2]; stb = s[6]\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
+               "    open_ = ssz < K\n"
+               "    nsban = ~sban\n"
+               "    for k, fsum, min_sz, and_ban, sub in blocks:\n"
+               "        if fsum < lo:\n"
+               "            return False\n"
+               "        if open_ and (min_sz > ssz or (and_ban & nsban)):\n"
+               "            continue\n"
+               f"        if not ({quick}):\n"
+               "            continue\n"
+               "        for st in sub:\n"
+               "            if st[7] < lo:\n"
+               "                return False\n"
+               "            if open_ and (st[2] > ssz or (st[1] & nsban)):\n"
+               "                continue\n"
+               "            k = st[0]\n"
+               f"            if {full}:\n"
+               "                if st[6] < stb and k == sdt:\n"
+               "                    continue\n"
+               "                return True\n"
                "    return False\n")
         ns = {"K": K}
         exec(src, ns)
@@ -2661,6 +2698,23 @@ class ExactGearsetOptimizer:
                 return not (k[6] < s[6] and kdt == sdt)
 
             _dominated = _unrolled_pool_scan(_ncoord, K, tails)
+            _dominated_blk = _unrolled_pool_block_scan(_ncoord, K, tails)
+            _vec_add = _unrolled_vec_add(nax)
+
+            def _pool_blocks(lst):
+                out = []
+                for i in range(0, len(lst), 64):
+                    sub = lst[i:i + 64]
+                    bmax = sub[0][0]
+                    min_sz = sub[0][2]
+                    and_ban = sub[0][1]
+                    for st in sub[1:]:
+                        bmax = tuple(map(max, bmax, st[0]))
+                        if st[2] < min_sz:
+                            min_sz = st[2]
+                        and_ban &= st[1]
+                    out.append((bmax, sub[0][7], min_sz, and_ban, sub))
+                return out
 
             def _drop_tail(lst, s):
                 thr = s[7]
@@ -2677,26 +2731,43 @@ class ExactGearsetOptimizer:
                 if len(sts) <= 1:
                     return sts
                 sts.sort(key=_pool_key)
-                kept = []
+                pblocks = []
+                tail = []
                 for s in sts:
-                    if _dominated(s, kept, _NEG_INF):
+                    if (pblocks and _dominated_blk(s, pblocks, _NEG_INF)) or _dominated(s, tail, _NEG_INF):
                         continue
-                    _drop_tail(kept, s)
-                    kept.append(s)
+                    _drop_tail(tail, s)
+                    if len(tail) >= 64 and tail[-1][7] > s[7]:
+                        pblocks.extend(_pool_blocks(tail))
+                        tail = [s]
+                    else:
+                        tail.append(s)
+                kept = [st for blk in pblocks for st in blk[4]]
+                kept.extend(tail)
                 return kept
 
             def _merge_pool(fr_list, add_list):
                 add_list.sort(key=_pool_key)
-                surv = []
+                fr_blk = _pool_blocks(fr_list)
+                surv_blk = []
+                surv_tail = []
                 for a in add_list:
                     lo = a[7]
-                    if _dominated(a, fr_list, lo) or _dominated(a, surv, lo):
+                    if _dominated_blk(a, fr_blk, lo):
                         continue
-                    _drop_tail(surv, a)
-                    surv.append(a)
-                if not surv:
+                    if (surv_blk and _dominated_blk(a, surv_blk, lo)) or _dominated(a, surv_tail, lo):
+                        continue
+                    _drop_tail(surv_tail, a)
+                    if len(surv_tail) >= 64 and surv_tail[-1][7] > lo:
+                        surv_blk.extend(_pool_blocks(surv_tail))
+                        surv_tail = [a]
+                    else:
+                        surv_tail.append(a)
+                if not surv_blk and not surv_tail:
                     return fr_list
-                kept_fr = [s for s in fr_list if not _dominated(s, surv, s[7])]
+                surv = [st for blk in surv_blk for st in blk[4]] + surv_tail
+                s_blk = surv_blk + _pool_blocks(surv_tail)
+                kept_fr = [s for s in fr_list if not _dominated_blk(s, s_blk, s[7])]
                 kept_fr.extend(surv)
                 kept_fr.sort(key=_pool_key)
                 return kept_fr
@@ -2724,8 +2795,7 @@ class ExactGearsetOptimizer:
                         continue
                     nsz = sz + 1
                     nban = 0 if nsz >= K else ((st[1] | ib) & fmask)
-                    sv = st[3]
-                    nv = tuple(sv[j] + itv[j] for j in rng_ax)
+                    nv = _vec_add(st[3], itv)
                     if nrk:
                         skw = st[4]
                         nkw = tuple(min(skw[j] + itkw[j], req_caps[j]) for j in rng_rk)
