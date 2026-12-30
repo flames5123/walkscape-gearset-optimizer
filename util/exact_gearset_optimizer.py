@@ -152,6 +152,75 @@ def _unrolled_scan(ncoord, tails=()):
     return fn
 
 
+def _unrolled_tree_scan(ncoord, tails=()):
+    """tree_dominated(root, sdt): whether some dt in the KD bounding-box tree
+    `root` dominates sdt. Each node is (box_max, left, right, leaf_dts)."""
+    key = ("tree", ncoord, tails)
+    fn = _SCANS.get(key)
+    if fn is None:
+        quick, full = _dominance_src(ncoord, tails)
+        src = ("def tree_dominated(root, sdt):\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
+               "    k = root[0]\n"
+               f"    if not ({quick}):\n"
+               "        return False\n"
+               "    stack = [root]\n"
+               "    pop = stack.pop\n"
+               "    append = stack.append\n"
+               "    while stack:\n"
+               "        _, left, right, leaf = pop()\n"
+               "        if leaf is not None:\n"
+               "            for k in leaf:\n"
+               f"                if {full}:\n"
+               "                    return True\n"
+               "        else:\n"
+               "            k = right[0]\n"
+               f"            if {quick}:\n"
+               "                append(right)\n"
+               "            k = left[0]\n"
+               f"            if {quick}:\n"
+               "                append(left)\n"
+               "    return False\n")
+        ns = {}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["tree_dominated"]
+    return fn
+
+
+def _build_dom_tree(dts, nd, leaf_size=32):
+    """Build a KD bounding-box tree over dominance tuples for fast pruning."""
+    rng = range(nd)
+
+    def _build(sub):
+        n = len(sub)
+        if n <= leaf_size:
+            bmax = tuple(max(d[j] for d in sub) for j in rng)
+            return (bmax, None, None, sub)
+        best_ax = -1
+        best_spread = 0.0
+        for ax in rng:
+            vals = [d[ax] for d in sub]
+            lo = min(vals)
+            hi = max(vals)
+            sp = hi - lo
+            if sp > 1e-12:
+                norm = sp / (abs(hi) + abs(lo) + 1e-9)
+                if norm > best_spread:
+                    best_spread = norm
+                    best_ax = ax
+        if best_ax < 0:
+            bmax = tuple(max(d[j] for d in sub) for j in rng)
+            return (bmax, None, None, sub)
+        sub.sort(key=operator.itemgetter(best_ax))
+        mid = n >> 1
+        left = _build(sub[:mid])
+        right = _build(sub[mid:])
+        bmax = tuple(map(max, left[0], right[0]))
+        return (bmax, left, right, None)
+
+    return _build(list(dts))
+
+
 def _unrolled_pair_dom(ncoord, tails=()):
     """dominates(k, sdt) for one pair, by the rule _unrolled_scan uses."""
     key = ("pair", ncoord, tails)
@@ -177,16 +246,53 @@ def _unrolled_pool_scan(ncoord, K, tails=()):
                "    sdt = s[0]; sban = s[1]; ssz = s[2]; stb = s[6]\n"
                f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
                "    open_ = ssz < K\n"
+               "    nsban = ~sban\n"
                "    for st in lst:\n"
                "        if st[7] < lo:\n"
                "            return False\n"
-               "        if open_ and (st[2] > ssz or (st[1] & ~sban)):\n"
+               "        if open_ and (st[2] > ssz or (st[1] & nsban)):\n"
                "            continue\n"
                "        k = st[0]\n"
                f"        if {_dominance_src(ncoord, tails)[1]}:\n"
                "            if st[6] < stb and k == sdt:\n"
                "                continue\n"
                "            return True\n"
+               "    return False\n")
+        ns = {"K": K}
+        exec(src, ns)
+        fn = _SCANS[key] = ns["dominated"]
+    return fn
+
+
+def _unrolled_pool_block_scan(ncoord, K, tails=()):
+    """dominated(s, blocks, lo): blocked version of _unrolled_pool_scan where
+    each block is (bmax_dt, first_sum, min_sz, and_ban, sub_list)."""
+    key = ("pool_blk", ncoord, K, tails)
+    fn = _SCANS.get(key)
+    if fn is None:
+        quick, full = _dominance_src(ncoord, tails)
+        src = ("def dominated(s, blocks, lo):\n"
+               "    sdt = s[0]; sban = s[1]; ssz = s[2]; stb = s[6]\n"
+               f"    ({''.join(f's{j}, ' for j in range(ncoord + _tail_len(tails)))}) = sdt\n"
+               "    open_ = ssz < K\n"
+               "    nsban = ~sban\n"
+               "    for k, fsum, min_sz, and_ban, sub in blocks:\n"
+               "        if fsum < lo:\n"
+               "            return False\n"
+               "        if open_ and (min_sz > ssz or (and_ban & nsban)):\n"
+               "            continue\n"
+               f"        if not ({quick}):\n"
+               "            continue\n"
+               "        for st in sub:\n"
+               "            if st[7] < lo:\n"
+               "                return False\n"
+               "            if open_ and (st[2] > ssz or (st[1] & nsban)):\n"
+               "                continue\n"
+               "            k = st[0]\n"
+               f"            if {full}:\n"
+               "                if st[6] < stb and k == sdt:\n"
+               "                    continue\n"
+               "                return True\n"
                "    return False\n")
         ns = {"K": K}
         exec(src, ns)
@@ -285,6 +391,11 @@ def inline_objective(axes, body, consts):
     return make
 
 
+def _canon_activity(a):
+    """An activity's name in the form gated_stats keys use."""
+    return str(a if isinstance(a, str) else getattr(a, "name", a)).lower().replace(" ", "_").replace("'", "")
+
+
 class ExactPoolCache:
     """Reusable per-character inventory, keyword/token, and (skill, location)
     item-stat cache shared across exact solves in one run (e.g. a goals report).
@@ -329,10 +440,17 @@ class ExactPoolCache:
         self.by_slot = dict(by_slot)
         self.owned_qty = owned_qty
         self._kw_tok_cache = {}
-        self._item_stats_by_ctx = {}  # (skill, loc_key) -> (location, {id(it): stats})
-        self._coll_stats_by_ctx = {}  # (skill, loc_key) -> (location, tuple(coll_stats))
-        self._axes_by_ctx = {}        # (skill, loc_key) -> (location, all_keys, if_axes)
+        self._item_stats_by_ctx = {}  # (skill, loc_key, act_key) -> (location, {id(it): stats})
+        self._coll_stats_by_ctx = {}  # (skill, loc_key, None) -> (location, tuple(coll_stats))
+        self._coll_total_by_ctx = {}  # (skill, loc_key, None) -> (location, {stat: total})
+        self._axes_by_ctx = {}        # (skill, loc_key, act_key) -> (location, all_keys, if_axes)
+        self._drop_probe_cache = {}   # (id(activity), loc_key, sd_key) -> (activity, location, rates)
         self.solutions = {}           # _solution_key -> (gearset, key objects)
+
+        owned = itertools.chain(character.items, getattr(character, "collectibles", None) or ())
+        self._activity_gated_names = frozenset(
+            _canon_activity(k) for it in owned
+            for k in (getattr(it, "gated_stats", None) or {}).get("activity") or ())
 
     def tool_sets(self):
         """{set name: (items whose bonus grows with it, how many different tools
@@ -369,10 +487,11 @@ class ExactPoolCache:
 
     def _ctx_key(self, skill, location, activity=None):
         loc_key = location if (location is None or isinstance(location, str)) else id(location)
-        # Activity is part of the key: get_stats_for_skill resolves activity-gated
-        # finding stats, so the same (skill, location) can yield different stat
-        # key-sets / values per activity. Preserves the private activity=activity fix.
-        act_key = activity.name if hasattr(activity, "name") else (activity if activity else None)
+        act_key = None
+        if activity and self._activity_gated_names:
+            canon = _canon_activity(activity)
+            if canon in self._activity_gated_names:
+                act_key = canon
         return (str(skill).lower(), loc_key, act_key)
 
     def item_stats_map(self, skill, location, activity=None):
@@ -402,6 +521,41 @@ class ExactPoolCache:
                 continue
         res = tuple(coll_stats)
         self._coll_stats_by_ctx[key] = (location, res)
+        return res
+
+    def collectible_total_stats(self, skill, location):
+        key = self._ctx_key(skill, location)
+        entry = self._coll_total_by_ctx.get(key)
+        if entry is not None and (entry[0] is location or entry[0] == location):
+            return entry[1]
+        tot = {}
+        for cst in self.collectible_stats(skill, location):
+            for k, v in cst.items():
+                try:
+                    fv = float(v)
+                except (TypeError, ValueError):
+                    continue
+                if fv:
+                    tot[k] = tot.get(k, 0.0) + fv
+        self._coll_total_by_ctx[key] = (location, tot)
+        return tot
+
+    def drop_rate_probe(self, activity, location, sd):
+        def rates():
+            return activity.get_expected_drop_rate(
+                sd, location=location, target_item=None, character=self.character,
+                include_collectibles_from_character=False)
+        if len(sd) > 2:
+            return rates()
+        loc_key = location if (location is None or isinstance(location, str)) else id(location)
+        key = (id(activity), loc_key, tuple(sorted(sd.items())))
+        entry = self._drop_probe_cache.get(key)
+        if entry is not None and entry[0] is activity and (entry[1] is location or entry[1] == location):
+            return entry[2]
+        res = rates()
+        if len(self._drop_probe_cache) >= 256:
+            self._drop_probe_cache.clear()
+        self._drop_probe_cache[key] = (activity, location, res)
         return res
 
     def stat_keys(self, skill, location, activity=None, extra_items=()):
@@ -617,17 +771,31 @@ class ExactGearsetOptimizer:
         groups, consts = self._factor_groups() if box is not None else ((), {})
         if not groups:
             return self.MAX_AXES, self.MIN_AXES, (), {}
-        consts = dict(consts); logs = []; used = set()
-        for expr, axes in itertools.chain(*groups):
-            used.update(axes)
-            for a in axes:
-                consts[f"lo_{a}"], consts[f"hi_{a}"] = box[a]
-            for corner in itertools.product(("lo", "hi"), repeat=len(axes)):
-                sub = {a: f"(vt[{self.AXES.index(a)}] + {end}_{a})" for a, end in zip(axes, corner)}
-                logs.append(re.sub(r"[A-Za-z_]\w*", lambda m: sub.get(m[0], m[0]), expr))
-        return (tuple(a for a in self.MAX_AXES if a not in used),
+        gkey = ("dom", self.AXES, self.MAX_AXES, self.MIN_AXES,
+                tuple(tuple(g) for g in groups))
+        spec = _SCANS.get(gkey)
+        if spec is None:
+            logs = []
+            used = set()
+            for expr, axes in itertools.chain(*groups):
+                used.update(axes)
+                for corner in itertools.product(("lo", "hi"), repeat=len(axes)):
+                    sub = {a: f"(vt[{self.AXES.index(a)}] + {end}_{a})"
+                           for a, end in zip(axes, corner)}
+                    logs.append(re.sub(r"[A-Za-z_]\w*", lambda m: sub.get(m[0], m[0]), expr))
+            spec = (
+                tuple(a for a in self.MAX_AXES if a not in used),
                 tuple(a for a in self.MIN_AXES if a not in used),
-                tuple(tuple(2 ** len(axes) for _, axes in g) for g in groups), {"logs": tuple(logs), "consts": consts})
+                tuple(tuple(2 ** len(axes) for _, axes in g) for g in groups),
+                tuple(used),
+                tuple(logs),
+            )
+            _SCANS[gkey] = spec
+        rem_max, rem_min, tails, used_axes, logs = spec
+        c = dict(consts)
+        for a in used_axes:
+            c[f"lo_{a}"], c[f"hi_{a}"] = box[a]
+        return rem_max, rem_min, tails, {"logs": logs, "consts": c}
 
     def _axis_box(self, slot_lists, metas, picks=()):
         """{axis: (lo, hi)} over one optional pick per slot list and any set
@@ -635,13 +803,21 @@ class ExactGearsetOptimizer:
         box = {}
         for a in self.AXES:
             lo = hi = 0.0
-            for items, n in (*((lst, 1) for lst in slot_lists), *picks):
+            for items in slot_lists:
+                vals = [it.stats.get(a, 0.0) for it in items]
+                lo += min(min(vals, default=0.0), 0.0)
+                hi += max(max(vals, default=0.0), 0.0)
+            for items, n in picks:
                 vals = sorted(it.stats.get(a, 0.0) for it in items)
                 lo += sum(v for v in vals[:n] if v < 0.0)
                 hi += sum(v for v in vals[-n:] if v > 0.0) if n else 0.0
             for m in metas:
-                lo += min(0.0, m.stats.get(a, 0.0))
-                hi += max(0.0, m.gain.get(a, 0.0))
+                v = m.stats.get(a, 0.0)
+                if v < 0.0:
+                    lo += v
+                g = m.gain.get(a, 0.0)
+                if g > 0.0:
+                    hi += g
             box[a] = (lo, hi)
         return box
 
@@ -1172,12 +1348,25 @@ class ExactGearsetOptimizer:
         dominated = _unrolled_scan(ncoord, tails)
         kept = []
         blocks = []
+        tree_dominated = _unrolled_tree_scan(ncoord, tails)
+        nd = len(uniq[0][0])
+        tree = None
+        kept_dts = []
+        tail_count = 0
+        rebuild_at = 256
         for s in uniq:
             sdt = s[0]
-            if dominated(blocks, sdt):
+            if (tree is not None and tree_dominated(tree, sdt)) or dominated(blocks, sdt):
                 continue
             kept.append(s)
-            if blocks and len(blocks[-1][1]) < 64:
+            kept_dts.append(sdt)
+            tail_count += 1
+            if tail_count >= rebuild_at:
+                tree = _build_dom_tree(kept_dts, nd)
+                blocks.clear()
+                tail_count = 0
+                rebuild_at = max(256, len(kept_dts) >> 1)
+            elif blocks and len(blocks[-1][1]) < 64:
                 blk = blocks[-1]
                 blk[0] = tuple(map(max, blk[0], sdt))
                 blk[1].append(sdt)
@@ -1354,13 +1543,18 @@ class ExactGearsetOptimizer:
                     drag[p] += lo
         cur_caps = max_caps
 
+        # boxes[i]: what the outside box plus slots i and later can still add.
+        boxes = [box] * (n + 1)
+        if tails:
+            for i in range(n - 1, -1, -1):
+                here = self._axis_box([cands[i]], [m for m, _ in metas_at[i]])
+                boxes[i] = {a: (lo + here[a][0], hi + here[a][1]) for a, (lo, hi) in boxes[i + 1].items()}
+
         def _dt_after(i):
             """make_dt for states with slots before i filled."""
             if not tails:
                 return _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps)
-            rest = self._axis_box(cands[i:], [m for ms in metas_at[i:] for m, _ in ms])
-            *_, opts = self._dominance_axes(
-                {a: (box[a][0] + lo, box[a][1] + hi) for a, (lo, hi) in rest.items()})
+            *_, opts = self._dominance_axes(boxes[i])
             return _unrolled_dt_maker(max_idxs, min_idxs, active_kw_idxs, has_caps, **opts)
 
         _dt_fn = _dt_after(0)
@@ -1551,14 +1745,15 @@ class ExactGearsetOptimizer:
         combine with KD-blocked upper-bound pruning."""
         reqs = reqs or {}
         fr = self._mitm_frontiers(slots, metas, reqs, kappa=kappa,
-                                  WE_level=WE_level, base_stats=base_stats)
+                                  WE_level=WE_level, base_stats=base_stats,
+                                  incumbent_ctx=(X0, S0))
         if fr is None:
             return float("-inf"), None, None
         F1, _FT, _FR, F2 = fr
         return self._combine_best(F1, F2, reqs, X0, S0, kappa, WE_level, base_stats)
 
     def _mitm_frontiers(self, slots, metas, reqs, kappa=None, WE_level=0.0,
-                        base_stats=None, part=None, joint=None):
+                        base_stats=None, part=None, joint=None, incumbent_ctx=None):
         """Build the MITM Pareto frontiers for `slots` + `metas`. When `kappa`
         and `base_stats` are provided, applies exact per-group saturation
         headroom caps and dynamically merges the smallest pair among (FG, FT, FR).
@@ -1629,12 +1824,125 @@ class ExactGearsetOptimizer:
             return None
         hr_m = (self._compute_headroom(kappa, base_stats, WE_level, rest_lists, rest_metas)
                 if use_hr else None)
-        FM = self._merge_accessories(Fa, Fb, reqs, headroom=hr_m)
-        F1, F2 = (F_rest, FM) if F_rest is FG else (FM, F_rest)
+
+        ub_filter = None
+        if incumbent_ctx is not None and use_hr and len(Fa) * len(Fb) > 512:
+            Fa, Fb, F_rest, ub_filter = self._incumbent_prune_frontiers(
+                Fa, Fb, F_rest, reqs, base_stats, kappa, WE_level, incumbent_ctx)
+
+        FM = self._merge_accessories(Fa, Fb, reqs, headroom=hr_m, ub_filter=ub_filter)
+        if not FM:
+            return None
+        F1, F2 = (F_rest, FM) if rest_lists is g_lists else (FM, F_rest)
 
         if len(F1) * len(F2) > self._MITM_COMBINE_CAP:
             return None
         return (F1, FT, FR, F2)
+
+    def _incumbent_prune_frontiers(self, Fa, Fb, F_rest, reqs, base_stats,
+                                   kappa, WE_level, incumbent_ctx):
+        """Seed a feasible 3-way incumbent from top candidates and prune each
+        group frontier against the remaining groups' bounding boxes."""
+        X0_i, S0_i = incumbent_ctx
+        AXES = self.AXES
+        nax = len(AXES)
+        max_idxs = tuple(AXES.index(a) for a in self.MAX_AXES)
+        min_idxs = tuple(AXES.index(a) for a in self.MIN_AXES)
+        rk = tuple(reqs)
+        nrk = len(rk)
+        req_caps = tuple(reqs[k] for k in rk)
+        rng_rk = range(nrk)
+        s0v = tuple(float(base_stats.get(a, 0.0)) for a in AXES)
+        _vadd = _unrolled_vec_add(nax)
+
+        def _fbox(fr):
+            b = [0.0] * nax
+            for j in max_idxs:
+                b[j] = max(st["vt"][j] for st in fr)
+            for j in min_idxs:
+                b[j] = min(st["vt"][j] for st in fr)
+            kw = tuple(max(st["kwt"][j] for st in fr) for j in rng_rk) if nrk else ()
+            return tuple(b), kw
+
+        box_a, _ = _fbox(Fa)
+        box_b, _ = _fbox(Fb)
+        box_r, kw_r = _fbox(F_rest)
+        pair_ub, gear = self._combine_objective(s0v, X0_i, S0_i, kappa, WE_level)
+
+        a_ub = [(pair_ub(st["vt"], _vadd(box_b, box_r)), st) for st in Fa]
+        b_ub = [(pair_ub(st["vt"], _vadd(box_a, box_r)), st) for st in Fb]
+        r_ub = [(pair_ub(st["vt"], _vadd(box_a, box_b)), st) for st in F_rest]
+        if nrk:
+            def _top_by_kw(scored, per_kw=4, total_cap=24):
+                by_k = defaultdict(list)
+                for item in scored:
+                    by_k[item[1]["kwt"]].append(item)
+                out = []
+                for lst in by_k.values():
+                    lst.sort(key=lambda x: x[0], reverse=True)
+                    out.extend(lst[:per_kw])
+                if len(out) > total_cap:
+                    out.sort(key=lambda x: x[0], reverse=True)
+                    by_k2 = defaultdict(list)
+                    for item in out:
+                        if len(by_k2[item[1]["kwt"]]) < 2:
+                            by_k2[item[1]["kwt"]].append(item)
+                    out = [x for lst in by_k2.values() for x in lst][:total_cap]
+                return out
+            a_top, b_top, r_top = _top_by_kw(a_ub), _top_by_kw(b_ub), _top_by_kw(r_ub)
+        else:
+            a_top = sorted(a_ub, key=lambda x: x[0], reverse=True)[:16]
+            b_top = sorted(b_ub, key=lambda x: x[0], reverse=True)[:16]
+            r_top = sorted(r_ub, key=lambda x: x[0], reverse=True)[:16]
+
+        ab_seed = []
+        for _, sa in a_top:
+            va = sa["vt"]; ka = sa["kwt"]
+            for _, sb in b_top:
+                if nrk:
+                    kab = tuple(min(ka[j] + sb["kwt"][j], req_caps[j]) for j in rng_rk)
+                    if any(kab[j] + kw_r[j] < req_caps[j] for j in rng_rk):
+                        continue
+                else:
+                    kab = ()
+                vab = _vadd(va, sb["vt"])
+                ab_seed.append((pair_ub(vab, box_r), vab, kab))
+        if nrk:
+            ab_by_k = defaultdict(list)
+            for item in ab_seed:
+                ab_by_k[item[2]].append(item)
+            ab_pick = []
+            for lst in ab_by_k.values():
+                lst.sort(key=lambda x: x[0], reverse=True)
+                ab_pick.extend(lst[:4])
+            ab_pick.sort(key=lambda x: x[0], reverse=True)
+            ab_pick = ab_pick[:32]
+        else:
+            ab_seed.sort(key=lambda x: x[0], reverse=True)
+            ab_pick = ab_seed[:24]
+
+        best_r = float("-inf")
+        r_avs = [sr["vt"] for _, sr in r_top]
+        r_kws = [sr["kwt"] for _, sr in r_top]
+        for _, vab, kab in ab_pick:
+            sc = gear(vab)[1](r_avs)
+            if nrk:
+                for j, rv in enumerate(sc):
+                    if rv > best_r and all(kab[k] + r_kws[j][k] >= req_caps[k] for k in rng_rk):
+                        best_r = rv
+            else:
+                mx = max(sc)
+                if mx > best_r:
+                    best_r = mx
+
+        if best_r <= float("-inf"):
+            return Fa, Fb, F_rest, None
+        eps_r = best_r / (1.0 + 1e-12) if best_r > 0 else best_r * (1.0 + 1e-12)
+        Fa = [st for u, st in a_ub if u >= eps_r]
+        Fb = [st for u, st in b_ub if u >= eps_r]
+        F_rest = [st for u, st in r_ub if u >= eps_r]
+        box_r, kw_r = _fbox(F_rest)
+        return Fa, Fb, F_rest, (gear(box_r)[0], eps_r, kw_r)
 
     # ── frontier reuse cache (recipe-gated) ──────────────────────────────────
     def _frontier_key(self, character, skill, location, reqs, pets, consumables):
@@ -1694,10 +2002,12 @@ class ExactGearsetOptimizer:
         # below-cap gearsets (e.g. proper set inflated at cursed services with
         # negative WE). (Thread 2026-07-28.)
         base = {a: 0.0 for a in self.AXES}
-        for ax, val in self._vec(base_stats or {}).items():
-            base[ax] = base.get(ax, 0.) + val
-        for cst in self._pool_cache.collectible_stats(skill, location):
-            for ax, val in self._vec(cst).items():
+        if base_stats:
+            for ax, val in self._vec(base_stats).items():
+                base[ax] = base.get(ax, 0.) + val
+        coll_tot = self._pool_cache.collectible_total_stats(skill, location)
+        if coll_tot:
+            for ax, val in self._vec(coll_tot).items():
                 base[ax] = base.get(ax, 0.) + val
         if input_item is not None and hasattr(input_item, "get_stats_for_skill"):
             try:
@@ -1901,7 +2211,7 @@ class ExactGearsetOptimizer:
         bsv = tuple(s0v[j] + best_gv[j] + best_av[j] for j in range(nax))
         return best_r, best_load, dict(zip(AXES, bsv))
 
-    def _merge_accessories(self, FT, FR, reqs, headroom=None):
+    def _merge_accessories(self, FT, FR, reqs, headroom=None, ub_filter=None):
         """Pareto-merge two disjoint frontiers FT and FR using flat tuples +
         SFS (Sort-Filter-Skyline) and optional saturation-headroom caps."""
         AXES = self.AXES
@@ -1916,7 +2226,6 @@ class ExactGearsetOptimizer:
         min_idxs = tuple(AXES.index(a) for a in min_axes)
         max_caps = tuple(hv.get(a, None) for a in max_axes)
         has_caps = any(c is not None for c in max_caps)
-        rng_ax = range(nax)
         rng_rk = range(nrk)
 
         def _prep(fr):
@@ -1940,17 +2249,18 @@ class ExactGearsetOptimizer:
         z_kw = ()
         _vec_add = _unrolled_vec_add(nax)
         _dt_fn = _unrolled_dt_maker(max_idxs, min_idxs, tuple(rng_rk), has_caps, **dt_opts)
-        if nrk:
-            for vT, kT, cT, tbT in pT:
-                for vR, kR, cR, tbR in pR:
-                    nv = _vec_add(vT, vR)
+        ub_fn, eps_r, kw_rest = ub_filter or (None, None, req_caps)
+        for vT, kT, cT, tbT in pT:
+            for vR, kR, cR, tbR in pR:
+                nkw = z_kw
+                if nrk:
                     nkw = tuple(min(kT[j] + kR[j], req_caps[j]) for j in rng_rk)
-                    append((_dt_fn(nv, nkw, max_caps), nv, nkw, cT + cR, tbT + tbR))
-        else:
-            for vT, _, cT, tbT in pT:
-                for vR, _, cR, tbR in pR:
-                    nv = _vec_add(vT, vR)
-                    append((_dt_fn(nv, z_kw, max_caps), nv, z_kw, cT + cR, tbT + tbR))
+                    if any(nkw[j] + kw_rest[j] < req_caps[j] for j in rng_rk):
+                        continue
+                nv = _vec_add(vT, vR)
+                if ub_fn is not None and ub_fn(nv) < eps_r:
+                    continue
+                append((_dt_fn(nv, nkw, max_caps), nv, nkw, cT + cR, tbT + tbR))
 
         kept = self._sfs_prune_tuples(cand, tails)
         return [
@@ -2436,6 +2746,23 @@ class ExactGearsetOptimizer:
                 return not (k[6] < s[6] and kdt == sdt)
 
             _dominated = _unrolled_pool_scan(_ncoord, K, tails)
+            _dominated_blk = _unrolled_pool_block_scan(_ncoord, K, tails)
+            _vec_add = _unrolled_vec_add(nax)
+
+            def _pool_blocks(lst):
+                out = []
+                for i in range(0, len(lst), 64):
+                    sub = lst[i:i + 64]
+                    bmax = sub[0][0]
+                    min_sz = sub[0][2]
+                    and_ban = sub[0][1]
+                    for st in sub[1:]:
+                        bmax = tuple(map(max, bmax, st[0]))
+                        if st[2] < min_sz:
+                            min_sz = st[2]
+                        and_ban &= st[1]
+                    out.append((bmax, sub[0][7], min_sz, and_ban, sub))
+                return out
 
             def _drop_tail(lst, s):
                 thr = s[7]
@@ -2452,26 +2779,43 @@ class ExactGearsetOptimizer:
                 if len(sts) <= 1:
                     return sts
                 sts.sort(key=_pool_key)
-                kept = []
+                pblocks = []
+                tail = []
                 for s in sts:
-                    if _dominated(s, kept, _NEG_INF):
+                    if (pblocks and _dominated_blk(s, pblocks, _NEG_INF)) or _dominated(s, tail, _NEG_INF):
                         continue
-                    _drop_tail(kept, s)
-                    kept.append(s)
+                    _drop_tail(tail, s)
+                    if len(tail) >= 64 and tail[-1][7] > s[7]:
+                        pblocks.extend(_pool_blocks(tail))
+                        tail = [s]
+                    else:
+                        tail.append(s)
+                kept = [st for blk in pblocks for st in blk[4]]
+                kept.extend(tail)
                 return kept
 
             def _merge_pool(fr_list, add_list):
                 add_list.sort(key=_pool_key)
-                surv = []
+                fr_blk = _pool_blocks(fr_list)
+                surv_blk = []
+                surv_tail = []
                 for a in add_list:
                     lo = a[7]
-                    if _dominated(a, fr_list, lo) or _dominated(a, surv, lo):
+                    if _dominated_blk(a, fr_blk, lo):
                         continue
-                    _drop_tail(surv, a)
-                    surv.append(a)
-                if not surv:
+                    if (surv_blk and _dominated_blk(a, surv_blk, lo)) or _dominated(a, surv_tail, lo):
+                        continue
+                    _drop_tail(surv_tail, a)
+                    if len(surv_tail) >= 64 and surv_tail[-1][7] > lo:
+                        surv_blk.extend(_pool_blocks(surv_tail))
+                        surv_tail = [a]
+                    else:
+                        surv_tail.append(a)
+                if not surv_blk and not surv_tail:
                     return fr_list
-                kept_fr = [s for s in fr_list if not _dominated(s, surv, s[7])]
+                surv = [st for blk in surv_blk for st in blk[4]] + surv_tail
+                s_blk = surv_blk + _pool_blocks(surv_tail)
+                kept_fr = [s for s in fr_list if not _dominated_blk(s, s_blk, s[7])]
                 kept_fr.extend(surv)
                 kept_fr.sort(key=_pool_key)
                 return kept_fr
@@ -2499,8 +2843,7 @@ class ExactGearsetOptimizer:
                         continue
                     nsz = sz + 1
                     nban = 0 if nsz >= K else ((st[1] | ib) & fmask)
-                    sv = st[3]
-                    nv = tuple(sv[j] + itv[j] for j in rng_ax)
+                    nv = _vec_add(st[3], itv)
                     if nrk:
                         skw = st[4]
                         nkw = tuple(min(skw[j] + itkw[j], req_caps[j]) for j in rng_rk)
@@ -2814,7 +3157,8 @@ class ExactGearsetOptimizer:
             _t0 = _t.perf_counter()
             _fr_m = self._mitm_frontiers(slots, metas, reqs, kappa=kappa,
                                          WE_level=WE_level, base_stats=base,
-                                         part=_mitm_part, joint=_joint)
+                                         part=_mitm_part, joint=_joint,
+                                         incumbent_ctx=(X0, S0) if _mkey is None else None)
             if _levels and _fr_m is None:
                 self._joint_failed = True
                 return None

@@ -72,6 +72,8 @@ class ExactTargetRateOptimizer(ExactCoinsOptimizer):
     def prepare(self, activity, character, skill, location, X0, S0, kappa, WE_level):
         target_names = self._target_names
 
+        probe = self._pool_cache.drop_rate_probe
+
         def target_step(sd):
             """Σ target items found per step under stat vector sd. Mirrors the
             coins objective's coins_step but with unit weight over the target
@@ -79,9 +81,7 @@ class ExactTargetRateOptimizer(ExactCoinsOptimizer):
             {item: expected_steps_per_item} with find + dr already applied, so
             1/steps_per_item is that item's per-step rate."""
             try:
-                dr_rates = activity.get_expected_drop_rate(
-                    sd, location=location, target_item=None, character=character,
-                    include_collectibles_from_character=False)
+                dr_rates = probe(activity, location, sd)
             except Exception:
                 return 0.0
             total = 0.0
@@ -153,15 +153,15 @@ class ExactCurrencyValueOptimizer(ExactCoinsOptimizer):
             from util.ag_token_value import (
                 compute_agt_targets_for_activity as _valfn, AGT_TARGET as _TKEY)
 
+        probe = self._pool_cache.drop_rate_probe
+
         def currency_step(sd):
             """Currency value earned per step under stat vector sd. Mirrors the
             coins objective's coins_step, swapping coin value for the currency's
             special-sell value (get_expected_drop_rate gives {item: steps/item}
             with find+dr applied; the value fn folds FMF fine + IF drops in)."""
             try:
-                dr_rates = activity.get_expected_drop_rate(
-                    sd, location=location, target_item=None, character=character,
-                    include_collectibles_from_character=False)
+                dr_rates = probe(activity, location, sd)
                 ct = _valfn(activity, dr_rates, stats=sd)
                 spc = ct.get(_TKEY)
                 return (1.0 / spc) if (spc and spc > 0 and spc != float("inf")) else 0.0
@@ -212,11 +212,11 @@ class ExactFineRateOptimizer(ExactTargetRateOptimizer):
     def prepare(self, activity, character, skill, location, X0, S0, kappa, WE_level):
         target_names = self._target_names
 
+        probe = self._pool_cache.drop_rate_probe
+
         def target_step(sd):
             try:
-                dr = activity.get_expected_drop_rate(
-                    sd, location=location, target_item=None, character=character,
-                    include_collectibles_from_character=False)
+                dr = probe(activity, location, sd)
             except Exception:
                 return 0.0
             tot = 0.0

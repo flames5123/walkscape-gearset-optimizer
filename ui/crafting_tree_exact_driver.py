@@ -975,6 +975,18 @@ def _try_native_chest_solve(n, nid, item, cum, character, session_data, global_s
         return None
 
 
+def _leaf_pool_cache(leaf_memo, character):
+    if leaf_memo is None:
+        return None
+    pc_map = leaf_memo.setdefault('__exact_pool_cache__', {})
+    ent = pc_map.get(id(character))
+    if ent is None or ent[0] is not character:
+        from util.exact_gearset_optimizer import ExactPoolCache
+        ent = (character, ExactPoolCache(character))
+        pc_map[id(character)] = ent
+    return ent[1]
+
+
 def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
                 use_fine, node_budget, helpers, log, session_uuid,
                 pets_pool=None, consumables_pool=None, hidden_items=None,
@@ -1235,7 +1247,7 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
                             act, character, tgt, skill=node_skill,
                             location=loc or act_loc, pets=_pets, consumables=_cons,
                             input_item=_ct_input_obj, base_stats=_pin_overlay or None,
-                            fast=_fast)
+                            fast=_fast, pool_cache=_leaf_pool_cache(leaf_memo, character))
                         if gear:
                             gear = _dominance_swap_gear(
                                 gear, node_skill, loc or act_loc, character, log, session_uuid,
@@ -1310,7 +1322,8 @@ def _solve_node(n, kids, cum, character, session_data, global_settings, tq,
                         tool_frontier_cache=(leaf_memo.setdefault('__tool_frontier_memo__', {})
                                              if leaf_memo is not None else None),
                         mitm_cache=(leaf_memo.setdefault('__craft_mitm_memo__', {})
-                                    if leaf_memo is not None else None))
+                                    if leaf_memo is not None else None),
+                        pool_cache=_leaf_pool_cache(leaf_memo, character))
                     if g:
                         # Pass the pinned service's keyword requirements (e.g.
                         # 'diving gear': 3) so the dominance sweep can't swap out
